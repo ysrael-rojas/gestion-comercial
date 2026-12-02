@@ -1,6 +1,7 @@
 import {
   type CloseVoucherSeriesData,
   type CreateAccountData,
+  type CreateCounterpartyData,
   type CreateLedgerEntryData,
   type CreateLegalThresholdData,
   type CreateTaxRateData,
@@ -8,32 +9,39 @@ import {
   client,
   closeVoucherSeries,
   createAccount,
+  createCounterparty,
   createLedgerEntry,
   createLegalThreshold,
   createTaxRate,
   createVoucherSeries,
+  type GetCounterpartyResponse,
   type GetMeErrors,
   type GetMeResponse,
   type GetOrganizationConfigResponse,
+  getCounterparty,
   getHealth,
   getMe,
   getOrganizationConfig,
   type ListAccountsResponse,
   type ListConfigAuditLogResponse,
+  type ListCounterpartiesResponse,
   type ListLedgerEntriesResponse,
   type ListLegalThresholdsResponse,
   type ListVoucherSeriesResponse,
   listAccounts,
   listConfigAuditLog,
+  listCounterparties,
   listLedgerEntries,
   listLegalThresholds,
   listTaxRates,
   listVoucherSeries,
   revertConfigAuditLog,
   type UpdateAccountData,
+  type UpdateCounterpartyData,
   type UpdateOrganizationConfigData,
   type UpdateVoucherSeriesData,
   updateAccount,
+  updateCounterparty,
   updateOrganizationConfig,
   updateVoucherSeries,
 } from '@gestion-comercial/api-client';
@@ -45,6 +53,7 @@ export type LegalThreshold = ListLegalThresholdsResponse['items'][number];
 export type ConfigAuditLogItem = ListConfigAuditLogResponse['items'][number];
 export type AccountWithBalance = ListAccountsResponse['items'][number];
 export type LedgerEntry = ListLedgerEntriesResponse['items'][number];
+export type Counterparty = GetCounterpartyResponse;
 export type ProblemDetails = GetMeErrors[401];
 
 client.setConfig({
@@ -212,4 +221,42 @@ export async function createLedgerEntryItem(
       body,
     }),
   );
+}
+
+export async function fetchCounterparties(params?: {
+  role?: 'customer' | 'supplier';
+  q?: string;
+  activeOnly?: boolean;
+  limit?: number;
+  cursor?: string;
+}): Promise<ListCounterpartiesResponse> {
+  return unwrap(
+    await listCounterparties({
+      client,
+      query: {
+        role: params?.role,
+        q: params?.q?.trim() || undefined,
+        activeOnly: params?.activeOnly ? 'true' : undefined,
+        limit: params?.limit ?? 25,
+        cursor: params?.cursor,
+      },
+    }),
+  );
+}
+
+export async function fetchCounterparty(id: string): Promise<Counterparty> {
+  return unwrap(await getCounterparty({ client, path: { id } }));
+}
+
+export async function createCounterpartyItem(
+  body: CreateCounterpartyData['body'],
+): Promise<Counterparty> {
+  return unwrap(await createCounterparty({ client, body }));
+}
+
+export async function updateCounterpartyItem(
+  id: string,
+  body: UpdateCounterpartyData['body'],
+): Promise<Counterparty> {
+  return unwrap(await updateCounterparty({ client, path: { id }, body }));
 }

@@ -30,6 +30,13 @@ import {
   VoucherSeriesListResponseSchema,
   VoucherSeriesSchema,
 } from './config.js';
+import {
+  CounterpartySchema,
+  CreateCounterpartyBodySchema,
+  ListCounterpartiesQuerySchema,
+  ListCounterpartiesResponseSchema,
+  UpdateCounterpartyBodySchema,
+} from './counterparties.js';
 import { HealthResponseSchema } from './health.js';
 import { MeResponseSchema } from './me.js';
 
@@ -410,6 +417,76 @@ export function buildOpenApiDocument(): Record<string, unknown> {
           responses: {
             '201': jsonResponse('Movimiento registrado', LedgerEntrySchema),
             '404': problemResponse('Cuenta no encontrada'),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/counterparties': {
+        get: {
+          operationId: 'listCounterparties',
+          tags: ['Clientes y proveedores'],
+          summary: 'Listar y buscar clientes o proveedores con paginación por cursor',
+          security: secured,
+          requestParams: { query: ListCounterpartiesQuerySchema },
+          responses: {
+            '200': jsonResponse(
+              'Listado de clientes y proveedores',
+              ListCounterpartiesResponseSchema,
+            ),
+            '401': commonErrorResponses['401'],
+            '403': commonErrorResponses['403'],
+          },
+        },
+        post: {
+          operationId: 'createCounterparty',
+          tags: ['Clientes y proveedores'],
+          summary:
+            'Registrar un cliente o proveedor con validación de RUC/DNI y unificación opcional',
+          security: secured,
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: CreateCounterpartyBodySchema,
+              },
+            },
+          },
+          responses: {
+            '201': jsonResponse('Registro creado o unificado', CounterpartySchema),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/counterparties/{id}': {
+        get: {
+          operationId: 'getCounterparty',
+          tags: ['Clientes y proveedores'],
+          summary: 'Obtener el detalle de un cliente o proveedor',
+          security: secured,
+          requestParams: { path: uuidPathParam },
+          responses: {
+            '200': jsonResponse('Detalle del registro', CounterpartySchema),
+            '404': problemResponse('Registro no encontrado'),
+            ...commonErrorResponses,
+          },
+        },
+        patch: {
+          operationId: 'updateCounterparty',
+          tags: ['Clientes y proveedores'],
+          summary: 'Actualizar datos, roles o estado activo de un cliente o proveedor',
+          security: secured,
+          requestParams: { path: uuidPathParam },
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: UpdateCounterpartyBodySchema,
+              },
+            },
+          },
+          responses: {
+            '200': jsonResponse('Registro actualizado', CounterpartySchema),
+            '404': problemResponse('Registro no encontrado'),
             ...commonErrorResponses,
           },
         },

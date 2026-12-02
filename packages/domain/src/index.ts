@@ -21,7 +21,22 @@ export {
   Money,
   type MoneyRoundingMode,
 } from './money.js';
-export { assertValidRuc, isValidRuc, normalizeRuc } from './ruc.js';
+export {
+  assertValidCounterpartyDocument,
+  COUNTERPARTY_DOCUMENT_TYPES,
+  type CounterpartyDocumentType,
+  isValidCounterpartyDocument,
+  normalizeCounterpartyDocument,
+  SUNAT_DOCUMENT_TYPES,
+  type SunatDocumentTypeMetadata,
+} from './sunat/document-types.js';
+export { assertValidDni, isValidDni, normalizeDni } from './validators/dni.js';
+export {
+  assertValidRuc,
+  computeRucCheckDigit,
+  isValidRuc,
+  normalizeRuc,
+} from './validators/ruc.js';
 export {
   assertValidSeriesCodeForType,
   formatCorrelativo,

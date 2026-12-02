@@ -2,7 +2,7 @@
 
 import { client } from './client.gen.js';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.js';
-import type { CloseVoucherSeriesData, CloseVoucherSeriesErrors, CloseVoucherSeriesResponses, CreateAccountData, CreateAccountErrors, CreateAccountResponses, CreateLedgerEntryData, CreateLedgerEntryErrors, CreateLedgerEntryResponses, CreateLegalThresholdData, CreateLegalThresholdErrors, CreateLegalThresholdResponses, CreateTaxRateData, CreateTaxRateErrors, CreateTaxRateResponses, CreateVoucherSeriesData, CreateVoucherSeriesErrors, CreateVoucherSeriesResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetOrganizationConfigData, GetOrganizationConfigErrors, GetOrganizationConfigResponses, ListAccountsData, ListAccountsErrors, ListAccountsResponses, ListConfigAuditLogData, ListConfigAuditLogErrors, ListConfigAuditLogResponses, ListLedgerEntriesData, ListLedgerEntriesErrors, ListLedgerEntriesResponses, ListLegalThresholdsData, ListLegalThresholdsErrors, ListLegalThresholdsResponses, ListTaxRatesData, ListTaxRatesErrors, ListTaxRatesResponses, ListVoucherSeriesData, ListVoucherSeriesErrors, ListVoucherSeriesResponses, RevertConfigAuditLogData, RevertConfigAuditLogErrors, RevertConfigAuditLogResponses, UpdateAccountData, UpdateAccountErrors, UpdateAccountResponses, UpdateOrganizationConfigData, UpdateOrganizationConfigErrors, UpdateOrganizationConfigResponses, UpdateVoucherSeriesData, UpdateVoucherSeriesErrors, UpdateVoucherSeriesResponses } from './types.gen.js';
+import type { CloseVoucherSeriesData, CloseVoucherSeriesErrors, CloseVoucherSeriesResponses, CreateAccountData, CreateAccountErrors, CreateAccountResponses, CreateCounterpartyData, CreateCounterpartyErrors, CreateCounterpartyResponses, CreateLedgerEntryData, CreateLedgerEntryErrors, CreateLedgerEntryResponses, CreateLegalThresholdData, CreateLegalThresholdErrors, CreateLegalThresholdResponses, CreateTaxRateData, CreateTaxRateErrors, CreateTaxRateResponses, CreateVoucherSeriesData, CreateVoucherSeriesErrors, CreateVoucherSeriesResponses, GetCounterpartyData, GetCounterpartyErrors, GetCounterpartyResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetOrganizationConfigData, GetOrganizationConfigErrors, GetOrganizationConfigResponses, ListAccountsData, ListAccountsErrors, ListAccountsResponses, ListConfigAuditLogData, ListConfigAuditLogErrors, ListConfigAuditLogResponses, ListCounterpartiesData, ListCounterpartiesErrors, ListCounterpartiesResponses, ListLedgerEntriesData, ListLedgerEntriesErrors, ListLedgerEntriesResponses, ListLegalThresholdsData, ListLegalThresholdsErrors, ListLegalThresholdsResponses, ListTaxRatesData, ListTaxRatesErrors, ListTaxRatesResponses, ListVoucherSeriesData, ListVoucherSeriesErrors, ListVoucherSeriesResponses, RevertConfigAuditLogData, RevertConfigAuditLogErrors, RevertConfigAuditLogResponses, UpdateAccountData, UpdateAccountErrors, UpdateAccountResponses, UpdateCounterpartyData, UpdateCounterpartyErrors, UpdateCounterpartyResponses, UpdateOrganizationConfigData, UpdateOrganizationConfigErrors, UpdateOrganizationConfigResponses, UpdateVoucherSeriesData, UpdateVoucherSeriesErrors, UpdateVoucherSeriesResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -290,6 +290,66 @@ export const createLedgerEntry = <ThrowOnError extends boolean = false>(options:
             type: 'apiKey'
         }, { scheme: 'bearer', type: 'http' }],
     url: '/api/v1/ledger/entries',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Listar y buscar clientes o proveedores con paginación por cursor
+ */
+export const listCounterparties = <ThrowOnError extends boolean = false>(options?: Options<ListCounterpartiesData, ThrowOnError>): RequestResult<ListCounterpartiesResponses, ListCounterpartiesErrors, ThrowOnError> => (options?.client ?? client).get<ListCounterpartiesResponses, ListCounterpartiesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/counterparties',
+    ...options
+});
+
+/**
+ * Registrar un cliente o proveedor con validación de RUC/DNI y unificación opcional
+ */
+export const createCounterparty = <ThrowOnError extends boolean = false>(options: Options<CreateCounterpartyData, ThrowOnError>): RequestResult<CreateCounterpartyResponses, CreateCounterpartyErrors, ThrowOnError> => (options.client ?? client).post<CreateCounterpartyResponses, CreateCounterpartyErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/counterparties',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Obtener el detalle de un cliente o proveedor
+ */
+export const getCounterparty = <ThrowOnError extends boolean = false>(options: Options<GetCounterpartyData, ThrowOnError>): RequestResult<GetCounterpartyResponses, GetCounterpartyErrors, ThrowOnError> => (options.client ?? client).get<GetCounterpartyResponses, GetCounterpartyErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/counterparties/{id}',
+    ...options
+});
+
+/**
+ * Actualizar datos, roles o estado activo de un cliente o proveedor
+ */
+export const updateCounterparty = <ThrowOnError extends boolean = false>(options: Options<UpdateCounterpartyData, ThrowOnError>): RequestResult<UpdateCounterpartyResponses, UpdateCounterpartyErrors, ThrowOnError> => (options.client ?? client).patch<UpdateCounterpartyResponses, UpdateCounterpartyErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/counterparties/{id}',
     ...options,
     headers: {
         'Content-Type': 'application/json',

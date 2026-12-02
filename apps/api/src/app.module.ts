@@ -4,6 +4,7 @@ import { AccountsModule } from './accounts/accounts.module.js';
 import { AuthContextModule } from './auth/auth-context.module.js';
 import { createBetterAuth } from './auth/better-auth.config.js';
 import { ConfigModule } from './config/config.module.js';
+import { CounterpartiesModule } from './counterparties/counterparties.module.js';
 import { DatabaseModule } from './db/database.module.js';
 import { DatabaseService } from './db/database.service.js';
 import { HealthController } from './health/health.controller.js';
@@ -17,6 +18,7 @@ import { MeController } from './me/me.controller.js';
     ConfigModule,
     AccountsModule,
     LedgerModule,
+    CounterpartiesModule,
     AuthModule.forRootAsync({
       inject: [DatabaseService],
       useFactory: (database: DatabaseService) => ({

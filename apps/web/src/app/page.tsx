@@ -3,7 +3,7 @@
 import { ROLE_LABELS, UI_COPY } from '@gestion-comercial/copy';
 import { Alert, Card } from '@gestion-comercial/ui-web';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeftRight, ArrowRight, Settings } from 'lucide-react';
+import { ArrowLeftRight, ArrowRight, Settings, Truck, Users } from 'lucide-react';
 import Link from 'next/link';
 import { AppShell, canAccessConfig, canAccessMovements } from '../components/app-shell';
 import { fetchApiHealth, type MeResponse } from '../lib/api';
@@ -48,6 +48,48 @@ function HomeContent({ me }: { me: MeResponse }) {
       </Card>
 
       <div className="grid gap-4 md:grid-cols-2">
+        <Card className="flex flex-col justify-between gap-4">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex size-9 items-center justify-center rounded-lg bg-blue-50 text-primary">
+                <Users className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <h2 className="text-lg font-bold text-foreground">
+                {UI_COPY.home.customersCardTitle}
+              </h2>
+            </div>
+            <p className="text-sm text-muted-foreground">{UI_COPY.home.customersCardDescription}</p>
+          </div>
+          <Link
+            href="/clientes"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-base font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <span>{UI_COPY.home.customersCardButton}</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </Card>
+
+        <Card className="flex flex-col justify-between gap-4">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex size-9 items-center justify-center rounded-lg bg-amber-50 text-amber-800">
+                <Truck className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <h2 className="text-lg font-bold text-foreground">
+                {UI_COPY.home.suppliersCardTitle}
+              </h2>
+            </div>
+            <p className="text-sm text-muted-foreground">{UI_COPY.home.suppliersCardDescription}</p>
+          </div>
+          <Link
+            href="/proveedores"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-base font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <span>{UI_COPY.home.suppliersCardButton}</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </Card>
+
         {canAccessMovements(me.role) ? (
           <Card className="flex flex-col justify-between gap-4">
             <div className="space-y-2">

@@ -18,6 +18,8 @@ export const FORBIDDEN_UI_TERMS = [
   'comprobante de pago',
   'conciliación',
   'conciliacion',
+  'contraparte',
+  'contrapartes',
 ] as const;
 
 export const FORBIDDEN_VOSEO_TERMS = [

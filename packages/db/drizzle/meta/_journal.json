@@ -43,6 +43,20 @@
       "when": 1796187888162,
       "tag": "0005_slice02_rls_and_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796227548923,
+      "tag": "0006_slice03_counterparties",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796227552434,
+      "tag": "0007_slice03_rls_and_grants",
+      "breakpoints": true
     }
   ]
 }

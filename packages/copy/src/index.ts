@@ -5,6 +5,7 @@ export {
 } from './forbidden-terms.js';
 export {
   ACCOUNT_KIND_LABELS,
+  DOCUMENT_TYPE_LABELS,
   GLOSSARY,
   LEDGER_DIRECTION_LABELS,
   LEGAL_THRESHOLD_LABELS,

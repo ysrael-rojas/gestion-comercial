@@ -1619,3 +1619,420 @@ export type CreateLedgerEntryResponses = {
 };
 
 export type CreateLedgerEntryResponse = CreateLedgerEntryResponses[keyof CreateLedgerEntryResponses];
+
+export type ListCounterpartiesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        role?: 'customer' | 'supplier';
+        q?: string;
+        activeOnly?: 'true' | 'false';
+        limit?: number;
+        cursor?: string;
+    };
+    url: '/api/v1/counterparties';
+};
+
+export type ListCounterpartiesErrors = {
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type ListCounterpartiesError = ListCounterpartiesErrors[keyof ListCounterpartiesErrors];
+
+export type ListCounterpartiesResponses = {
+    /**
+     * Listado de clientes y proveedores
+     */
+    200: {
+        items: Array<{
+            id: string;
+            organizationId: string;
+            isCustomer: boolean;
+            isSupplier: boolean;
+            documentType: '0' | '1' | '4' | '6' | '7';
+            documentNumber: string;
+            legalName: string;
+            tradeName: string | null;
+            address: string | null;
+            email: string | null;
+            phone: string | null;
+            paymentTermsDays: number;
+            isActive: boolean;
+            createdAt: string;
+            createdBy: string;
+            updatedAt: string | null;
+            updatedBy: string | null;
+        }>;
+        nextCursor: string | null;
+    };
+};
+
+export type ListCounterpartiesResponse = ListCounterpartiesResponses[keyof ListCounterpartiesResponses];
+
+export type CreateCounterpartyData = {
+    body: {
+        isCustomer?: boolean;
+        isSupplier?: boolean;
+        documentType: '0' | '1' | '4' | '6' | '7';
+        documentNumber: string;
+        legalName: string;
+        tradeName?: string | null;
+        address?: string | null;
+        email?: string | null;
+        phone?: string | null;
+        paymentTermsDays?: number;
+        unifyIfExists?: boolean;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/counterparties';
+};
+
+export type CreateCounterpartyErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type CreateCounterpartyError = CreateCounterpartyErrors[keyof CreateCounterpartyErrors];
+
+export type CreateCounterpartyResponses = {
+    /**
+     * Registro creado o unificado
+     */
+    201: {
+        id: string;
+        organizationId: string;
+        isCustomer: boolean;
+        isSupplier: boolean;
+        documentType: '0' | '1' | '4' | '6' | '7';
+        documentNumber: string;
+        legalName: string;
+        tradeName: string | null;
+        address: string | null;
+        email: string | null;
+        phone: string | null;
+        paymentTermsDays: number;
+        isActive: boolean;
+        createdAt: string;
+        createdBy: string;
+        updatedAt: string | null;
+        updatedBy: string | null;
+    };
+};
+
+export type CreateCounterpartyResponse = CreateCounterpartyResponses[keyof CreateCounterpartyResponses];
+
+export type GetCounterpartyData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/counterparties/{id}';
+};
+
+export type GetCounterpartyErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Registro no encontrado
+     */
+    404: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type GetCounterpartyError = GetCounterpartyErrors[keyof GetCounterpartyErrors];
+
+export type GetCounterpartyResponses = {
+    /**
+     * Detalle del registro
+     */
+    200: {
+        id: string;
+        organizationId: string;
+        isCustomer: boolean;
+        isSupplier: boolean;
+        documentType: '0' | '1' | '4' | '6' | '7';
+        documentNumber: string;
+        legalName: string;
+        tradeName: string | null;
+        address: string | null;
+        email: string | null;
+        phone: string | null;
+        paymentTermsDays: number;
+        isActive: boolean;
+        createdAt: string;
+        createdBy: string;
+        updatedAt: string | null;
+        updatedBy: string | null;
+    };
+};
+
+export type GetCounterpartyResponse = GetCounterpartyResponses[keyof GetCounterpartyResponses];
+
+export type UpdateCounterpartyData = {
+    body: {
+        isCustomer?: boolean;
+        isSupplier?: boolean;
+        documentType?: '0' | '1' | '4' | '6' | '7';
+        documentNumber?: string;
+        legalName?: string;
+        tradeName?: string | null;
+        address?: string | null;
+        email?: string | null;
+        phone?: string | null;
+        paymentTermsDays?: number;
+        isActive?: boolean;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/counterparties/{id}';
+};
+
+export type UpdateCounterpartyErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Registro no encontrado
+     */
+    404: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type UpdateCounterpartyError = UpdateCounterpartyErrors[keyof UpdateCounterpartyErrors];
+
+export type UpdateCounterpartyResponses = {
+    /**
+     * Registro actualizado
+     */
+    200: {
+        id: string;
+        organizationId: string;
+        isCustomer: boolean;
+        isSupplier: boolean;
+        documentType: '0' | '1' | '4' | '6' | '7';
+        documentNumber: string;
+        legalName: string;
+        tradeName: string | null;
+        address: string | null;
+        email: string | null;
+        phone: string | null;
+        paymentTermsDays: number;
+        isActive: boolean;
+        createdAt: string;
+        createdBy: string;
+        updatedAt: string | null;
+        updatedBy: string | null;
+    };
+};
+
+export type UpdateCounterpartyResponse = UpdateCounterpartyResponses[keyof UpdateCounterpartyResponses];

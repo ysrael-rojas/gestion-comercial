@@ -3,7 +3,7 @@
 import { ROLE_LABELS, UI_COPY } from '@gestion-comercial/copy';
 import { Alert, Badge, Button, Card } from '@gestion-comercial/ui-web';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeftRight, Building2, Home, LogOut, Settings } from 'lucide-react';
+import { ArrowLeftRight, Building2, Home, LogOut, Settings, Truck, Users } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -91,6 +91,8 @@ export function AppShell({ children }: AppShellProps) {
   const showConfigLink = canAccessConfig(me.role);
   const showMovementsLink = canAccessMovements(me.role);
   const isHome = pathname === '/';
+  const isCustomers = pathname.startsWith('/clientes');
+  const isSuppliers = pathname.startsWith('/proveedores');
   const isMovements = pathname.startsWith('/movimientos');
   const isConfig = pathname.startsWith('/configuracion');
 
@@ -128,6 +130,30 @@ export function AppShell({ children }: AppShellProps) {
               >
                 <Home className="h-4 w-4" aria-hidden="true" />
                 <span>{UI_COPY.nav.home}</span>
+              </Link>
+
+              <Link
+                href="/clientes"
+                className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                  isCustomers
+                    ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                    : 'border-border bg-card text-foreground hover:bg-muted'
+                }`}
+              >
+                <Users className="h-4 w-4" aria-hidden="true" />
+                <span>{UI_COPY.nav.customers}</span>
+              </Link>
+
+              <Link
+                href="/proveedores"
+                className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                  isSuppliers
+                    ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                    : 'border-border bg-card text-foreground hover:bg-muted'
+                }`}
+              >
+                <Truck className="h-4 w-4" aria-hidden="true" />
+                <span>{UI_COPY.nav.suppliers}</span>
               </Link>
 
               {showMovementsLink ? (

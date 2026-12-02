@@ -11,6 +11,7 @@ export default defineConfig({
     './src/schema/config-audit-log.ts',
     './src/schema/accounts.ts',
     './src/schema/ledger-entries.ts',
+    './src/schema/counterparties.ts',
   ],
   out: './drizzle',
   dbCredentials: {

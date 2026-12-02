@@ -72,6 +72,22 @@ export {
   VoucherSeriesSchema,
   VoucherTypeSchema,
 } from './config.js';
+export {
+  type Counterparty,
+  CounterpartyDocumentTypeSchema,
+  type CounterpartyRoleFilter,
+  CounterpartyRoleFilterSchema,
+  CounterpartySchema,
+  type CreateCounterpartyBody,
+  CreateCounterpartyBodySchema,
+  DOCUMENT_VALIDATION_ERROR_MESSAGES,
+  type ListCounterpartiesQuery,
+  ListCounterpartiesQuerySchema,
+  type ListCounterpartiesResponse,
+  ListCounterpartiesResponseSchema,
+  type UpdateCounterpartyBody,
+  UpdateCounterpartyBodySchema,
+} from './counterparties.js';
 export { type HealthResponse, HealthResponseSchema } from './health.js';
 export { AppRoleSchema, type MeResponse, MeResponseSchema } from './me.js';
 export { buildOpenApiDocument } from './openapi.js';
