@@ -24,8 +24,9 @@ const authTables = {
 
 export function createBetterAuth(db: AppDatabase) {
   const webUrl = process.env.WEB_URL ?? 'http://localhost:3000';
-  const authUrl = process.env.BETTER_AUTH_URL ?? 'http://localhost:3001';
-  const origins = Array.from(new Set([webUrl, authUrl, 'http://127.0.0.1:3000']));
+  const authUrl = process.env.BETTER_AUTH_URL ?? 'http://localhost:3000';
+  const apiUrl = `http://localhost:${process.env.API_PORT ?? '3001'}`;
+  const origins = Array.from(new Set([webUrl, authUrl, apiUrl, 'http://127.0.0.1:3000']));
 
   return betterAuth({
     database: drizzleAdapter(db, {

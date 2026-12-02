@@ -11,7 +11,7 @@ import type { INestApplication } from '@nestjs/common';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createConfiguredApp } from '../../src/main.js';
+import { createConfiguredApp } from '../../src/app.factory.js';
 
 describe('Slice 00 integration: PostgreSQL 18 RLS isolation & Better Auth (cookie + Bearer)', () => {
   let container: StartedPostgreSqlContainer;

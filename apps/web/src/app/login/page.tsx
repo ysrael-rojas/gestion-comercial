@@ -25,7 +25,12 @@ export default function LoginPage() {
       });
 
       if (result.error) {
-        setErrorMessage(UI_COPY.auth.invalidCredentials);
+        const status = result.error.status;
+        if (status === 400 || status === 401) {
+          setErrorMessage(UI_COPY.auth.invalidCredentials);
+        } else {
+          setErrorMessage(UI_COPY.auth.connectionError);
+        }
         return;
       }
 
