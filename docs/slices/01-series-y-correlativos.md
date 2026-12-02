@@ -4,9 +4,11 @@
 > Regla de conducta: si para terminar hay que tocar algo de «Fuera de alcance», **detenerse y reportar**; no modificarlo sin aprobación.
 
 ## Objetivo de usuario
+
 El administrador puede editar los datos de su empresa, consultar tasas/umbrales legales vigentes, cargar sus series de comprobantes de venta (modo `auto` o `manual`) indicando el último número usado, ver la línea de tiempo y el próximo correlativo calculado (`last_used_correlativo + 1`), revisar «Cambios recientes» y deshacer el último cambio.
 
 ## Demo
+
 1. Iniciar sesión como **Administrador** e ingresar a **Configuración → Mi empresa**; actualizar razón social o nombre comercial y verificar el registro en «Cambios recientes».
 2. Ir a **Configuración → Impuestos y límites**; comprobar que muestra IGV (`18%`), umbral de bancarización y monto de boleta sin identificar junto a su `legal_reference` oficial.
 3. Ir a **Configuración → Comprobantes**:
@@ -18,9 +20,11 @@ El administrador puede editar los datos de su empresa, consultar tasas/umbrales 
 5. Verificar en viewport móvil (`390×844`) y escritorio (`1280×800`).
 
 ## Depende de
+
 Slice 00 terminada, con su demo funcionando.
 
 ## Alcance permitido
+
 - `packages/domain/`: `src/voucher.ts` (`parseVoucherId`, `formatVoucherId`, `nextCorrelativo`), `src/ruc.ts` (validación básica reutilizada en Mi empresa si aplica), tests Vitest
 - `packages/db/`: `src/schema/voucher-series.ts`, `src/schema/tax-rates.ts`, `src/schema/legal-thresholds.ts`, `src/schema/config-audit-log.ts`, actualización de `src/seed.ts` (tasas y umbrales Perú con vigencia), migración SQL + RLS
 - `packages/auth/`: reglas CASL para `organization`, `voucher_series`, `tax_rates`, `legal_thresholds`, `config_audit_log`
@@ -31,6 +35,7 @@ Slice 00 terminada, con su demo funcionando.
 - `apps/web/`: páginas `/configuracion`, `/configuracion/empresa`, `/configuracion/comprobantes`, `/configuracion/impuestos`, más componente reutilizable `VoucherSeriesSetupStep` (aportado para el Paso 3 del asistente de Slice 11)
 
 ## Fuera de alcance
+
 - Emisión de ventas (`sales`), asignación transaccional de correlativos al vender (Slice 4).
 - Cuentas, caja y ledger (`accounts`, `ledger_entries`, Slice 2).
 - Compras (`purchases`, no usan `voucher_series`).
@@ -119,27 +124,30 @@ CREATE TABLE config_audit_log (
 CREATE INDEX config_audit_log_org_type_changed_idx
   ON config_audit_log (organization_id, entity_type, changed_at DESC);
 ```
+
 - **Nota importante de esquema:** Verificar si una misma serie (ej. `F001`) puede tener un período cerrado `manual` y otro vigente `auto` en la línea de tiempo (`UNIQUE (organization_id, voucher_type, series)` vs `(organization_id, voucher_type, series, valid_from)`): respetar `docs/architecture.md`; si surge necesidad de dos tramos con igual código `F001`, detenerse y reportar antes de alterar el `UNIQUE`.
 - Activar y forzar RLS en `voucher_series` y `config_audit_log` por `organization_id`.
 
 ## Endpoints
-| Método | Ruta | Detalle | Rol CASL |
-|---|---|---|---|
-| `GET` | `/api/v1/config/organization` | Obtiene datos de «Mi empresa» | Admin, Contador (lectura) |
-| `PATCH` | `/api/v1/config/organization` | Actualiza datos editables + escribe `config_audit_log` | Admin |
-| `GET` | `/api/v1/config/voucher-series` | Lista series ordenadas por tipo y `valid_from`, con `nextCorrelativo` calculado | Admin, Contador (lectura) |
-| `POST` | `/api/v1/config/voucher-series` | Crea serie + auditoría | Admin |
-| `POST` | `/api/v1/config/voucher-series/:id/close` | Cierra serie (`valid_to`, quita `is_default`) + auditoría (`reason` obligatorio) | Admin |
-| `POST` | `/api/v1/config/voucher-series/:id/set-default` | Marca como predeterminada vigente en transacción + auditoría | Admin |
-| `PATCH` | `/api/v1/config/voucher-series/:id/last-correlativo` | Modifica `last_used_correlativo` (**`reason` obligatorio**) + auditoría | Admin |
-| `GET` | `/api/v1/config/tax-rates` | Lista tasas con vigencia | Admin, Contador |
-| `POST` | `/api/v1/config/tax-rates` | Registra nueva vigencia (**`reason` obligatorio**) + auditoría | Admin |
-| `GET` | `/api/v1/config/legal-thresholds` | Lista umbrales con vigencia | Admin, Contador |
-| `POST` | `/api/v1/config/legal-thresholds` | Registra nueva vigencia (**`reason` obligatorio**) + auditoría | Admin |
-| `GET` | `/api/v1/config/audit-log` | Paginado por cursor por `entity_type` (incluye nombre de usuario) | Admin, Contador |
-| `POST` | `/api/v1/config/audit-log/:id/revert` | Revierte último cambio escribiendo nueva entrada `action = 'revert'` (nunca borra) | Admin |
+
+| Método  | Ruta                                                 | Detalle                                                                            | Rol CASL                  |
+| ------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------- |
+| `GET`   | `/api/v1/config/organization`                        | Obtiene datos de «Mi empresa»                                                      | Admin, Contador (lectura) |
+| `PATCH` | `/api/v1/config/organization`                        | Actualiza datos editables + escribe `config_audit_log`                             | Admin                     |
+| `GET`   | `/api/v1/config/voucher-series`                      | Lista series ordenadas por tipo y `valid_from`, con `nextCorrelativo` calculado    | Admin, Contador (lectura) |
+| `POST`  | `/api/v1/config/voucher-series`                      | Crea serie + auditoría                                                             | Admin                     |
+| `POST`  | `/api/v1/config/voucher-series/:id/close`            | Cierra serie (`valid_to`, quita `is_default`) + auditoría (`reason` obligatorio)   | Admin                     |
+| `POST`  | `/api/v1/config/voucher-series/:id/set-default`      | Marca como predeterminada vigente en transacción + auditoría                       | Admin                     |
+| `PATCH` | `/api/v1/config/voucher-series/:id/last-correlativo` | Modifica `last_used_correlativo` (**`reason` obligatorio**) + auditoría            | Admin                     |
+| `GET`   | `/api/v1/config/tax-rates`                           | Lista tasas con vigencia                                                           | Admin, Contador           |
+| `POST`  | `/api/v1/config/tax-rates`                           | Registra nueva vigencia (**`reason` obligatorio**) + auditoría                     | Admin                     |
+| `GET`   | `/api/v1/config/legal-thresholds`                    | Lista umbrales con vigencia                                                        | Admin, Contador           |
+| `POST`  | `/api/v1/config/legal-thresholds`                    | Registra nueva vigencia (**`reason` obligatorio**) + auditoría                     | Admin                     |
+| `GET`   | `/api/v1/config/audit-log`                           | Paginado por cursor por `entity_type` (incluye nombre de usuario)                  | Admin, Contador           |
+| `POST`  | `/api/v1/config/audit-log/:id/revert`                | Revierte último cambio escribiendo nueva entrada `action = 'revert'` (nunca borra) | Admin                     |
 
 ## Pasos
+
 1. Implementar en `packages/domain` `parseVoucherId`, `formatVoucherId` (formato `F001-00000123`, ≥ 8 dígitos) y `nextCorrelativo(lastUsed)` + tests unitarios.
 2. Agregar tablas `voucher_series`, `tax_rates`, `legal_thresholds` y `config_audit_log` en `packages/db`, migración con RLS en `voucher_series` y `config_audit_log`, y seed inicial de tasas/umbrales vigentes en Perú (IGV `0.1800`, bancarización Ley 28194 / Ley 31169 S/ 2,000, boleta sin identificar S/ 700, verificando vigencia normativa).
 3. Extender CASL en `packages/auth`: solo Administrador modifica configuración; Contador solo lectura; Vendedor sin acceso (`403`).
@@ -155,13 +163,15 @@ CREATE INDEX config_audit_log_org_type_changed_idx
 8. Verificar build Docker de producción local y ejecutar demo.
 
 ## Criterios de aceptación
+
 - `próximo = last_used_correlativo + 1` se respeta en todas las respuestas y pantallas (incluido `starting = 1, last_used = 0 → próximo = 1`).
 - No es posible tener dos series `is_default = true` y `valid_to IS NULL` para el mismo `voucher_type` dentro de la organización.
 - Editar `last_used_correlativo`, `tax_rates` o `legal_thresholds` sin `reason` falla con `422`/`400` RFC 9457.
 - Pulsar `Deshacer` revierte el cambio y agrega una fila `action = 'revert'` en `config_audit_log`; nunca actualiza ni borra la fila original.
-- Ningún término prohibido (*correlativo* en UI —usar «número» / «numeración» según glosario—, *ledger*, *asiento*, etc.) aparece en el texto visible; test de `packages/copy` en verde.
+- Ningún término prohibido (_correlativo_ en UI —usar «número» / «numeración» según glosario—, _ledger_, _asiento_, etc.) aparece en el texto visible; test de `packages/copy` en verde.
 
 ## Comandos de verificación
+
 ```bash
 pnpm biome check .
 pnpm turbo typecheck
@@ -174,6 +184,7 @@ docker compose -f infra/compose.prod.yaml build
 ```
 
 ## Definición de terminado
+
 - Tests unitarios, integración Testcontainers y E2E Playwright (móvil + escritorio) en verde.
 - `biome check`, `tsc --noEmit`, `turbo build` y build Docker producción local en verde.
 - Textos en `packages/copy` actualizados y paso reutilizable del asistente (Paso 3) listo.

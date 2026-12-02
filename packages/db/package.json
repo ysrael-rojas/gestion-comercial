@@ -1,0 +1,32 @@
+{
+  "name": "@gestion-comercial/db",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:seed": "tsc -p tsconfig.json && node dist/seed.js"
+  },
+  "dependencies": {
+    "@better-auth/drizzle-adapter": "1.7.29",
+    "@gestion-comercial/domain": "workspace:*",
+    "better-auth": "1.7.29",
+    "drizzle-orm": "0.45.4",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "@types/pg": "8.20.0",
+    "drizzle-kit": "0.31.11",
+    "typescript": "6.0.3"
+  }
+}

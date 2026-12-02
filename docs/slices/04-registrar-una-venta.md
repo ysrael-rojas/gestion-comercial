@@ -4,9 +4,11 @@
 > Regla de conducta: si para terminar hay que tocar algo de «Fuera de alcance», **detenerse y reportar**; no modificarlo sin aprobación.
 
 ## Objetivo de usuario
+
 El usuario puede registrar una venta ingresando únicamente el **Total** (en PEN o USD con tipo de cambio y equivalente en soles en vivo), mientras el sistema deriva valor de venta e IGV con la tasa vigente, asigna el número automáticamente sin colisiones o permite cargar comprobantes históricos de otro sistema con detección de duplicados y huecos.
 
 ## Demo
+
 1. **Venta normal (`origin = 'this_system'`, serie `auto`):**
    - Tipear solo `Total: 118.00` (casilla «¿Incluye IGV?» marcada por defecto) y elegir cliente.
    - Desplegar el enlace discreto `Ver desglose` y comprobar `Subtotal: 100.00` e `IGV (18%): 18.00`.
@@ -15,13 +17,15 @@ El usuario puede registrar una venta ingresando únicamente el **Total** (en PEN
 3. **Carga histórica (`origin = 'external'`, serie `manual` o cerrada):**
    - Cargar factura `F001-45` y luego `F001-47` con `sunat_status = 'accepted'`; observar el aviso no bloqueante de hueco («`F001-00000046` no está registrado») con botones `[Cargar igual]` y `[Marcar como anulado]`.
    - Pulsar `[Marcar como anulado]` para ocupar `46` con un comprobante en cero sin cliente.
-   - Intentar cargar una `F001-45` duplicada y verificar el bloqueo duro: *«Ya existe una factura F001-00000045... Revisa el número.»*
+   - Intentar cargar una `F001-45` duplicada y verificar el bloqueo duro: _«Ya existe una factura F001-00000045... Revisa el número.»_
 4. **Concurrencia:** lanzar 2 confirmaciones simultáneas en modo `auto` y comprobar que obtienen números consecutivos distintos sin error ni colisión.
 
 ## Depende de
+
 Slice 01 y Slice 03 terminadas, con sus demos funcionando.
 
 ## Alcance permitido
+
 - `packages/domain/`: `src/sunat/voucher-types.ts` (Catálogo 01: `01`, `03`, `07`, `08`, `12`), `src/tax/igv.ts` (`valorDeVenta`, `igvDesdeTotal`, `totalDesdeValor` en `Decimal` con redondeo explícito), tests Vitest
 - `packages/db/`: `src/schema/sales.ts`, migración SQL (`uuidv7()`, índices parciales, todos los `CHECK` y RLS)
 - `packages/auth/`: permisos CASL para crear/ver ventas y anular (`void` solo Administrador)
@@ -32,6 +36,7 @@ Slice 01 y Slice 03 terminadas, con sus demos funcionando.
 - `apps/web/`: páginas `/ventas` y `/ventas/nueva` (con soporte de histórico), detalle/vista de boleta o factura
 
 ## Fuera de alcance
+
 - Cobro en 3 toques, medios de pago y movimientos en ledger (`payments`, `payment_obligations`, Slice 5).
 - Detalle de ítems, inventario o emisión electrónica a SUNAT (Slice 13).
 - Compras (`purchases`, Slice 7).
@@ -94,20 +99,23 @@ CREATE UNIQUE INDEX sales_org_voucher_number_unique
 
 CREATE INDEX sales_org_issue_date_idx ON sales (organization_id, issue_date DESC);
 ```
+
 - RLS activada y forzada en `sales` por `organization_id`.
 - `internal_number` se asigna siempre de forma secuencial por organización en la transacción (sin huecos internos), independiente de `series` y `correlativo`.
 
 ## Endpoints
-| Método | Ruta | Detalle | Rol CASL |
-|---|---|---|---|
-| `GET` | `/api/v1/sales` | Lista paginada por cursor (`from`, `to`, `status`, `q`), sin exponer `internal_number` en UI | Admin, Cajero, Vendedor (propias), Contador |
-| `GET` | `/api/v1/sales/:id` | Detalle de comprobante (con desglose y estado SUNAT si es histórico) | Admin, Cajero, Vendedor (propias), Contador |
-| `POST` | `/api/v1/sales` | Crea y confirma venta (`this_system` con `SELECT ... FOR UPDATE` en `voucher_series`, o `external` validando duplicados y retornando avisos) | Admin, Cajero, Vendedor |
-| `POST` | `/api/v1/sales/void-gap` | Crea comprobante anulado de relleno (`status = 'voided'`, importes en `0.00`, `counterparty_id = null`) para ocupar un hueco | Admin |
-| `POST` | `/api/v1/sales/:id/void` | Anula comprobante cambiando `status = 'voided'` (nunca `DELETE`) | Admin |
-| `GET` | `/api/v1/sales/check-number` | Pre-validación en vivo de número manual: detecta duplicado (error), hueco, serie cerrada o fuera de rango (avisos) | Admin, Cajero |
+
+| Método | Ruta                         | Detalle                                                                                                                                      | Rol CASL                                    |
+| ------ | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `GET`  | `/api/v1/sales`              | Lista paginada por cursor (`from`, `to`, `status`, `q`), sin exponer `internal_number` en UI                                                 | Admin, Cajero, Vendedor (propias), Contador |
+| `GET`  | `/api/v1/sales/:id`          | Detalle de comprobante (con desglose y estado SUNAT si es histórico)                                                                         | Admin, Cajero, Vendedor (propias), Contador |
+| `POST` | `/api/v1/sales`              | Crea y confirma venta (`this_system` con `SELECT ... FOR UPDATE` en `voucher_series`, o `external` validando duplicados y retornando avisos) | Admin, Cajero, Vendedor                     |
+| `POST` | `/api/v1/sales/void-gap`     | Crea comprobante anulado de relleno (`status = 'voided'`, importes en `0.00`, `counterparty_id = null`) para ocupar un hueco                 | Admin                                       |
+| `POST` | `/api/v1/sales/:id/void`     | Anula comprobante cambiando `status = 'voided'` (nunca `DELETE`)                                                                             | Admin                                       |
+| `GET`  | `/api/v1/sales/check-number` | Pre-validación en vivo de número manual: detecta duplicado (error), hueco, serie cerrada o fuera de rango (avisos)                           | Admin, Cajero                               |
 
 ## Pasos
+
 1. Implementar en `packages/domain` Catálogo 01 y funciones `Decimal` de IGV (`valorDeVenta`, `igvDesdeTotal`, `totalDesdeValor`), garantizando que `subtotal + igv_amount === total` exactamente a 2 decimales (`ROUND_HALF_UP`).
 2. Agregar `sales` en `packages/db`, migración SQL con todos los `CHECK`, índice único parcial y RLS.
 3. Actualizar CASL en `packages/auth` (Vendedor ve solo sus ventas y no puede anular ni cargar históricos si no corresponde; Administrador puede todo; Contador solo lectura).
@@ -122,12 +130,14 @@ CREATE INDEX sales_org_issue_date_idx ON sales (organization_id, issue_date DESC
 8. Build Docker producción local y demo.
 
 ## Criterios de aceptación
+
 - `SELECT ... FOR UPDATE` impide correlativos repetidos bajo concurrencia.
 - Ningún comprobante en `this_system` sin `sunat_status = 'not_applicable'` puede quedar sin serie/número.
 - El usuario nunca tipea valor de venta ni IGV en el flujo normal; todo sale de `Total`.
 - Los huecos nunca bloquean el guardado; solo el duplicado bloquea con mensaje claro.
 
 ## Comandos de verificación
+
 ```bash
 pnpm biome check .
 pnpm turbo typecheck
@@ -140,6 +150,7 @@ docker compose -f infra/compose.prod.yaml build
 ```
 
 ## Definición de terminado
+
 - Tests unitarios, Testcontainers (con concurrencia) y Playwright móvil/escritorio en verde.
 - `biome check`, `tsc --noEmit`, `turbo build` y build Docker producción local en verde.
 - `packages/copy` actualizado + `spec.json` commiteado.

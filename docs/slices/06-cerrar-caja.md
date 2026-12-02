@@ -4,18 +4,22 @@
 > Regla de conducta: si para terminar hay que tocar algo de «Fuera de alcance», **detenerse y reportar**; no modificarlo sin aprobación.
 
 ## Objetivo de usuario
+
 El administrador o cajero puede abrir la caja del día (o continuar con la ya abierta), contar billetes y monedas por denominación sin sumar a mano, ver cuánto debería haber en caja, resolver cualquier sobrante o faltante con motivo y cerrar la caja de forma atómica.
 
 ## Demo
+
 1. **Abrir caja:** abrir sesión en «Caja principal» con monto de apertura (`S/ 200.00`). Intentar abrir otra vez y comprobar que la UI ofrece **`Continuar con la caja abierta`** en lugar de mostrar error.
 2. **Cobrar y cerrar sin diferencia:** registrar cobros en efectivo (Slice 5) y abrir **Cerrar caja**; ingresar cantidades por denominación (ej. `200×2`, `100×8`, etc.) hasta igualar «La caja debería tener» (`✓ Coincide`) y pulsar `[Cerrar caja]`.
 3. **Cerrar con diferencia:** en una segunda sesión, contar `S/ 20.00` menos y verificar el aviso **`⚠ Faltan S/ 20.00`** (con ícono y texto, nunca solo color) y las opciones «Dejar la diferencia y revisar después» o «Registrarla como faltante» con motivo y aprobación de Administrador.
 4. Verificar que en **Movimientos** aparecen los registros de apertura/cierre/ajuste sin alterar movimientos previos, en móvil (`390×844`) y escritorio (`1280×800`).
 
 ## Depende de
+
 Slice 05 terminada, con su demo funcionando.
 
 ## Alcance permitido
+
 - `packages/domain/`: `src/cash/denominations.ts` (denominaciones PEN y suma exacta en `Decimal` de billetes y monedas), tests Vitest
 - `packages/db/`: `src/schema/cash-sessions.ts`, `src/schema/cash-adjustments.ts`, FK en `ledger_entries` (`source_cash_session_id` y `source_adjustment_id`), migración SQL con índice único parcial + RLS
 - `packages/auth/`: permisos CASL (Cajero abre/cierra su caja; Administrador aprueba ajustes por diferencia; Vendedor sin acceso)
@@ -26,6 +30,7 @@ Slice 05 terminada, con su demo funcionando.
 - `apps/web/`: páginas `/caja` (abrir/continuar/cerrar con calculadora de billetes y monedas e historial de cierres)
 
 ## Fuera de alcance
+
 - Múltiples cajas simultáneas en UI con selector global (el esquema ya usa índice único parcial por `account_id`, pero la UI trabaja con la caja del local único).
 - Reporte PDF de «Caja de hoy» (Slice 10).
 - Resumen del día consolidado (Slice 8).
@@ -72,18 +77,21 @@ CREATE TABLE cash_adjustments (
   CONSTRAINT cash_adjustments_amount_positive_check CHECK (amount > 0)
 );
 ```
+
 - Agregar FK `ledger_entries.source_cash_session_id REFERENCES cash_sessions(id)` y `ledger_entries.source_adjustment_id REFERENCES cash_adjustments(id)`.
 - Activar y forzar RLS en `cash_sessions` y `cash_adjustments` por `organization_id`.
 
 ## Endpoints
-| Método | Ruta | Detalle | Rol CASL |
-|---|---|---|---|
-| `GET` | `/api/v1/cash-sessions/current` | Devuelve la caja abierta con desglose en vivo (`opening`, cobros en efectivo, salidas y `expected_amount` derivado del ledger) o `null` | Admin, Cajero |
-| `GET` | `/api/v1/cash-sessions` | Histórico de cierres paginado por cursor | Admin, Cajero, Contador |
-| `POST` | `/api/v1/cash-sessions/open` | Abre sesión para `account_id` (`Idempotency-Key`); si ya hay una abierta, retorna `409` RFC 9457 con referencia a la sesión abierta | Admin, Cajero |
+
+| Método | Ruta                              | Detalle                                                                                                                                                                                                                                                                                                                                                                | Rol CASL                               |
+| ------ | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `GET`  | `/api/v1/cash-sessions/current`   | Devuelve la caja abierta con desglose en vivo (`opening`, cobros en efectivo, salidas y `expected_amount` derivado del ledger) o `null`                                                                                                                                                                                                                                | Admin, Cajero                          |
+| `GET`  | `/api/v1/cash-sessions`           | Histórico de cierres paginado por cursor                                                                                                                                                                                                                                                                                                                               | Admin, Cajero, Contador                |
+| `POST` | `/api/v1/cash-sessions/open`      | Abre sesión para `account_id` (`Idempotency-Key`); si ya hay una abierta, retorna `409` RFC 9457 con referencia a la sesión abierta                                                                                                                                                                                                                                    | Admin, Cajero                          |
 | `POST` | `/api/v1/cash-sessions/:id/close` | **Cierre transaccional único** (`Idempotency-Key`): bloquea fila, calcula `expected_amount` desde `ledger_entries`, suma `denomination_counts` en `Decimal`, calcula `difference_amount = counted - expected`, crea `cash_adjustments` si el usuario decide registrar sobrante/faltante (validando permiso de aprobador) y emite los `ledger_entries` correspondientes | Admin, Cajero (sin ajuste no aprobado) |
 
 ## Pasos
+
 1. Implementar cálculo de denominaciones PEN (`200, 100, 50, 20, 10` billetes; `5, 2, 1, 0.50, 0.20, 0.10` monedas) en `packages/domain` usando `Money`/`Decimal` + tests unitarios.
 2. Agregar `cash_sessions` (con índice único parcial `WHERE status = 'open'`), `cash_adjustments`, FKs en `ledger_entries` y políticas RLS en `packages/db`.
 3. Extender CASL en `packages/auth` (Cajero no puede aprobar ajuste de diferencia sin Administrador).
@@ -95,12 +103,14 @@ CREATE TABLE cash_adjustments (
 8. Build Docker producción local y demo.
 
 ## Criterios de aceptación
+
 - Imposible abrir dos `cash_sessions` simultáneas con `status = 'open'` para la misma cuenta.
 - El conteo físico calcula `counted_amount` en el servidor desde `denomination_counts` con `Decimal`, nunca confiando en un total enviado por el cliente.
 - Las diferencias se comunican siempre con texto + ícono (nunca solo color rojo/verde).
 - Un Cajero no puede registrar un `cash_adjustment` aprobado por sí mismo si no tiene rol Administrador.
 
 ## Comandos de verificación
+
 ```bash
 pnpm biome check .
 pnpm turbo typecheck
@@ -113,6 +123,7 @@ docker compose -f infra/compose.prod.yaml build
 ```
 
 ## Definición de terminado
+
 - Tests unitarios, Testcontainers y Playwright móvil/escritorio en verde.
 - `biome check`, `tsc --noEmit`, `turbo build` y build Docker producción local en verde.
 - `packages/copy` actualizado + `spec.json` commiteado.

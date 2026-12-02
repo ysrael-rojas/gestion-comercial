@@ -4,9 +4,11 @@
 > Regla de conducta: si para terminar hay que tocar algo de «Fuera de alcance», **detenerse y reportar**; no modificarlo sin aprobación.
 
 ## Objetivo de usuario
+
 El vendedor puede cobrar una venta en máximo 3 toques desde celular, tablet o teclado de PC (sin tocar el mouse), respetando las reglas de bancarización y boleta sin identificar, configurando las formas de pago y viendo la caja o banco actualizarse al instante sin riesgo de cobro doble.
 
 ## Demo
+
 1. **Configuración → Formas de pago** (como Administrador): activar y ordenar Yape primero, luego Efectivo, Plin, Tarjeta y Transferencia, marcando cuáles piden número de operación (`requires_reference`).
 2. **Pantalla inicial del Vendedor** en móvil (`390×844`):
    - Ver sin scroll los 3 únicos elementos: botón gigante **`Cobrar`**, **`Hoy cobré: S/ ...`** con hora de actualización y **`Mis ventas de hoy`**.
@@ -15,13 +17,15 @@ El vendedor puede cobrar una venta en máximo 3 toques desde celular, tablet o t
    - Repetir el flujo en escritorio (`1280×800`) completándolo únicamente con teclado (`Enter`).
 4. **Prevención de bancarización y recuperación:**
    - Ingresar un monto superior al umbral vigente de bancarización (`legal_thresholds`, ej. `S/ 2,500`): el botón `Efectivo` aparece deshabilitado con texto visible al lado y enlace alcanzable por teclado `[¿Por qué?]`.
-   - Simular fallo de red al cobrar y confirmar que aparece: *«El pago no se guardó. Puedes reintentar tranquilo: no se va a cobrar dos veces.»*, manteniendo lo tipeado; al reintentar con la misma `Idempotency-Key`, se registra una sola vez.
+   - Simular fallo de red al cobrar y confirmar que aparece: _«El pago no se guardó. Puedes reintentar tranquilo: no se va a cobrar dos veces.»_, manteniendo lo tipeado; al reintentar con la misma `Idempotency-Key`, se registra una sola vez.
 5. **Reversión (Administrador):** anular/revertir el pago y verificar que queda `status = 'reversed'` con el contra-movimiento en `ledger_entries` (nunca borrado).
 
 ## Depende de
+
 Slice 02 y Slice 04 terminadas, con sus demos funcionando.
 
 ## Alcance permitido
+
 - `packages/domain/`: `src/sunat/payment-methods.ts` (Catálogo 59 + billeteras), `src/rules/banking-law.ts` (validación contra `legal_thresholds` recibidos, sin hardcodear en UI), `src/rules/unidentified-boleta.ts`, tests Vitest
 - `packages/db/`: `src/schema/payment-method-configs.ts`, `src/schema/payment-obligations.ts`, `src/schema/payments.ts`, `src/schema/payment-allocations.ts`, actualización de FK `ledger_entries.source_payment_id -> payments(id)` + triggers/checks de invariantes de suma + migración SQL + RLS + seed inicial de `payment_method_configs`
 - `packages/auth/`: permisos CASL para pagos, cobros, reversión y configuración de formas de pago
@@ -32,6 +36,7 @@ Slice 02 y Slice 04 terminadas, con sus demos funcionando.
 - `apps/web/`: pantalla inicial del Vendedor `/`, flujo `/cobrar`, `/configuracion/formas-de-pago`, componente reutilizable `PaymentMethodsSetupStep` (aportado para Paso 4 del asistente de Slice 11)
 
 ## Fuera de alcance
+
 - Venta al crédito / cuotas (`Fiado`, Slice 9; en Slice 5 el botón `Fiado` aún no habilita plan de cuotas o permanece diferido a Slice 9).
 - Apertura/cierre de caja por denominaciones (`cash_sessions`, Slice 6).
 - Pago de compras (`purchases`, Slice 7).
@@ -122,6 +127,7 @@ CREATE TABLE payment_allocations (
     CHECK (allocated_amount > 0)
 );
 ```
+
 - **Nota normativa:** verificar **Anexo 8 / Catálogo 59 vigente de SUNAT** y umbral vigente de bancarización (Ley 28194 / Ley 31169) antes de codificar.
 - Agregar FK `ledger_entries.source_payment_id REFERENCES payments(id)` y triggers en PostgreSQL garantizando:
   - `SUM(payment_allocations.allocated_amount)` por `payment_id` ≤ `payments.amount`.
@@ -129,16 +135,18 @@ CREATE TABLE payment_allocations (
 - Activar y forzar RLS en las 4 tablas por `organization_id`.
 
 ## Endpoints
-| Método | Ruta | Detalle | Rol CASL |
-|---|---|---|---|
-| `GET` | `/api/v1/config/payment-methods` | Lista formas configuradas ordenadas por `display_order` + umbrales vigentes | Todos (lectura), Admin |
-| `PUT` | `/api/v1/config/payment-methods` | Actualiza orden, habilitación, `requires_reference`, `label_override` + auditoría | Admin |
-| `POST` | `/api/v1/sales/collect` | **Cobro atómico en 3 toques** (`Idempotency-Key` obligatorio): crea/usa contraparte (o «Sin identificar» bajo umbral), crea venta con correlativo `auto`, `payment_obligation` (`settled`), `payment`, `payment_allocation` y `ledger_entry` | Admin, Cajero, Vendedor |
-| `POST` | `/api/v1/payments` | Registra cobro sobre venta existente (`Idempotency-Key` obligatorio) | Admin, Cajero, Vendedor |
-| `POST` | `/api/v1/payments/:id/reverse` | Revierte pago (`Idempotency-Key` obligatorio): marca `status = 'reversed'`, revierte asignaciones/estado de obligación y escribe contra-asiento en `ledger_entries` | Admin |
-| `GET` | `/api/v1/seller/today` | Devuelve `hoyCobre` (con `asOf`) y últimas ventas del día del vendedor autenticado | Vendedor, Cajero, Admin |
+
+| Método | Ruta                             | Detalle                                                                                                                                                                                                                                      | Rol CASL                |
+| ------ | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `GET`  | `/api/v1/config/payment-methods` | Lista formas configuradas ordenadas por `display_order` + umbrales vigentes                                                                                                                                                                  | Todos (lectura), Admin  |
+| `PUT`  | `/api/v1/config/payment-methods` | Actualiza orden, habilitación, `requires_reference`, `label_override` + auditoría                                                                                                                                                            | Admin                   |
+| `POST` | `/api/v1/sales/collect`          | **Cobro atómico en 3 toques** (`Idempotency-Key` obligatorio): crea/usa contraparte (o «Sin identificar» bajo umbral), crea venta con correlativo `auto`, `payment_obligation` (`settled`), `payment`, `payment_allocation` y `ledger_entry` | Admin, Cajero, Vendedor |
+| `POST` | `/api/v1/payments`               | Registra cobro sobre venta existente (`Idempotency-Key` obligatorio)                                                                                                                                                                         | Admin, Cajero, Vendedor |
+| `POST` | `/api/v1/payments/:id/reverse`   | Revierte pago (`Idempotency-Key` obligatorio): marca `status = 'reversed'`, revierte asignaciones/estado de obligación y escribe contra-asiento en `ledger_entries`                                                                          | Admin                   |
+| `GET`  | `/api/v1/seller/today`           | Devuelve `hoyCobre` (con `asOf`) y últimas ventas del día del vendedor autenticado                                                                                                                                                           | Vendedor, Cajero, Admin |
 
 ## Pasos
+
 1. Verificar Catálogo 59 SUNAT y montos vigentes de bancarización y boleta sin identificar; implementar reglas puras en `packages/domain`.
 2. Crear tablas `payment_method_configs`, `payment_obligations`, `payments`, `payment_allocations`, FK en `ledger_entries`, triggers de invariante de suma y RLS en `packages/db`.
 3. Configurar permisos CASL en `packages/auth` y contratos Zod en `packages/contract` (`Idempotency-Key` requerido).
@@ -152,12 +160,14 @@ CREATE TABLE payment_allocations (
 8. Build Docker producción local y demo.
 
 ## Criterios de aceptación
+
 - Cobrar una venta requiere máximo 3 toques desde la pantalla del vendedor y 0 cálculos mentales del usuario.
 - Los botones deshabilitados por bancarización tienen explicación visible adyacente y enlace «¿Por qué?» enfocable por teclado.
 - Reintentar tras corte de red conserva el monto tipeado y la misma `idempotency_key`, evitando doble cobro en Postgres.
 - `label_override` solo cambia la etiqueta visual; en base siempre se persiste el código `payment_method`.
 
 ## Comandos de verificación
+
 ```bash
 pnpm biome check .
 pnpm turbo typecheck
@@ -170,6 +180,7 @@ docker compose -f infra/compose.prod.yaml build
 ```
 
 ## Definición de terminado
+
 - Tests unitarios, Testcontainers y Playwright móvil/escritorio (incluido flujo solo teclado y fallo/reintento) en verde.
 - `biome check`, `tsc --noEmit`, `turbo build` y build Docker producción local en verde.
 - `packages/copy` actualizado + componente Paso 4 del asistente listo.

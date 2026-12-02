@@ -4,21 +4,25 @@
 > Regla de conducta: si para terminar hay que tocar algo de «Fuera de alcance», **detenerse y reportar**; no modificarlo sin aprobación.
 
 ## Objetivo de usuario
+
 El administrador o cajero puede cargar facturas o boletas de proveedores ingresando libremente su serie y número (con sugerencia de series usadas antes por ese proveedor), evitando facturas duplicadas por proveedor, marcando si da derecho a uso del IGV y registrando el pago de salida desde caja o banco.
 
 ## Demo
+
 1. Entrar a **Compras → Nueva compra**:
    - Seleccionar un proveedor (Slice 3) y comprobar que el campo de serie sugiere las series previas de ese proveedor, pero permite escribir cualquier serie nueva libremente.
-   - Cargar factura `F001-45` ingresando solo el **Total** (`S/ 236.00`), marcando el check en lenguaje llano para crédito fiscal (sin exponer la jerga «crédito fiscal» en el título visible si es término prohibido; usar frase llana como *«Factura válida para descontar IGV»*) y pagarla al contado desde Banco o Caja (`Idempotency-Key`).
-2. Cargar factura `F001-47` del mismo proveedor y ver el aviso no bloqueante: *«De este proveedor tienes F001-45 y F001-47. ¿Falta la 46?»*
-3. Intentar cargar otra vez `F001-45` del **mismo proveedor** → bloqueo duro: *«Ya tienes cargada la factura F001-00000045 de este proveedor.»*
+   - Cargar factura `F001-45` ingresando solo el **Total** (`S/ 236.00`), marcando el check en lenguaje llano para crédito fiscal (sin exponer la jerga «crédito fiscal» en el título visible si es término prohibido; usar frase llana como _«Factura válida para descontar IGV»_) y pagarla al contado desde Banco o Caja (`Idempotency-Key`).
+2. Cargar factura `F001-47` del mismo proveedor y ver el aviso no bloqueante: _«De este proveedor tienes F001-45 y F001-47. ¿Falta la 46?»_
+3. Intentar cargar otra vez `F001-45` del **mismo proveedor** → bloqueo duro: _«Ya tienes cargada la factura F001-00000045 de este proveedor.»_
 4. Cargar `F001-45` de un **segundo proveedor distinto** → permitido sin conflicto.
 5. Verificar el egreso (`direction = 'out'`) reflejado en **Movimientos** y el saldo de la cuenta descontado, en móvil (`390×844`) y escritorio (`1280×800`).
 
 ## Depende de
+
 Slice 03 y Slice 05 terminadas, con sus demos funcionando.
 
 ## Alcance permitido
+
 - `packages/db/`: `src/schema/purchases.ts`, actualización de FK `payment_obligations.purchase_id` y `payments.purchase_id` → `purchases(id)`, migración SQL (`uuidv7()`, `UNIQUE` con `supplier_id`, `CHECK`, RLS)
 - `packages/auth/`: permisos CASL sobre `purchases` y pagos `direction = 'out'`
 - `packages/contract/`: schemas Zod de compras, pre-validación de duplicados/huecos por proveedor, pago de compra y paginación por cursor
@@ -28,6 +32,7 @@ Slice 03 y Slice 05 terminadas, con sus demos funcionando.
 - `apps/web/`: páginas `/compras`, `/compras/nueva`, detalle y botón de pago
 
 ## Fuera de alcance
+
 - Tabla `voucher_series` para compras (las compras NO tienen lista cerrada de series).
 - Lógica de detracciones, percepciones y retenciones (las columnas existen en `0` / `NULL` reservadas para Slice 13).
 - Detalle de ítems o inventario (Slice 13).
@@ -89,20 +94,23 @@ CREATE TABLE purchases (
 
 CREATE INDEX purchases_org_issue_date_idx ON purchases (organization_id, issue_date DESC);
 ```
+
 - Agregar FK `payment_obligations.purchase_id REFERENCES purchases(id)` y `payments.purchase_id REFERENCES purchases(id)`.
 - Activar y forzar RLS en `purchases` por `organization_id`.
 
 ## Endpoints
-| Método | Ruta | Detalle | Rol CASL |
-|---|---|---|---|
-| `GET` | `/api/v1/purchases` | Lista paginada por cursor (`from`, `to`, `supplierId`, `status`) | Admin, Cajero, Contador |
-| `GET` | `/api/v1/purchases/:id` | Detalle de compra y estado de pago | Admin, Cajero, Contador |
-| `GET` | `/api/v1/suppliers/:id/purchase-series` | Lista de series ya vistas para ese proveedor (autocompletado) | Admin, Cajero |
-| `POST` | `/api/v1/purchases` | Registra compra (snapshot `igv_rate`, valida duplicado por `supplier_id`, devuelve avisos de hueco; opcionalmente registra pago inmediato con `Idempotency-Key`) | Admin, Cajero |
-| `POST` | `/api/v1/purchases/:id/pay` | Registra pago de salida (`direction = 'out'`, `Idempotency-Key` obligatorio) | Admin, Cajero |
-| `POST` | `/api/v1/purchases/:id/void` | Anula compra (y revierte pagos si corresponde) | Admin |
+
+| Método | Ruta                                    | Detalle                                                                                                                                                          | Rol CASL                |
+| ------ | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `GET`  | `/api/v1/purchases`                     | Lista paginada por cursor (`from`, `to`, `supplierId`, `status`)                                                                                                 | Admin, Cajero, Contador |
+| `GET`  | `/api/v1/purchases/:id`                 | Detalle de compra y estado de pago                                                                                                                               | Admin, Cajero, Contador |
+| `GET`  | `/api/v1/suppliers/:id/purchase-series` | Lista de series ya vistas para ese proveedor (autocompletado)                                                                                                    | Admin, Cajero           |
+| `POST` | `/api/v1/purchases`                     | Registra compra (snapshot `igv_rate`, valida duplicado por `supplier_id`, devuelve avisos de hueco; opcionalmente registra pago inmediato con `Idempotency-Key`) | Admin, Cajero           |
+| `POST` | `/api/v1/purchases/:id/pay`             | Registra pago de salida (`direction = 'out'`, `Idempotency-Key` obligatorio)                                                                                     | Admin, Cajero           |
+| `POST` | `/api/v1/purchases/:id/void`            | Anula compra (y revierte pagos si corresponde)                                                                                                                   | Admin                   |
 
 ## Pasos
+
 1. Definir tabla `purchases` y FKs en `payment_obligations` / `payments` dentro de `packages/db`, con migración y RLS.
 2. Configurar CASL en `packages/auth` (Vendedor no accede a compras; Contador solo lectura).
 3. Definir schemas en `packages/contract` y módulo `purchases` en `apps/api`:
@@ -117,11 +125,13 @@ CREATE INDEX purchases_org_issue_date_idx ON purchases (organization_id, issue_d
 7. Build Docker producción local y demo.
 
 ## Criterios de aceptación
+
 - `F001-45` del Proveedor A bloquea un segundo intento del Proveedor A, pero permite `F001-45` del Proveedor B.
 - El usuario puede escribir cualquier serie válida de 4 caracteres sin estar preconfigurada.
 - Pagar una compra genera `payments` (`direction = 'out'`) y `ledger_entries` (`direction = 'out'`) con `Idempotency-Key`.
 
 ## Comandos de verificación
+
 ```bash
 pnpm biome check .
 pnpm turbo typecheck
@@ -134,6 +144,7 @@ docker compose -f infra/compose.prod.yaml build
 ```
 
 ## Definición de terminado
+
 - Tests unitarios, Testcontainers y Playwright móvil/escritorio en verde.
 - `biome check`, `tsc --noEmit`, `turbo build` y build Docker producción local en verde.
 - `packages/copy` actualizado + `spec.json` commiteado.

@@ -1,0 +1,36 @@
+name: gestion-comercial-dev
+
+services:
+  postgres:
+    image: postgres:18
+    container_name: gc-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-gestion_comercial}
+    ports:
+      - "55432:5432"
+    volumes:
+      - gc_pgdata:/var/lib/postgresql
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/01-init-app-user.sql:ro
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-gestion_comercial}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: gc-mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+volumes:
+  gc_pgdata:

@@ -4,9 +4,11 @@
 > Regla de conducta: si para terminar hay que tocar algo de «Fuera de alcance», **detenerse y reportar**; no modificarlo sin aprobación.
 
 ## Objetivo de usuario
+
 El usuario puede abrir la aplicación web, iniciar sesión con su correo y contraseña, y ver su nombre, organización y perfil en una página protegida que atraviesa todas las capas reales del sistema.
 
 ## Demo
+
 1. Levantar `infra/compose.yaml` (`postgres:18` y `mailpit`) y ejecutar migraciones + seed mínimo de desarrollo (2 organizaciones de prueba y usuarios).
 2. Ejecutar `pnpm turbo build` verificando que el grafo `contract#build → api#build → api#openapi:export → api-client#generate → web#build` produce `spec.json` y el cliente tipado sin errores.
 3. Abrir la web en escritorio (`1280×800`) y en viewport móvil (`390×844`):
@@ -17,9 +19,11 @@ El usuario puede abrir la aplicación web, iniciar sesión con su correo y contr
 4. Levantar `infra/compose.prod.yaml` localmente y verificar que API y Web arrancan en build de producción.
 
 ## Depende de
+
 Etapa 0 completada (repositorio Git y `docs/architecture.md` presentes).
 
 ## Alcance permitido
+
 - Raíz del monorepo: `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json`, `biome.json`, `.env.example`
 - `infra/`: `compose.yaml`, `compose.prod.yaml`, `scripts/`
 - `packages/domain/`: `package.json`, `tsconfig.json`, `src/money.ts`, `src/business-date.ts`, `src/index.ts`, `tests/`
@@ -33,6 +37,7 @@ Etapa 0 completada (repositorio Git y `docs/architecture.md` presentes).
 - `apps/web/`: `package.json`, `tsconfig.json`, `Dockerfile`, `next.config.ts`, `public/manifest.webmanifest`, `src/app/`, `src/lib/`, `tests/e2e/`
 
 ## Fuera de alcance
+
 - Tablas de negocio (`voucher_series`, `accounts`, `ledger_entries`, `counterparties`, `sales`, `purchases`, `payments`, `cash_sessions`).
 - Asistente de primera vez completo o pantallas de configuración (solo existe la página protegida mínima de demostración).
 - App móvil (`apps/mobile`) y paquetes móviles (`packages/ui-mobile`).
@@ -42,11 +47,14 @@ Etapa 0 completada (repositorio Git y `docs/architecture.md` presentes).
 ## Modelo de datos
 
 ### Tablas de Better Auth (generadas por CLI, no editadas a mano)
+
 Generadas mediante `npx auth@latest generate --adapter drizzle --dialect postgresql`:
+
 - `user`, `session`, `account`, `verification`
 - Plugin `organization`: `organization`, `member`, `invitation`
 
 ### Tabla de negocio `organizations`
+
 ```sql
 CREATE TYPE tax_regime AS ENUM ('nrus', 'rer', 'mype_tributario', 'general');
 CREATE TYPE voucher_type AS ENUM ('01', '03', '07', '08', '12');
@@ -78,6 +86,7 @@ CREATE TABLE organizations (
 ```
 
 ### Política RLS obligatoria desde Slice 0
+
 ```sql
 ALTER TABLE organizations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE organizations FORCE ROW LEVEL SECURITY;
@@ -88,14 +97,16 @@ CREATE POLICY organizations_org_isolation ON organizations
 Helper transaccional en `packages/db`: toda operación de negocio ejecuta `SELECT set_config('app.organization_id', $1, true)` (`SET LOCAL app.organization_id`) al iniciar la transacción.
 
 ## Endpoints
-| Método | Ruta | Request / Query | Response | Auth / Rol CASL | Errores RFC 9457 |
-|---|---|---|---|---|---|
-| `*` | `/api/auth/*` | Manejado por Better Auth (`sign-in`, `sign-out`, `session`) | Cookie + header `set-auth-token` (plugin `bearer`) | Público / sesión | JSON estándar Better Auth |
-| `GET` | `/api/v1/health` | — | `{ status: "ok", db: "up", timestamp }` | Público | `503` `application/problem+json` |
-| `GET` | `/api/v1/me` | — | `{ userId, name, email, organizationId, organizationName, role }` | Autenticado (cookie o Bearer) | `401`, `403` `application/problem+json` |
-| `GET` | `/api/docs` | — | Swagger UI servido con `swagger-ui-express` (dev) | Público en dev | — |
+
+| Método | Ruta             | Request / Query                                             | Response                                                          | Auth / Rol CASL               | Errores RFC 9457                        |
+| ------ | ---------------- | ----------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------- | --------------------------------------- |
+| `*`    | `/api/auth/*`    | Manejado por Better Auth (`sign-in`, `sign-out`, `session`) | Cookie + header `set-auth-token` (plugin `bearer`)                | Público / sesión              | JSON estándar Better Auth               |
+| `GET`  | `/api/v1/health` | —                                                           | `{ status: "ok", db: "up", timestamp }`                           | Público                       | `503` `application/problem+json`        |
+| `GET`  | `/api/v1/me`     | —                                                           | `{ userId, name, email, organizationId, organizationName, role }` | Autenticado (cookie o Bearer) | `401`, `403` `application/problem+json` |
+| `GET`  | `/api/docs`      | —                                                           | Swagger UI servido con `swagger-ui-express` (dev)                 | Público en dev                | —                                       |
 
 ## Pasos
+
 1. **Re-verificar versiones npm** (`npm view <pkg> version`) respetando `typescript@6.0.3`, `node@24` (`@types/node@24.x`), `pnpm@12.x`, `drizzle-orm@0.45.4`, `drizzle-kit@0.31.11`, `zod@4.6.7`, `zod-openapi@6.0.3`, `@hey-api/openapi-ts@0.99.0` (exacto), `@thallesp/nestjs-better-auth@2.8.0`.
 2. **Monorepo y tooling:** crear `pnpm-workspace.yaml`, `turbo.json` (pipeline `contract#build → api#build → api#openapi:export → api-client#generate → web#build`), `tsconfig.base.json`, `biome.json`.
 3. **`packages/domain`:** implementar tipo opaco `Money` sobre `decimal.js` (`ROUND_HALF_UP` / `ROUND_HALF_EVEN` explícitos, prohibir aritmética `number`) y `businessDate(occurredAt?: Date)` en `America/Lima` + tests Vitest.
@@ -118,6 +129,7 @@ Helper transaccional en `packages/db`: toda operación de negocio ejecuta `SELEC
     - Crear `apps/api/Dockerfile`, `apps/web/Dockerfile` e `infra/compose.prod.yaml`, construir y arrancar en modo producción local.
 
 ## Criterios de aceptación
+
 - `turbo build` ejecuta automáticamente `contract → api → openapi:export → api-client#generate → web`.
 - Un intento de consultar `organizations` de otra empresa sin o con distinto `app.organization_id` retorna 0 filas en PostgreSQL 18 (probado en Testcontainers).
 - Errores del API devuelven `Content-Type: application/problem+json` (RFC 9457), nunca HTML.
@@ -126,6 +138,7 @@ Helper transaccional en `packages/db`: toda operación de negocio ejecuta `SELEC
 - La pantalla de login y página protegida se operan sin scroll horizontal en `390×844` y con teclado en `1280×800`, con botones ≥ 44×44 px y contraste ≥ 4.5:1.
 
 ## Comandos de verificación
+
 ```bash
 pnpm biome check .
 pnpm turbo typecheck
@@ -138,6 +151,7 @@ docker compose -f infra/compose.prod.yaml build
 ```
 
 ## Definición de terminado
+
 - Todos los tests unitarios, de integración (Testcontainers con 2 orgs) y E2E Playwright (móvil + escritorio) en verde.
 - `biome check`, `tsc --noEmit`, `turbo build` y build Docker de producción local en verde.
 - `apps/api/spec.json` y migraciones Drizzle commiteados.

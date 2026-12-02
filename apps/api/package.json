@@ -1,0 +1,44 @@
+{
+  "name": "@gestion-comercial/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "nest build",
+    "dev": "nest start --watch",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "openapi:export": "node dist/openapi/export.js",
+    "test:integration": "vitest run --config vitest.integration.config.ts"
+  },
+  "dependencies": {
+    "@better-auth/drizzle-adapter": "1.7.29",
+    "@gestion-comercial/auth": "workspace:*",
+    "@gestion-comercial/contract": "workspace:*",
+    "@gestion-comercial/db": "workspace:*",
+    "@gestion-comercial/domain": "workspace:*",
+    "@nestjs/common": "12.6.3",
+    "@nestjs/core": "12.6.3",
+    "@nestjs/platform-express": "12.6.3",
+    "@thallesp/nestjs-better-auth": "2.8.0",
+    "better-auth": "1.7.29",
+    "drizzle-orm": "0.45.4",
+    "pg": "8.23.1",
+    "pino": "10.4.0",
+    "pino-http": "11.0.0",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "swagger-ui-express": "5.0.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "12.0.0",
+    "@testcontainers/postgresql": "12.2.2",
+    "@types/express": "5.0.2",
+    "@types/node": "24.19.4",
+    "@types/pg": "8.20.0",
+    "@types/swagger-ui-express": "4.1.8",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "gestion-comercial",
+  "private": true,
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": "^24.0.0",
+    "pnpm": "^12.0.0"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev --parallel",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "db:generate": "pnpm --filter @gestion-comercial/db db:generate",
+    "db:migrate": "pnpm --filter @gestion-comercial/db db:migrate",
+    "db:seed": "pnpm --filter @gestion-comercial/db db:seed",
+    "openapi:export": "pnpm --filter @gestion-comercial/api openapi:export"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@types/node": "24.19.4",
+    "turbo": "2.11.13",
+    "typescript": "6.0.3"
+  }
+}

@@ -4,9 +4,11 @@
 > Regla de conducta: si para terminar hay que tocar algo de «Fuera de alcance», **detenerse y reportar**; no modificarlo sin aprobación.
 
 ## Objetivo de usuario
+
 El administrador o el contador puede abrir los reportes predefinidos desde una grilla de tarjetas en lenguaje llano, filtrar por atajos rápidos de fecha (`Hoy`, `Ayer`, `Este mes`, `Mes pasado` o rango) y verlos en pantalla o descargarlos en **PDF** o **Excel**, con exportaciones pesadas encoladas en segundo plano sin colgar la web.
 
 ## Demo
+
 1. Iniciar sesión como **Administrador** o **Contador** y entrar a **Reportes**:
    - Ver la grilla de tarjetas fijas con nombres en lenguaje llano y botones `[Ver]`, `[PDF]` / `[Excel]` según cada reporte.
 2. Probar vistas y descargas reales:
@@ -19,9 +21,11 @@ El administrador o el contador puede abrir los reportes predefinidos desde una g
 5. Verificar en móvil (`390×844`) y escritorio (`1280×800`).
 
 ## Depende de
+
 Slice 08 y Slice 09 terminadas, con sus demos funcionando.
 
 ## Alcance permitido
+
 - `packages/domain/`: cálculos puros de aging (`0-30`, `31-60`, `61-90`, `90+` días), IGV neto (`igv_ventas - igv_compras_validas`), pago a cuenta RMT en `Decimal` (paramétrico por tasa/tope UIT), tests Vitest
 - `packages/db/`: soporte de tablas internas de `pg-boss` (en su esquema dedicado) + verificación/seed de valor **UIT vigente** en `legal_thresholds` si aplica
 - `packages/auth/`: permisos CASL de lectura y exportación para `Administrador` y `Contador`
@@ -32,25 +36,30 @@ Slice 08 y Slice 09 terminadas, con sus demos funcionando.
 - `apps/web/`: páginas `/reportes` y `/reportes/[slug]` con atajos de fecha (`Hoy`, `Ayer`, `Este mes`, `Mes pasado`)
 
 ## Fuera de alcance
+
 - Constructor libre de reportes o filtros de 20 columnas.
 - Registros electrónicos oficiales SLE-PLE (14.1 Ventas / 8.1 Compras) — requieren detalle por ítem (Slice 13).
 - Redis (el encolado usa `pg-boss` sobre PostgreSQL 18).
 - Almacenamiento en S3/R2 en la nube (en fase local los artefactos generados se sirven desde almacenamiento temporal local o streaming controlado por org con limpieza).
 
 ## Modelo de datos
+
 No crea tablas de negocio nuevas; consulta con RLS activa `cash_sessions`, `ledger_entries`, `accounts`, `payment_obligations`, `payment_allocations`, `sales`, `purchases`, `counterparties` y `legal_thresholds`.
-- **Nota normativa:** confirmar el valor de la **UIT vigente** y los topes de RMT aplicables antes de codificar el reporte *Pago a cuenta de Renta*.
+
+- **Nota normativa:** confirmar el valor de la **UIT vigente** y los topes de RMT aplicables antes de codificar el reporte _Pago a cuenta de Renta_.
 - `pg-boss` gestiona su propio esquema en PostgreSQL 18; todo job de exportación guarda `organizationId` en su payload y vuelve a validar sesión + pertenencia a la organización antes de entregar el archivo descargable.
 
 ## Endpoints
-| Método | Ruta | Detalle | Rol CASL |
-|---|---|---|---|
-| `GET` | `/api/v1/reports/:reportType` | Devuelve datos estructurados del reporte (`cash-today`, `cash-flow`, `receivables-aging`, `payables-aging`, `sales-period`, `purchases-period`, `igv-monthly`, `rent-advance`, `income-statement`) para rango de fechas | Admin, Contador |
-| `POST` | `/api/v1/reports/:reportType/export` | Inicia exportación `pdf` o `xlsx`; si es liviano devuelve directo o crea job en `pg-boss` retornando `{ jobId }` | Admin, Contador |
-| `GET` | `/api/v1/reports/jobs/:jobId` | Consulta estado (`queued` / `processing` / `completed` / `failed`) verificado por `organizationId` | Admin, Contador |
-| `GET` | `/api/v1/reports/jobs/:jobId/download` | Descarga el PDF o XLSX generado validando propiedad de `organizationId` | Admin, Contador |
+
+| Método | Ruta                                   | Detalle                                                                                                                                                                                                                 | Rol CASL        |
+| ------ | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `GET`  | `/api/v1/reports/:reportType`          | Devuelve datos estructurados del reporte (`cash-today`, `cash-flow`, `receivables-aging`, `payables-aging`, `sales-period`, `purchases-period`, `igv-monthly`, `rent-advance`, `income-statement`) para rango de fechas | Admin, Contador |
+| `POST` | `/api/v1/reports/:reportType/export`   | Inicia exportación `pdf` o `xlsx`; si es liviano devuelve directo o crea job en `pg-boss` retornando `{ jobId }`                                                                                                        | Admin, Contador |
+| `GET`  | `/api/v1/reports/jobs/:jobId`          | Consulta estado (`queued` / `processing` / `completed` / `failed`) verificado por `organizationId`                                                                                                                      | Admin, Contador |
+| `GET`  | `/api/v1/reports/jobs/:jobId/download` | Descarga el PDF o XLSX generado validando propiedad de `organizationId`                                                                                                                                                 | Admin, Contador |
 
 ## Pasos
+
 1. Confirmar el valor de la **UIT vigente** e incorporarlo en `legal_thresholds` (seed/migración si falta).
 2. Implementar cálculos puros de reportes en `packages/domain` (`Decimal`, sin aritmética JS) + tests unitarios.
 3. Configurar `pg-boss@12.40.0` en `apps/api`, implementar generadores PDF (`@react-pdf/renderer`) y el **adaptador encapsulado** sobre `exceljs@4.4.0` (ningún servicio de reporte importa `exceljs` directamente).
@@ -61,12 +70,14 @@ No crea tablas de negocio nuevas; consulta con RLS activa `cash_sessions`, `ledg
 8. Build Docker producción local y demo.
 
 ## Criterios de aceptación
+
 - Los 9 reportes definidos en `docs/architecture.md` funcionan en pantalla y exportan en su formato correspondiente (PDF o Excel válido).
 - `exceljs` está encapsulado detrás de una única interfaz/función en `apps/api`.
 - Ningún reporte expone códigos `01`/`03`/`008` sin traducir ni nombres de columnas de DB.
 - Un usuario de la Organización B no puede descargar un `jobId` generado por la Organización A.
 
 ## Comandos de verificación
+
 ```bash
 pnpm biome check .
 pnpm turbo typecheck
@@ -79,6 +90,7 @@ docker compose -f infra/compose.prod.yaml build
 ```
 
 ## Definición de terminado
+
 - Tests unitarios, Testcontainers y Playwright móvil/escritorio en verde.
 - `biome check`, `tsc --noEmit`, `turbo build` y build Docker producción local en verde.
 - `packages/copy` actualizado + `spec.json` commiteado.
