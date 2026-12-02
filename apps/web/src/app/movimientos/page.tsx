@@ -3,17 +3,35 @@
 import { ACCOUNT_KIND_LABELS, LEDGER_DIRECTION_LABELS, UI_COPY } from '@gestion-comercial/copy';
 import { Alert, Badge, Button, Card, Input, Label, Select } from '@gestion-comercial/ui-web';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDownLeft, ArrowLeft, ArrowUpRight, Plus, ShieldAlert } from 'lucide-react';
+import {
+  ArrowDownLeft,
+  ArrowLeft,
+  ArrowUpRight,
+  CreditCard,
+  Landmark,
+  Plus,
+  ShieldAlert,
+  Smartphone,
+  Wallet,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AppShell, canAccessMovements } from '../../components/app-shell';
 import {
+  type AccountWithBalance,
   createLedgerEntryItem,
   fetchAccounts,
   fetchLedgerEntries,
   type LedgerEntry,
   type MeResponse,
 } from '../../lib/api';
+
+const ACCOUNT_KIND_ICONS: Record<AccountWithBalance['kind'], typeof Wallet> = {
+  cash_box: Wallet,
+  bank: Landmark,
+  wallet: Smartphone,
+  card: CreditCard,
+};
 
 function formatLimaTimeHHMM(isoTimestamp: string): string {
   const date = new Date(isoTimestamp);
@@ -181,7 +199,7 @@ function MovementsContent({ me }: { me: MeResponse }) {
         {cutoffHHMM ? (
           <p
             data-testid="movements-as-of"
-            className="text-xs font-semibold tracking-tight text-slate-700"
+            className="inline-flex w-fit items-center rounded-full border border-border bg-secondary px-3 py-1 text-xs font-semibold tracking-tight text-secondary-foreground"
           >
             {UI_COPY.movements.updatedAtPrefix} {cutoffHHMM}
           </p>
@@ -216,29 +234,37 @@ function MovementsContent({ me }: { me: MeResponse }) {
           </Card>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {accountsList.map((account) => (
-              <Card
-                key={account.id}
-                data-testid={`balance-card-${account.name}`}
-                className="flex items-center justify-between gap-3"
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="truncate text-base font-bold text-slate-950">
-                      {account.name}
+            {accountsList.map((account) => {
+              const KindIcon = ACCOUNT_KIND_ICONS[account.kind];
+              return (
+                <Card
+                  key={account.id}
+                  data-testid={`balance-card-${account.name}`}
+                  className="flex items-center justify-between gap-3"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                      <KindIcon className="h-5 w-5" aria-hidden="true" />
                     </span>
-                    <Badge variant="info">{ACCOUNT_KIND_LABELS[account.kind]}</Badge>
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate text-base font-bold text-foreground">
+                          {account.name}
+                        </span>
+                        <Badge variant="info">{ACCOUNT_KIND_LABELS[account.kind]}</Badge>
+                      </div>
+                      {!account.isActive ? (
+                        <Badge variant="neutral">{UI_COPY.accounts.inactiveBadge}</Badge>
+                      ) : null}
+                    </div>
                   </div>
-                  {!account.isActive ? (
-                    <Badge variant="neutral">{UI_COPY.accounts.inactiveBadge}</Badge>
-                  ) : null}
-                </div>
 
-                <p className="shrink-0 text-right font-mono text-lg font-bold tabular-nums text-slate-950">
-                  {formatMoneyDisplay(account.currency, account.balance)}
-                </p>
-              </Card>
-            ))}
+                  <p className="shrink-0 text-right font-mono text-lg font-bold tabular-nums text-foreground">
+                    {formatMoneyDisplay(account.currency, account.balance)}
+                  </p>
+                </Card>
+              );
+            })}
           </div>
         )}
       </section>

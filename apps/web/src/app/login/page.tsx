@@ -2,6 +2,7 @@
 
 import { UI_COPY } from '@gestion-comercial/copy';
 import { Alert, Button, Card, Input, Label } from '@gestion-comercial/ui-web';
+import { Building2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { authClient } from '../../lib/auth-client';
@@ -44,51 +45,67 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-4 py-8">
-      <Card className="w-full space-y-6">
-        <header className="space-y-2">
-          <p className="text-sm font-semibold text-slate-700">{UI_COPY.appName}</p>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{UI_COPY.auth.title}</h1>
-          <p className="text-sm text-slate-700">{UI_COPY.auth.subtitle}</p>
-        </header>
+    <main className="flex min-h-screen w-full flex-col justify-center bg-gradient-to-b from-blue-50/70 via-background to-background px-4 py-8">
+      <div className="mx-auto w-full max-w-md">
+        <Card className="w-full space-y-6 shadow-sm">
+          <header className="space-y-3">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Building2 className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-bold tracking-tight text-foreground">
+                  {UI_COPY.appName}
+                </p>
+                <p className="truncate text-xs text-muted-foreground">{UI_COPY.appSubtitle}</p>
+              </div>
+            </div>
+            <div className="space-y-1">
+              <h1 className="text-2xl font-bold tracking-tight text-foreground">
+                {UI_COPY.auth.title}
+              </h1>
+              <p className="text-sm text-muted-foreground">{UI_COPY.auth.subtitle}</p>
+            </div>
+          </header>
 
-        {errorMessage ? <Alert tone="error">{errorMessage}</Alert> : null}
+          {errorMessage ? <Alert tone="error">{errorMessage}</Alert> : null}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="email">{UI_COPY.auth.emailLabel}</Label>
-            <Input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              autoFocus
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder={UI_COPY.auth.emailPlaceholder}
-            />
-          </div>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="email">{UI_COPY.auth.emailLabel}</Label>
+              <Input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                autoFocus
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder={UI_COPY.auth.emailPlaceholder}
+              />
+            </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="password">{UI_COPY.auth.passwordLabel}</Label>
-            <Input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={UI_COPY.auth.passwordPlaceholder}
-            />
-          </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="password">{UI_COPY.auth.passwordLabel}</Label>
+              <Input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={UI_COPY.auth.passwordPlaceholder}
+              />
+            </div>
 
-          <Button type="submit" disabled={isSubmitting} className="w-full">
-            {isSubmitting ? UI_COPY.auth.submittingButton : UI_COPY.auth.submitButton}
-          </Button>
-        </form>
-      </Card>
+            <Button type="submit" disabled={isSubmitting} className="w-full">
+              {isSubmitting ? UI_COPY.auth.submittingButton : UI_COPY.auth.submitButton}
+            </Button>
+          </form>
+        </Card>
+      </div>
     </main>
   );
 }

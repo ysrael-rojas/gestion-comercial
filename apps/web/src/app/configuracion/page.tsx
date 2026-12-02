@@ -44,16 +44,18 @@ export default function ConfigOverviewPage() {
               const Icon = section.icon;
               return (
                 <Card key={section.href} className="flex flex-col justify-between gap-4">
-                  <div className="space-y-2">
-                    <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
-                      <Icon className="h-5 w-5 text-slate-800" aria-hidden="true" />
-                      <span>{section.title}</span>
-                    </h2>
-                    <p className="text-sm text-slate-700">{section.description}</p>
+                  <div className="space-y-2.5">
+                    <div className="flex items-center gap-2.5">
+                      <span className="inline-flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                        <Icon className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                      <h2 className="text-lg font-bold text-foreground">{section.title}</h2>
+                    </div>
+                    <p className="text-sm text-muted-foreground">{section.description}</p>
                   </div>
                   <Link
                     href={section.href}
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-400 bg-white px-4 py-2 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-700"
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-input bg-card px-4 py-2 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     <span>{UI_COPY.config.overview.openSectionButton}</span>
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />

@@ -11,6 +11,8 @@
       "!**/dist",
       "!**/.next",
       "!**/drizzle",
+      "!.agents",
+      "!skills-lock.json",
       "!packages/api-client/src/generated",
       "!apps/api/spec.json",
       "!packages/db/src/schema/auth.ts",

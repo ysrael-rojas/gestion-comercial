@@ -18,21 +18,27 @@ function HomeContent({ me }: { me: MeResponse }) {
     <div className="mx-auto grid max-w-4xl gap-6">
       <Card className="space-y-6">
         <header className="space-y-1">
-          <p className="text-sm font-semibold text-slate-700">{UI_COPY.appName}</p>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <p className="text-xs font-semibold tracking-wide text-primary uppercase">
+            {UI_COPY.appName}
+          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             {UI_COPY.home.welcomePrefix} {me.name}
           </h1>
-          <p className="text-sm text-slate-700">{me.email}</p>
+          <p className="text-sm text-muted-foreground">{me.email}</p>
         </header>
 
-        <dl className="grid gap-4 border-y border-slate-200 py-4 sm:grid-cols-2">
-          <div>
-            <dt className="text-sm font-medium text-slate-700">{UI_COPY.home.companyLabel}</dt>
-            <dd className="mt-1 text-base font-semibold text-slate-900">{me.organizationName}</dd>
+        <dl className="grid gap-4 sm:grid-cols-2">
+          <div className="rounded-lg border border-border/70 bg-muted/50 p-3.5">
+            <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              {UI_COPY.home.companyLabel}
+            </dt>
+            <dd className="mt-1 text-base font-bold text-foreground">{me.organizationName}</dd>
           </div>
-          <div>
-            <dt className="text-sm font-medium text-slate-700">{UI_COPY.home.roleLabel}</dt>
-            <dd className="mt-1 text-base font-semibold text-slate-900">{ROLE_LABELS[me.role]}</dd>
+          <div className="rounded-lg border border-border/70 bg-muted/50 p-3.5">
+            <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              {UI_COPY.home.roleLabel}
+            </dt>
+            <dd className="mt-1 text-base font-bold text-foreground">{ROLE_LABELS[me.role]}</dd>
           </div>
         </dl>
 
@@ -41,43 +47,55 @@ function HomeContent({ me }: { me: MeResponse }) {
         ) : null}
       </Card>
 
-      {canAccessMovements(me.role) ? (
-        <Card className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div className="space-y-1">
-            <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
-              <ArrowLeftRight className="h-5 w-5 text-slate-800" aria-hidden="true" />
-              <span>{UI_COPY.home.movementsCardTitle}</span>
-            </h2>
-            <p className="text-sm text-slate-700">{UI_COPY.home.movementsCardDescription}</p>
-          </div>
-          <Link
-            href="/movimientos"
-            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-base font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-          >
-            <span>{UI_COPY.home.movementsCardButton}</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </Card>
-      ) : null}
+      <div className="grid gap-4 md:grid-cols-2">
+        {canAccessMovements(me.role) ? (
+          <Card className="flex flex-col justify-between gap-4">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex size-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+                  <ArrowLeftRight className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <h2 className="text-lg font-bold text-foreground">
+                  {UI_COPY.home.movementsCardTitle}
+                </h2>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {UI_COPY.home.movementsCardDescription}
+              </p>
+            </div>
+            <Link
+              href="/movimientos"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-base font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <span>{UI_COPY.home.movementsCardButton}</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </Card>
+        ) : null}
 
-      {canAccessConfig(me.role) ? (
-        <Card className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div className="space-y-1">
-            <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
-              <Settings className="h-5 w-5 text-slate-800" aria-hidden="true" />
-              <span>{UI_COPY.home.configCardTitle}</span>
-            </h2>
-            <p className="text-sm text-slate-700">{UI_COPY.home.configCardDescription}</p>
-          </div>
-          <Link
-            href="/configuracion"
-            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-base font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-          >
-            <span>{UI_COPY.home.configCardButton}</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </Card>
-      ) : null}
+        {canAccessConfig(me.role) ? (
+          <Card className="flex flex-col justify-between gap-4">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex size-9 items-center justify-center rounded-lg bg-blue-50 text-primary">
+                  <Settings className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <h2 className="text-lg font-bold text-foreground">
+                  {UI_COPY.home.configCardTitle}
+                </h2>
+              </div>
+              <p className="text-sm text-muted-foreground">{UI_COPY.home.configCardDescription}</p>
+            </div>
+            <Link
+              href="/configuracion"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-base font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <span>{UI_COPY.home.configCardButton}</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </Card>
+        ) : null}
+      </div>
     </div>
   );
 }

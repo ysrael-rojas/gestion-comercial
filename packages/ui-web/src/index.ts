@@ -1,8 +1,51 @@
-export { Badge, type BadgeProps, type BadgeVariant } from './components/badge';
-export { Button, type ButtonProps } from './components/button';
-export { Alert, type AlertProps, Card } from './components/card';
-export { Input, type InputProps } from './components/input';
-export { Label, type LabelProps } from './components/label';
 export { Select, type SelectProps } from './components/select';
-export { Textarea, type TextareaProps } from './components/textarea';
+export { Alert, AlertDescription, type AlertProps, AlertTitle } from './components/ui/alert';
+export { Badge, type BadgeProps, type BadgeVariant, badgeVariants } from './components/ui/badge';
+export { Button, type ButtonProps, buttonVariants } from './components/ui/button';
+export {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from './components/ui/card';
+export {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogOverlay,
+  DialogPortal,
+  DialogTitle,
+  DialogTrigger,
+} from './components/ui/dialog';
+export { Input, type InputProps } from './components/ui/input';
+export { Label, type LabelProps } from './components/ui/label';
+export { Separator } from './components/ui/separator';
+export {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from './components/ui/sheet';
+export {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './components/ui/table';
+export { Tabs, TabsContent, TabsList, TabsTrigger, tabsListVariants } from './components/ui/tabs';
+export { Textarea, type TextareaProps } from './components/ui/textarea';
 export { cn } from './utils';

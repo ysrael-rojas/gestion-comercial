@@ -31,7 +31,12 @@ export function AppShell({ children }: AppShellProps) {
   const meQuery = useQuery({
     queryKey: ['me'],
     queryFn: fetchCurrentUser,
-    retry: false,
+    retry: (failureCount, error) => {
+      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+        return false;
+      }
+      return failureCount < 1;
+    },
   });
 
   useEffect(() => {
@@ -56,8 +61,8 @@ export function AppShell({ children }: AppShellProps) {
     return (
       <main className="mx-auto flex min-h-screen w-full max-w-4xl flex-col justify-center px-4 py-8">
         <Card className="space-y-3" aria-busy="true">
-          <div className="h-5 w-44 animate-pulse rounded bg-slate-200" />
-          <p className="text-base text-slate-700">{UI_COPY.home.loadingProfile}</p>
+          <div className="h-5 w-44 animate-pulse rounded bg-muted" />
+          <p className="text-base text-muted-foreground">{UI_COPY.home.loadingProfile}</p>
         </Card>
       </main>
     );
@@ -90,20 +95,22 @@ export function AppShell({ children }: AppShellProps) {
   const isConfig = pathname.startsWith('/configuracion');
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="sticky top-0 z-30 border-b border-border bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-3">
             <Link
               href="/"
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 py-1 text-lg font-bold tracking-tight text-slate-900 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-700"
+              className="inline-flex min-h-11 items-center gap-2.5 rounded-lg px-2 py-1 text-base font-bold tracking-tight text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring sm:text-lg"
             >
-              <Building2 className="h-5 w-5 text-slate-800" aria-hidden="true" />
+              <span className="inline-flex size-8 items-center justify-center rounded-md bg-primary/10 text-primary">
+                <Building2 className="h-4 w-4" aria-hidden="true" />
+              </span>
               <span>{UI_COPY.appName}</span>
             </Link>
             {!isHome ? (
-              <div className="flex flex-wrap items-center gap-2 text-sm text-slate-700">
-                <span className="font-semibold text-slate-900">{me.organizationName}</span>
+              <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                <span className="font-semibold text-foreground">{me.organizationName}</span>
                 <Badge variant="info">{ROLE_LABELS[me.role]}</Badge>
               </div>
             ) : null}
@@ -113,10 +120,10 @@ export function AppShell({ children }: AppShellProps) {
             <nav aria-label="Navegación principal" className="flex flex-wrap items-center gap-2">
               <Link
                 href="/"
-                className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-blue-700 ${
+                className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
                   isHome
-                    ? 'border-slate-900 bg-slate-900 text-white'
-                    : 'border-slate-300 bg-white text-slate-900 hover:bg-slate-100'
+                    ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                    : 'border-border bg-card text-foreground hover:bg-muted'
                 }`}
               >
                 <Home className="h-4 w-4" aria-hidden="true" />
@@ -126,10 +133,10 @@ export function AppShell({ children }: AppShellProps) {
               {showMovementsLink ? (
                 <Link
                   href="/movimientos"
-                  className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-blue-700 ${
+                  className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
                     isMovements
-                      ? 'border-slate-900 bg-slate-900 text-white'
-                      : 'border-slate-300 bg-white text-slate-900 hover:bg-slate-100'
+                      ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                      : 'border-border bg-card text-foreground hover:bg-muted'
                   }`}
                 >
                   <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
@@ -140,10 +147,10 @@ export function AppShell({ children }: AppShellProps) {
               {showConfigLink ? (
                 <Link
                   href="/configuracion"
-                  className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-blue-700 ${
+                  className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
                     isConfig
-                      ? 'border-slate-900 bg-slate-900 text-white'
-                      : 'border-slate-300 bg-white text-slate-900 hover:bg-slate-100'
+                      ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                      : 'border-border bg-card text-foreground hover:bg-muted'
                   }`}
                 >
                   <Settings className="h-4 w-4" aria-hidden="true" />

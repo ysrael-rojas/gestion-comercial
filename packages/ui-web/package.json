@@ -13,8 +13,10 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "class-variance-authority": "^0.7.1",
     "clsx": "2.1.1",
     "lucide-react": "0.511.0",
+    "radix-ui": "^1.8.1",
     "tailwind-merge": "3.3.0"
   },
   "peerDependencies": {

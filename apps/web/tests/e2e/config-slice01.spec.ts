@@ -83,10 +83,10 @@ test.describe('Slice 01 E2E: Configuración, Comprobantes, Impuestos y Auditorí
     await page.getByRole('button', { name: 'Confirmar cambio' }).click();
     await expect(autoRow.getByText(`${autoSeries}-00000016`)).toBeVisible();
 
-    // Undo the most recent change in Cambios recientes -> restores 00000001
-    const firstUndoBtn = page.getByRole('button', { name: 'Deshacer' }).first();
-    await expect(firstUndoBtn).toBeVisible();
-    await firstUndoBtn.click();
+    // Undo the adjustment entry in Cambios recientes -> restores 00000001
+    const adjustAuditRow = page.locator('li', { hasText: 'Talonario previo de respaldo' }).first();
+    await expect(adjustAuditRow).toBeVisible();
+    await adjustAuditRow.getByRole('button', { name: 'Deshacer' }).click();
     await expect(
       page.getByText('Listo, revertimos el cambio anterior y quedó registrado en el historial.'),
     ).toBeVisible();
