@@ -2,7 +2,7 @@
 
 import { client } from './client.gen.js';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.js';
-import type { CloseVoucherSeriesData, CloseVoucherSeriesErrors, CloseVoucherSeriesResponses, CreateAccountData, CreateAccountErrors, CreateAccountResponses, CreateCounterpartyData, CreateCounterpartyErrors, CreateCounterpartyResponses, CreateLedgerEntryData, CreateLedgerEntryErrors, CreateLedgerEntryResponses, CreateLegalThresholdData, CreateLegalThresholdErrors, CreateLegalThresholdResponses, CreateTaxRateData, CreateTaxRateErrors, CreateTaxRateResponses, CreateVoucherSeriesData, CreateVoucherSeriesErrors, CreateVoucherSeriesResponses, GetCounterpartyData, GetCounterpartyErrors, GetCounterpartyResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetOrganizationConfigData, GetOrganizationConfigErrors, GetOrganizationConfigResponses, ListAccountsData, ListAccountsErrors, ListAccountsResponses, ListConfigAuditLogData, ListConfigAuditLogErrors, ListConfigAuditLogResponses, ListCounterpartiesData, ListCounterpartiesErrors, ListCounterpartiesResponses, ListLedgerEntriesData, ListLedgerEntriesErrors, ListLedgerEntriesResponses, ListLegalThresholdsData, ListLegalThresholdsErrors, ListLegalThresholdsResponses, ListTaxRatesData, ListTaxRatesErrors, ListTaxRatesResponses, ListVoucherSeriesData, ListVoucherSeriesErrors, ListVoucherSeriesResponses, RevertConfigAuditLogData, RevertConfigAuditLogErrors, RevertConfigAuditLogResponses, UpdateAccountData, UpdateAccountErrors, UpdateAccountResponses, UpdateCounterpartyData, UpdateCounterpartyErrors, UpdateCounterpartyResponses, UpdateOrganizationConfigData, UpdateOrganizationConfigErrors, UpdateOrganizationConfigResponses, UpdateVoucherSeriesData, UpdateVoucherSeriesErrors, UpdateVoucherSeriesResponses } from './types.gen.js';
+import type { CheckSaleNumberData, CheckSaleNumberErrors, CheckSaleNumberResponses, CloseVoucherSeriesData, CloseVoucherSeriesErrors, CloseVoucherSeriesResponses, CreateAccountData, CreateAccountErrors, CreateAccountResponses, CreateCounterpartyData, CreateCounterpartyErrors, CreateCounterpartyResponses, CreateLedgerEntryData, CreateLedgerEntryErrors, CreateLedgerEntryResponses, CreateLegalThresholdData, CreateLegalThresholdErrors, CreateLegalThresholdResponses, CreateSaleData, CreateSaleErrors, CreateSaleResponses, CreateTaxRateData, CreateTaxRateErrors, CreateTaxRateResponses, CreateVoucherSeriesData, CreateVoucherSeriesErrors, CreateVoucherSeriesResponses, GetCounterpartyData, GetCounterpartyErrors, GetCounterpartyResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetOrganizationConfigData, GetOrganizationConfigErrors, GetOrganizationConfigResponses, GetSaleData, GetSaleErrors, GetSaleFormContextData, GetSaleFormContextErrors, GetSaleFormContextResponses, GetSaleResponses, ListAccountsData, ListAccountsErrors, ListAccountsResponses, ListConfigAuditLogData, ListConfigAuditLogErrors, ListConfigAuditLogResponses, ListCounterpartiesData, ListCounterpartiesErrors, ListCounterpartiesResponses, ListLedgerEntriesData, ListLedgerEntriesErrors, ListLedgerEntriesResponses, ListLegalThresholdsData, ListLegalThresholdsErrors, ListLegalThresholdsResponses, ListSalesData, ListSalesErrors, ListSalesResponses, ListTaxRatesData, ListTaxRatesErrors, ListTaxRatesResponses, ListVoucherSeriesData, ListVoucherSeriesErrors, ListVoucherSeriesResponses, RevertConfigAuditLogData, RevertConfigAuditLogErrors, RevertConfigAuditLogResponses, UpdateAccountData, UpdateAccountErrors, UpdateAccountResponses, UpdateCounterpartyData, UpdateCounterpartyErrors, UpdateCounterpartyResponses, UpdateOrganizationConfigData, UpdateOrganizationConfigErrors, UpdateOrganizationConfigResponses, UpdateVoucherSeriesData, UpdateVoucherSeriesErrors, UpdateVoucherSeriesResponses, VoidGapSaleData, VoidGapSaleErrors, VoidGapSaleResponses, VoidSaleData, VoidSaleErrors, VoidSaleResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -350,6 +350,109 @@ export const updateCounterparty = <ThrowOnError extends boolean = false>(options
             type: 'apiKey'
         }, { scheme: 'bearer', type: 'http' }],
     url: '/api/v1/counterparties/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Obtener series disponibles, tasa IGV vigente y permisos para registrar ventas
+ */
+export const getSaleFormContext = <ThrowOnError extends boolean = false>(options?: Options<GetSaleFormContextData, ThrowOnError>): RequestResult<GetSaleFormContextResponses, GetSaleFormContextErrors, ThrowOnError> => (options?.client ?? client).get<GetSaleFormContextResponses, GetSaleFormContextErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sales/form-context',
+    ...options
+});
+
+/**
+ * Pre-validar número manual o histórico detectando duplicado, huecos, serie cerrada o fuera de rango
+ */
+export const checkSaleNumber = <ThrowOnError extends boolean = false>(options: Options<CheckSaleNumberData, ThrowOnError>): RequestResult<CheckSaleNumberResponses, CheckSaleNumberErrors, ThrowOnError> => (options.client ?? client).get<CheckSaleNumberResponses, CheckSaleNumberErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sales/check-number',
+    ...options
+});
+
+/**
+ * Listar ventas paginadas por cursor con filtros de fecha, estado y búsqueda
+ */
+export const listSales = <ThrowOnError extends boolean = false>(options?: Options<ListSalesData, ThrowOnError>): RequestResult<ListSalesResponses, ListSalesErrors, ThrowOnError> => (options?.client ?? client).get<ListSalesResponses, ListSalesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sales',
+    ...options
+});
+
+/**
+ * Registrar y confirmar una venta (numeración automática atómica o carga histórica)
+ */
+export const createSale = <ThrowOnError extends boolean = false>(options: Options<CreateSaleData, ThrowOnError>): RequestResult<CreateSaleResponses, CreateSaleErrors, ThrowOnError> => (options.client ?? client).post<CreateSaleResponses, CreateSaleErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sales',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Crear un comprobante anulado de relleno en cero para ocupar un hueco histórico
+ */
+export const voidGapSale = <ThrowOnError extends boolean = false>(options: Options<VoidGapSaleData, ThrowOnError>): RequestResult<VoidGapSaleResponses, VoidGapSaleErrors, ThrowOnError> => (options.client ?? client).post<VoidGapSaleResponses, VoidGapSaleErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sales/void-gap',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Obtener el detalle de un comprobante de venta
+ */
+export const getSale = <ThrowOnError extends boolean = false>(options: Options<GetSaleData, ThrowOnError>): RequestResult<GetSaleResponses, GetSaleErrors, ThrowOnError> => (options.client ?? client).get<GetSaleResponses, GetSaleErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sales/{id}',
+    ...options
+});
+
+/**
+ * Anular un comprobante de venta cambiando su estado a voided
+ */
+export const voidSale = <ThrowOnError extends boolean = false>(options: Options<VoidSaleData, ThrowOnError>): RequestResult<VoidSaleResponses, VoidSaleErrors, ThrowOnError> => (options.client ?? client).post<VoidSaleResponses, VoidSaleErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sales/{id}/void',
     ...options,
     headers: {
         'Content-Type': 'application/json',

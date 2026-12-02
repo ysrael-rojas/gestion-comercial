@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { findForbiddenTerms } from '../src/forbidden-terms.js';
-import { GLOSSARY, ROLE_LABELS, UI_COPY } from '../src/glossary.js';
+import {
+  ACCOUNT_KIND_LABELS,
+  DOCUMENT_ORIGIN_LABELS,
+  DOCUMENT_STATUS_LABELS,
+  DOCUMENT_TYPE_LABELS,
+  GLOSSARY,
+  LEDGER_DIRECTION_LABELS,
+  LEGAL_THRESHOLD_LABELS,
+  NUMBERING_MODE_LABELS,
+  ROLE_LABELS,
+  SUNAT_STATUS_LABELS,
+  TAX_REGIME_LABELS,
+  UI_COPY,
+  VOUCHER_TYPE_LABELS,
+} from '../src/glossary.js';
 
 function collectStrings(value: unknown, path = ''): Array<{ path: string; text: string }> {
   if (typeof value === 'string') {
@@ -19,7 +33,21 @@ function collectStrings(value: unknown, path = ''): Array<{ path: string; text: 
 
 describe('packages/copy glossary & Peru Spanish guardrails', () => {
   it('contains zero forbidden accounting jargon or rioplatense voseo in user-facing copy', () => {
-    const entries = collectStrings({ GLOSSARY, ROLE_LABELS, UI_COPY });
+    const entries = collectStrings({
+      ACCOUNT_KIND_LABELS,
+      DOCUMENT_ORIGIN_LABELS,
+      DOCUMENT_STATUS_LABELS,
+      DOCUMENT_TYPE_LABELS,
+      GLOSSARY,
+      LEDGER_DIRECTION_LABELS,
+      LEGAL_THRESHOLD_LABELS,
+      NUMBERING_MODE_LABELS,
+      ROLE_LABELS,
+      SUNAT_STATUS_LABELS,
+      TAX_REGIME_LABELS,
+      UI_COPY,
+      VOUCHER_TYPE_LABELS,
+    });
     expect(entries.length).toBeGreaterThan(0);
 
     const violations = entries

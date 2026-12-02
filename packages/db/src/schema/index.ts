@@ -5,5 +5,6 @@ export * from './counterparties.js';
 export * from './ledger-entries.js';
 export * from './legal-thresholds.js';
 export * from './organizations.js';
+export * from './sales.js';
 export * from './tax-rates.js';
 export * from './voucher-series.js';

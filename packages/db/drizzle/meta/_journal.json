@@ -57,6 +57,20 @@
       "when": 1796227552434,
       "tag": "0007_slice03_rls_and_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796242591467,
+      "tag": "0008_slice04_sales",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796242601988,
+      "tag": "0009_slice04_rls_and_grants",
+      "breakpoints": true
     }
   ]
 }

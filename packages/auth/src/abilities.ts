@@ -16,6 +16,7 @@ export type AppSubject =
   | 'CashAdjustment'
   | 'Counterparty'
   | 'Sale'
+  | 'HistoricalSale'
   | 'Purchase'
   | 'Payment'
   | 'Report'
@@ -38,6 +39,7 @@ export function defineAbilityFor(ctx: AbilityContext): AppAbility {
       break;
     case 'cashier':
       can(['read', 'create', 'update'], ['CashSession', 'Payment', 'Counterparty', 'Sale']);
+      can(['read', 'create'], 'HistoricalSale');
       can('read', ['Account', 'LedgerEntry', 'Purchase', 'Report']);
       can('create', 'LedgerEntry');
       cannot('void', 'all');

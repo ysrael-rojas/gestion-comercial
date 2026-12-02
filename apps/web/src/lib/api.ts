@@ -1,38 +1,50 @@
 import {
+  type CheckSaleNumberData,
+  type CheckSaleNumberResponse,
   type CloseVoucherSeriesData,
   type CreateAccountData,
   type CreateCounterpartyData,
   type CreateLedgerEntryData,
   type CreateLegalThresholdData,
+  type CreateSaleData,
+  type CreateSaleResponse,
   type CreateTaxRateData,
   type CreateVoucherSeriesData,
+  checkSaleNumber,
   client,
   closeVoucherSeries,
   createAccount,
   createCounterparty,
   createLedgerEntry,
   createLegalThreshold,
+  createSale,
   createTaxRate,
   createVoucherSeries,
   type GetCounterpartyResponse,
   type GetMeErrors,
   type GetMeResponse,
   type GetOrganizationConfigResponse,
+  type GetSaleFormContextResponse,
+  type GetSaleResponse,
   getCounterparty,
   getHealth,
   getMe,
   getOrganizationConfig,
+  getSale,
+  getSaleFormContext,
   type ListAccountsResponse,
   type ListConfigAuditLogResponse,
   type ListCounterpartiesResponse,
   type ListLedgerEntriesResponse,
   type ListLegalThresholdsResponse,
+  type ListSalesResponse,
   type ListVoucherSeriesResponse,
   listAccounts,
   listConfigAuditLog,
   listCounterparties,
   listLedgerEntries,
   listLegalThresholds,
+  listSales,
   listTaxRates,
   listVoucherSeries,
   revertConfigAuditLog,
@@ -44,6 +56,9 @@ import {
   updateCounterparty,
   updateOrganizationConfig,
   updateVoucherSeries,
+  type VoidGapSaleData,
+  voidGapSale,
+  voidSale,
 } from '@gestion-comercial/api-client';
 
 export type MeResponse = GetMeResponse;
@@ -54,6 +69,11 @@ export type ConfigAuditLogItem = ListConfigAuditLogResponse['items'][number];
 export type AccountWithBalance = ListAccountsResponse['items'][number];
 export type LedgerEntry = ListLedgerEntriesResponse['items'][number];
 export type Counterparty = GetCounterpartyResponse;
+export type Sale = GetSaleResponse;
+export type CreateSaleResult = CreateSaleResponse;
+export type SaleNumberWarning = CreateSaleResponse['warnings'][number];
+export type CheckSaleNumberResult = CheckSaleNumberResponse;
+export type SaleFormContext = GetSaleFormContextResponse;
 export type ProblemDetails = GetMeErrors[401];
 
 client.setConfig({
@@ -259,4 +279,59 @@ export async function updateCounterpartyItem(
   body: UpdateCounterpartyData['body'],
 ): Promise<Counterparty> {
   return unwrap(await updateCounterparty({ client, path: { id }, body }));
+}
+
+export async function fetchSaleFormContext(): Promise<SaleFormContext> {
+  return unwrap(await getSaleFormContext({ client }));
+}
+
+export async function checkSaleNumberStatus(
+  query: CheckSaleNumberData['query'],
+): Promise<CheckSaleNumberResult> {
+  return unwrap(await checkSaleNumber({ client, query }));
+}
+
+export async function fetchSales(params?: {
+  from?: string;
+  to?: string;
+  status?: 'draft' | 'confirmed' | 'voided';
+  q?: string;
+  limit?: number;
+  cursor?: string;
+}): Promise<ListSalesResponse> {
+  return unwrap(
+    await listSales({
+      client,
+      query: {
+        from: params?.from || undefined,
+        to: params?.to || undefined,
+        status: params?.status || undefined,
+        q: params?.q?.trim() || undefined,
+        limit: params?.limit ?? 25,
+        cursor: params?.cursor,
+      },
+    }),
+  );
+}
+
+export async function fetchSale(id: string): Promise<Sale> {
+  return unwrap(await getSale({ client, path: { id } }));
+}
+
+export async function createSaleItem(body: CreateSaleData['body']): Promise<CreateSaleResult> {
+  return unwrap(await createSale({ client, body }));
+}
+
+export async function voidGapSaleItem(body: VoidGapSaleData['body']): Promise<Sale> {
+  return unwrap(await voidGapSale({ client, body }));
+}
+
+export async function voidSaleItem(id: string, reason?: string): Promise<Sale> {
+  return unwrap(
+    await voidSale({
+      client,
+      path: { id },
+      body: reason?.trim() ? { reason: reason.trim() } : {},
+    }),
+  );
 }

@@ -30,6 +30,30 @@ export {
   SUNAT_DOCUMENT_TYPES,
   type SunatDocumentTypeMetadata,
 } from './sunat/document-types.js';
+export {
+  DOCUMENT_ORIGINS,
+  DOCUMENT_STATUSES,
+  type DocumentOrigin,
+  type DocumentStatus,
+  SUNAT_STATUSES,
+  SUNAT_VOUCHER_TYPES,
+  type SunatStatus,
+  type SunatVoucherTypeMetadata,
+  VOUCHER_TYPES,
+  type VoucherType,
+} from './sunat/voucher-types.js';
+export {
+  convertToPen,
+  DEFAULT_IGV_RATE,
+  type DerivedSaleAmounts,
+  type DeriveSaleAmountsInput,
+  deriveSaleAmounts,
+  igvDesdeTotal,
+  parseExchangeRate,
+  parseIgvRate,
+  totalDesdeValor,
+  valorDeVenta,
+} from './tax/igv.js';
 export { assertValidDni, isValidDni, normalizeDni } from './validators/dni.js';
 export {
   assertValidRuc,
@@ -48,6 +72,4 @@ export {
   nextCorrelativo,
   normalizeSeriesCode,
   parseVoucherId,
-  VOUCHER_TYPES,
-  type VoucherType,
 } from './voucher.js';

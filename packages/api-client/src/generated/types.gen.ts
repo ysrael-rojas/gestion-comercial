@@ -2036,3 +2036,782 @@ export type UpdateCounterpartyResponses = {
 };
 
 export type UpdateCounterpartyResponse = UpdateCounterpartyResponses[keyof UpdateCounterpartyResponses];
+
+export type GetSaleFormContextData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sales/form-context';
+};
+
+export type GetSaleFormContextErrors = {
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type GetSaleFormContextError = GetSaleFormContextErrors[keyof GetSaleFormContextErrors];
+
+export type GetSaleFormContextResponses = {
+    /**
+     * Contexto del formulario de venta
+     */
+    200: {
+        today: string;
+        defaultVoucherType: '12' | '01' | '03' | '07' | '08';
+        activeIgvRate: string;
+        unidentifiedBoletaThreshold: string | null;
+        canLoadHistorical: boolean;
+        canVoid: boolean;
+        series: Array<{
+            id: string;
+            organizationId: string;
+            voucherType: '12' | '01' | '03' | '07' | '08';
+            series: string;
+            numberingMode: 'auto' | 'manual';
+            startingCorrelativo: number;
+            lastUsedCorrelativo: number;
+            nextCorrelativo: number;
+            validFrom: string;
+            validTo: string | null;
+            isDefault: boolean;
+            isActive: boolean;
+            externalSystem: string | null;
+            notes: string | null;
+            createdAt: string;
+            updatedAt: string | null;
+        }>;
+    };
+};
+
+export type GetSaleFormContextResponse = GetSaleFormContextResponses[keyof GetSaleFormContextResponses];
+
+export type CheckSaleNumberData = {
+    body?: never;
+    path?: never;
+    query: {
+        voucherType: '12' | '01' | '03' | '07' | '08';
+        series: string;
+        correlativo: number;
+    };
+    url: '/api/v1/sales/check-number';
+};
+
+export type CheckSaleNumberErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type CheckSaleNumberError = CheckSaleNumberErrors[keyof CheckSaleNumberErrors];
+
+export type CheckSaleNumberResponses = {
+    /**
+     * Resultado de validación de número
+     */
+    200: {
+        voucherNumber: string;
+        isDuplicate: boolean;
+        duplicateSale: {
+            id: string;
+            voucherNumber: string;
+            issueDate: string;
+            status: 'draft' | 'confirmed' | 'voided';
+            total: string;
+            currency: 'PEN' | 'USD';
+        } | null;
+        blockingError: string | null;
+        warnings: Array<{
+            code: 'gap' | 'closed_series' | 'out_of_range';
+            message: string;
+            missingCorrelativos?: Array<number>;
+            missingVoucherIds?: Array<string>;
+        }>;
+        seriesInfo: {
+            id: string;
+            numberingMode: 'auto' | 'manual';
+            startingCorrelativo: number;
+            lastUsedCorrelativo: number;
+            validFrom: string;
+            validTo: string | null;
+            isActive: boolean;
+        } | null;
+    };
+};
+
+export type CheckSaleNumberResponse = CheckSaleNumberResponses[keyof CheckSaleNumberResponses];
+
+export type ListSalesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        from?: string;
+        to?: string;
+        status?: 'draft' | 'confirmed' | 'voided';
+        q?: string;
+        limit?: number;
+        cursor?: string;
+    };
+    url: '/api/v1/sales';
+};
+
+export type ListSalesErrors = {
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type ListSalesError = ListSalesErrors[keyof ListSalesErrors];
+
+export type ListSalesResponses = {
+    /**
+     * Listado de ventas
+     */
+    200: {
+        items: Array<{
+            id: string;
+            organizationId: string;
+            voucherType: '12' | '01' | '03' | '07' | '08';
+            series: string | null;
+            correlativo: number | null;
+            voucherNumber: string | null;
+            issueDate: string;
+            counterpartyId: string | null;
+            counterparty: {
+                id: string;
+                documentType: '0' | '1' | '4' | '6' | '7';
+                documentNumber: string;
+                legalName: string;
+                tradeName: string | null;
+            } | null;
+            currency: 'PEN' | 'USD';
+            exchangeRate: string | null;
+            subtotal: string;
+            discountAmount: string;
+            igvRate: string;
+            igvAmount: string;
+            otherTaxesAmount: string;
+            total: string;
+            totalPen: string;
+            status: 'draft' | 'confirmed' | 'voided';
+            notes: string | null;
+            origin: 'this_system' | 'external';
+            sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+            updatedAt: string | null;
+            updatedBy: string | null;
+        }>;
+        nextCursor: string | null;
+    };
+};
+
+export type ListSalesResponse = ListSalesResponses[keyof ListSalesResponses];
+
+export type CreateSaleData = {
+    body: {
+        origin?: 'this_system' | 'external';
+        voucherType: '12' | '01' | '03' | '07' | '08';
+        voucherSeriesId?: string;
+        series?: string;
+        correlativo?: number;
+        issueDate?: string;
+        counterpartyId: string;
+        currency?: 'PEN' | 'USD';
+        exchangeRate?: string | null;
+        amount: string;
+        includesIgv?: boolean;
+        sunatStatus?: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
+        notes?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/sales';
+};
+
+export type CreateSaleErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type CreateSaleError = CreateSaleErrors[keyof CreateSaleErrors];
+
+export type CreateSaleResponses = {
+    /**
+     * Venta registrada
+     */
+    201: {
+        id: string;
+        organizationId: string;
+        voucherType: '12' | '01' | '03' | '07' | '08';
+        series: string | null;
+        correlativo: number | null;
+        voucherNumber: string | null;
+        issueDate: string;
+        counterpartyId: string | null;
+        counterparty: {
+            id: string;
+            documentType: '0' | '1' | '4' | '6' | '7';
+            documentNumber: string;
+            legalName: string;
+            tradeName: string | null;
+        } | null;
+        currency: 'PEN' | 'USD';
+        exchangeRate: string | null;
+        subtotal: string;
+        discountAmount: string;
+        igvRate: string;
+        igvAmount: string;
+        otherTaxesAmount: string;
+        total: string;
+        totalPen: string;
+        status: 'draft' | 'confirmed' | 'voided';
+        notes: string | null;
+        origin: 'this_system' | 'external';
+        sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
+        createdAt: string;
+        createdBy: string;
+        createdByName: string;
+        updatedAt: string | null;
+        updatedBy: string | null;
+        warnings: Array<{
+            code: 'gap' | 'closed_series' | 'out_of_range';
+            message: string;
+            missingCorrelativos?: Array<number>;
+            missingVoucherIds?: Array<string>;
+        }>;
+    };
+};
+
+export type CreateSaleResponse = CreateSaleResponses[keyof CreateSaleResponses];
+
+export type VoidGapSaleData = {
+    body: {
+        voucherType: '12' | '01' | '03' | '07' | '08';
+        series: string;
+        correlativo: number;
+        issueDate?: string;
+        notes?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/sales/void-gap';
+};
+
+export type VoidGapSaleErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type VoidGapSaleError = VoidGapSaleErrors[keyof VoidGapSaleErrors];
+
+export type VoidGapSaleResponses = {
+    /**
+     * Comprobante anulado de relleno creado
+     */
+    201: {
+        id: string;
+        organizationId: string;
+        voucherType: '12' | '01' | '03' | '07' | '08';
+        series: string | null;
+        correlativo: number | null;
+        voucherNumber: string | null;
+        issueDate: string;
+        counterpartyId: string | null;
+        counterparty: {
+            id: string;
+            documentType: '0' | '1' | '4' | '6' | '7';
+            documentNumber: string;
+            legalName: string;
+            tradeName: string | null;
+        } | null;
+        currency: 'PEN' | 'USD';
+        exchangeRate: string | null;
+        subtotal: string;
+        discountAmount: string;
+        igvRate: string;
+        igvAmount: string;
+        otherTaxesAmount: string;
+        total: string;
+        totalPen: string;
+        status: 'draft' | 'confirmed' | 'voided';
+        notes: string | null;
+        origin: 'this_system' | 'external';
+        sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
+        createdAt: string;
+        createdBy: string;
+        createdByName: string;
+        updatedAt: string | null;
+        updatedBy: string | null;
+    };
+};
+
+export type VoidGapSaleResponse = VoidGapSaleResponses[keyof VoidGapSaleResponses];
+
+export type GetSaleData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/{id}';
+};
+
+export type GetSaleErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Venta no encontrada
+     */
+    404: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type GetSaleError = GetSaleErrors[keyof GetSaleErrors];
+
+export type GetSaleResponses = {
+    /**
+     * Detalle de venta
+     */
+    200: {
+        id: string;
+        organizationId: string;
+        voucherType: '12' | '01' | '03' | '07' | '08';
+        series: string | null;
+        correlativo: number | null;
+        voucherNumber: string | null;
+        issueDate: string;
+        counterpartyId: string | null;
+        counterparty: {
+            id: string;
+            documentType: '0' | '1' | '4' | '6' | '7';
+            documentNumber: string;
+            legalName: string;
+            tradeName: string | null;
+        } | null;
+        currency: 'PEN' | 'USD';
+        exchangeRate: string | null;
+        subtotal: string;
+        discountAmount: string;
+        igvRate: string;
+        igvAmount: string;
+        otherTaxesAmount: string;
+        total: string;
+        totalPen: string;
+        status: 'draft' | 'confirmed' | 'voided';
+        notes: string | null;
+        origin: 'this_system' | 'external';
+        sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
+        createdAt: string;
+        createdBy: string;
+        createdByName: string;
+        updatedAt: string | null;
+        updatedBy: string | null;
+    };
+};
+
+export type GetSaleResponse = GetSaleResponses[keyof GetSaleResponses];
+
+export type VoidSaleData = {
+    body?: {
+        reason?: string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/{id}/void';
+};
+
+export type VoidSaleErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Venta no encontrada
+     */
+    404: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type VoidSaleError = VoidSaleErrors[keyof VoidSaleErrors];
+
+export type VoidSaleResponses = {
+    /**
+     * Venta anulada
+     */
+    200: {
+        id: string;
+        organizationId: string;
+        voucherType: '12' | '01' | '03' | '07' | '08';
+        series: string | null;
+        correlativo: number | null;
+        voucherNumber: string | null;
+        issueDate: string;
+        counterpartyId: string | null;
+        counterparty: {
+            id: string;
+            documentType: '0' | '1' | '4' | '6' | '7';
+            documentNumber: string;
+            legalName: string;
+            tradeName: string | null;
+        } | null;
+        currency: 'PEN' | 'USD';
+        exchangeRate: string | null;
+        subtotal: string;
+        discountAmount: string;
+        igvRate: string;
+        igvAmount: string;
+        otherTaxesAmount: string;
+        total: string;
+        totalPen: string;
+        status: 'draft' | 'confirmed' | 'voided';
+        notes: string | null;
+        origin: 'this_system' | 'external';
+        sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
+        createdAt: string;
+        createdBy: string;
+        createdByName: string;
+        updatedAt: string | null;
+        updatedBy: string | null;
+    };
+};
+
+export type VoidSaleResponse = VoidSaleResponses[keyof VoidSaleResponses];

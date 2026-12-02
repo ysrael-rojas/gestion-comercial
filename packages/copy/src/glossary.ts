@@ -79,11 +79,32 @@ export const DOCUMENT_TYPE_LABELS = {
   '0': 'Otro documento (sin RUC)',
 } as const;
 
+export const DOCUMENT_STATUS_LABELS = {
+  draft: 'Borrador',
+  confirmed: 'Registrada',
+  voided: 'Anulada',
+} as const;
+
+export const DOCUMENT_ORIGIN_LABELS = {
+  this_system: 'Este sistema',
+  external: 'Histórico (otro sistema)',
+} as const;
+
+export const SUNAT_STATUS_LABELS = {
+  not_applicable: 'Pendiente de envío',
+  pending: 'Por confirmar en SUNAT',
+  accepted: 'Aceptado por SUNAT',
+  observed: 'Observado por SUNAT',
+  rejected: 'Rechazado por SUNAT',
+  voided: 'Anulado ante SUNAT',
+} as const;
+
 export const UI_COPY = {
   appName: 'Gestión Comercial',
   appSubtitle: 'Control simple de ventas, cobros y caja para tu negocio',
   nav: {
     home: 'Inicio',
+    sales: 'Ventas',
     customers: 'Clientes',
     suppliers: 'Proveedores',
     movements: 'Movimientos',
@@ -132,6 +153,10 @@ export const UI_COPY = {
     suppliersCardDescription:
       'Lleva el directorio de tus proveedores, sus documentos y sus días de crédito.',
     suppliersCardButton: 'Ir a Proveedores',
+    salesCardTitle: 'Ventas',
+    salesCardDescription:
+      'Registra tus ventas ingresando solo el total o carga comprobantes históricos.',
+    salesCardButton: 'Ir a Ventas',
   },
   config: {
     title: 'Configuración',
@@ -404,5 +429,86 @@ export const UI_COPY = {
     isSupplierLabel: 'Es proveedor',
     saveEditButton: 'Guardar cambios',
     cancelButton: 'Cancelar',
+  },
+  sales: {
+    listTitle: 'Ventas',
+    listSubtitle: 'Consulta tus comprobantes emitidos, anulados y registros históricos.',
+    newSaleButton: 'Nueva venta',
+    readOnlyBanner:
+      'Tienes acceso de solo lectura. Puedes consultar las ventas registradas y su desglose.',
+    sellerScopeHint: 'Por tu perfil de Vendedor, ves únicamente las ventas que registraste.',
+    searchLabel: 'Buscar venta o cliente',
+    searchPlaceholder: 'Busca por número, cliente, RUC o DNI',
+    statusFilterLabel: 'Estado',
+    allStatusesOption: 'Todos los estados',
+    fromDateLabel: 'Desde',
+    toDateLabel: 'Hasta',
+    clearFiltersButton: 'Borrar filtros',
+    clearSearchButton: 'Borrar búsqueda',
+    emptyTitle: 'Todavía no registraste ninguna venta.',
+    emptyDescription:
+      'Ingresa el total cobrado y el sistema calcula el IGV y asigna el número automáticamente.',
+    emptyAction: 'Registrar mi primera venta',
+    noResultsPrefix: 'Ninguna venta coincide con',
+    noResultsFiltered: 'Ninguna venta coincide con los filtros seleccionados.',
+    loadMoreButton: 'Cargar más ventas',
+    newTitle: 'Registrar venta',
+    newSubtitle: 'Ingresa el total y selecciona al cliente. El sistema calcula el IGV por ti.',
+    readOnlyCannotCreateTitle: 'No puedes registrar ventas con este perfil',
+    readOnlyCannotCreateDescription:
+      'Tu perfil actual de Contador es de solo lectura. Vuelve al listado para revisar comprobantes.',
+    backToListButton: 'Volver a Ventas',
+    modeCurrentLabel: 'Venta nueva',
+    modeHistoricalLabel: 'Cargar histórico (otro sistema)',
+    voucherTypeLabel: 'Tipo de comprobante',
+    seriesLabel: 'Serie',
+    seriesAutoHintPrefix: 'Próximo número:',
+    seriesMissingWarning:
+      'Aún no tienes una serie activa configurada para este tipo de comprobante. Agrégala en Configuración → Comprobantes.',
+    goToSeriesConfigButton: 'Configurar series',
+    numberLabel: 'Número',
+    numberPlaceholder: 'Ej. 45',
+    issueDateLabel: 'Fecha de emisión',
+    customerLabel: 'Cliente',
+    currencyLabel: 'Moneda',
+    exchangeRateLabel: 'Tipo de cambio (S/ por US$ 1)',
+    exchangeRatePlaceholder: 'Ej. 3.7500',
+    penEquivalentLabel: 'Equivalente en soles',
+    totalInputLabel: 'Total',
+    subtotalInputLabel: 'Subtotal (sin IGV)',
+    includesIgvLabel: '¿Incluye IGV?',
+    showBreakdownButton: 'Ver desglose',
+    hideBreakdownButton: 'Ocultar desglose',
+    breakdownSubtotalLabel: 'Subtotal',
+    breakdownIgvLabel: 'IGV',
+    breakdownTotalLabel: 'Total',
+    sunatStatusLabel: 'Estado en SUNAT',
+    notesLabel: 'Observaciones (opcional)',
+    notesPlaceholder: 'Ej. Venta de mercadería o referencia del talonario anterior',
+    submitButton: 'Confirmar venta',
+    submittingButton: 'Registrando venta...',
+    historicalLoadAnywayButton: 'Cargar igual',
+    historicalVoidGapButton: 'Marcar como anulado',
+    historicalVoidingGapButton: 'Marcando como anulado...',
+    voidGapSuccessPrefix: 'Listo, marcamos como anulado el comprobante',
+    duplicateBlockingTitle: 'Número duplicado',
+    warningsTitle: 'Aviso de numeración',
+    checkingNumberLabel: 'Revisando numeración...',
+    detailTitle: 'Detalle de venta',
+    createdSuccess: 'Listo, registramos la venta.',
+    voidSuccess: 'Listo, el comprobante quedó anulado.',
+    voidButton: 'Anular comprobante',
+    voidDialogTitle: 'Anular comprobante',
+    voidDialogDescription:
+      'El comprobante pasará a estado Anulado y permanecerá en tu historial sin borrarse.',
+    voidReasonLabel: 'Motivo de anulación (opcional)',
+    voidReasonPlaceholder: 'Ej. Error en el cliente o comprobante emitido por duplicado',
+    confirmVoidButton: 'Confirmar anulación',
+    voidingButton: 'Anulando...',
+    voidedNoCustomerLabel: 'Sin cliente (anulado de relleno)',
+    originLabel: 'Origen',
+    registeredByLabel: 'Registrado por',
+    unidentifiedBoletaHintPrefix: 'Para boletas desde S/',
+    unidentifiedBoletaHintSuffix: 'elige un cliente con DNI o RUC identificado.',
   },
 } as const;

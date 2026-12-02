@@ -10,6 +10,7 @@ import { DatabaseService } from './db/database.service.js';
 import { HealthController } from './health/health.controller.js';
 import { LedgerModule } from './ledger/ledger.module.js';
 import { MeController } from './me/me.controller.js';
+import { SalesModule } from './sales/sales.module.js';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { MeController } from './me/me.controller.js';
     AccountsModule,
     LedgerModule,
     CounterpartiesModule,
+    SalesModule,
     AuthModule.forRootAsync({
       inject: [DatabaseService],
       useFactory: (database: DatabaseService) => ({

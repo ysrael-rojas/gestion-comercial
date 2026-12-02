@@ -39,6 +39,18 @@ import {
 } from './counterparties.js';
 import { HealthResponseSchema } from './health.js';
 import { MeResponseSchema } from './me.js';
+import {
+  CheckSaleNumberQuerySchema,
+  CheckSaleNumberResponseSchema,
+  CreateSaleBodySchema,
+  CreateSaleResponseSchema,
+  ListSalesQuerySchema,
+  ListSalesResponseSchema,
+  SaleFormContextResponseSchema,
+  SaleSchema,
+  VoidGapSaleBodySchema,
+  VoidSaleBodySchema,
+} from './sales.js';
 
 const problemResponse = (description: string) => ({
   description,
@@ -487,6 +499,122 @@ export function buildOpenApiDocument(): Record<string, unknown> {
           responses: {
             '200': jsonResponse('Registro actualizado', CounterpartySchema),
             '404': problemResponse('Registro no encontrado'),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/sales/form-context': {
+        get: {
+          operationId: 'getSaleFormContext',
+          tags: ['Ventas'],
+          summary: 'Obtener series disponibles, tasa IGV vigente y permisos para registrar ventas',
+          security: secured,
+          responses: {
+            '200': jsonResponse('Contexto del formulario de venta', SaleFormContextResponseSchema),
+            '401': commonErrorResponses['401'],
+            '403': commonErrorResponses['403'],
+          },
+        },
+      },
+      '/api/v1/sales/check-number': {
+        get: {
+          operationId: 'checkSaleNumber',
+          tags: ['Ventas'],
+          summary:
+            'Pre-validar número manual o histórico detectando duplicado, huecos, serie cerrada o fuera de rango',
+          security: secured,
+          requestParams: { query: CheckSaleNumberQuerySchema },
+          responses: {
+            '200': jsonResponse('Resultado de validación de número', CheckSaleNumberResponseSchema),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/sales': {
+        get: {
+          operationId: 'listSales',
+          tags: ['Ventas'],
+          summary: 'Listar ventas paginadas por cursor con filtros de fecha, estado y búsqueda',
+          security: secured,
+          requestParams: { query: ListSalesQuerySchema },
+          responses: {
+            '200': jsonResponse('Listado de ventas', ListSalesResponseSchema),
+            '401': commonErrorResponses['401'],
+            '403': commonErrorResponses['403'],
+          },
+        },
+        post: {
+          operationId: 'createSale',
+          tags: ['Ventas'],
+          summary:
+            'Registrar y confirmar una venta (numeración automática atómica o carga histórica)',
+          security: secured,
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: CreateSaleBodySchema,
+              },
+            },
+          },
+          responses: {
+            '201': jsonResponse('Venta registrada', CreateSaleResponseSchema),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/sales/void-gap': {
+        post: {
+          operationId: 'voidGapSale',
+          tags: ['Ventas'],
+          summary: 'Crear un comprobante anulado de relleno en cero para ocupar un hueco histórico',
+          security: secured,
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: VoidGapSaleBodySchema,
+              },
+            },
+          },
+          responses: {
+            '201': jsonResponse('Comprobante anulado de relleno creado', SaleSchema),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/sales/{id}': {
+        get: {
+          operationId: 'getSale',
+          tags: ['Ventas'],
+          summary: 'Obtener el detalle de un comprobante de venta',
+          security: secured,
+          requestParams: { path: uuidPathParam },
+          responses: {
+            '200': jsonResponse('Detalle de venta', SaleSchema),
+            '404': problemResponse('Venta no encontrada'),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/sales/{id}/void': {
+        post: {
+          operationId: 'voidSale',
+          tags: ['Ventas'],
+          summary: 'Anular un comprobante de venta cambiando su estado a voided',
+          security: secured,
+          requestParams: { path: uuidPathParam },
+          requestBody: {
+            required: false,
+            content: {
+              'application/json': {
+                schema: VoidSaleBodySchema,
+              },
+            },
+          },
+          responses: {
+            '200': jsonResponse('Venta anulada', SaleSchema),
+            '404': problemResponse('Venta no encontrada'),
             ...commonErrorResponses,
           },
         },

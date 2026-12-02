@@ -31,7 +31,7 @@ La entrega sigue un plan **vertical por slices**: primero se construye y valida 
 | 01  | Series y correlativos          | [`01-series-y-correlativos.md`](docs/slices/01-series-y-correlativos.md)           | 00         | Completada |
 | 02  | Cuentas y movimientos          | [`02-cuentas-y-movimientos.md`](docs/slices/02-cuentas-y-movimientos.md)           | 00         | Completada |
 | 03  | Clientes y proveedores         | [`03-clientes-y-proveedores.md`](docs/slices/03-clientes-y-proveedores.md)         | 00         | Completada |
-| 04  | Registrar una venta            | [`04-registrar-una-venta.md`](docs/slices/04-registrar-una-venta.md)               | 01, 03     | Pendiente  |
+| 04  | Registrar una venta            | [`04-registrar-una-venta.md`](docs/slices/04-registrar-una-venta.md)               | 01, 03     | Completada |
 | 05  | Cobrar una venta               | [`05-cobrar-una-venta.md`](docs/slices/05-cobrar-una-venta.md)                     | 02, 04     | Pendiente  |
 | 06  | Cerrar caja                    | [`06-cerrar-caja.md`](docs/slices/06-cerrar-caja.md)                               | 05         | Pendiente  |
 | 07  | Registrar una compra y pagarla | [`07-registrar-compra-y-pagarla.md`](docs/slices/07-registrar-compra-y-pagarla.md) | 03, 05     | Pendiente  |

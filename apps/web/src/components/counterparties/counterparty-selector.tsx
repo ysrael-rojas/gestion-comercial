@@ -8,27 +8,27 @@ import { useState } from 'react';
 import { type Counterparty, fetchCounterparties } from '../../lib/api';
 
 interface CounterpartySelectorProps {
-  role: 'customer' | 'supplier';
+  kind: 'customer' | 'supplier';
   selected: Counterparty | null;
   onSelect: (item: Counterparty | null) => void;
   label?: string;
 }
 
 export function CounterpartySelector({
-  role,
+  kind,
   selected,
   onSelect,
   label,
 }: CounterpartySelectorProps) {
   const [query, setQuery] = useState('');
   const trimmed = query.trim();
-  const modeCopy = role === 'customer' ? UI_COPY.customers : UI_COPY.suppliers;
+  const modeCopy = kind === 'customer' ? UI_COPY.customers : UI_COPY.suppliers;
 
   const listQuery = useQuery({
-    queryKey: ['counterparties', 'selector', role, trimmed],
+    queryKey: ['counterparties', 'selector', kind, trimmed],
     queryFn: () =>
       fetchCounterparties({
-        role,
+        role: kind,
         q: trimmed || undefined,
         activeOnly: true,
         limit: 8,
@@ -39,7 +39,7 @@ export function CounterpartySelector({
 
   return (
     <div className="space-y-2">
-      {label ? <Label htmlFor={`selector-${role}`}>{label}</Label> : null}
+      {label ? <Label htmlFor={`selector-${kind}`}>{label}</Label> : null}
 
       {selected ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2">
@@ -62,7 +62,7 @@ export function CounterpartySelector({
               aria-hidden="true"
             />
             <Input
-              id={`selector-${role}`}
+              id={`selector-${kind}`}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={modeCopy.selectorPlaceholder}

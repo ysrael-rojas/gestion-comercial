@@ -12,6 +12,7 @@ export default defineConfig({
     './src/schema/accounts.ts',
     './src/schema/ledger-entries.ts',
     './src/schema/counterparties.ts',
+    './src/schema/sales.ts',
   ],
   out: './drizzle',
   dbCredentials: {

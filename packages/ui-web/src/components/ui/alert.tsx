@@ -10,6 +10,7 @@ const alertVariants = cva('relative w-full rounded-lg border px-4 py-3 text-sm f
       info: 'border-blue-700/30 bg-blue-50 text-blue-950',
       error: 'border-red-700/40 bg-red-50 text-red-950',
       success: 'border-emerald-700/40 bg-emerald-50 text-emerald-950',
+      warning: 'border-amber-700/40 bg-amber-50 text-amber-950',
     },
   },
   defaultVariants: {
@@ -20,7 +21,7 @@ const alertVariants = cva('relative w-full rounded-lg border px-4 py-3 text-sm f
 export interface AlertProps
   extends React.ComponentProps<'div'>,
     VariantProps<typeof alertVariants> {
-  tone?: 'info' | 'error' | 'success';
+  tone?: 'info' | 'error' | 'success' | 'warning';
 }
 
 function Alert({ className, variant, tone, ...props }: AlertProps) {

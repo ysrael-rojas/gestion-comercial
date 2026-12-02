@@ -1,5 +1,6 @@
-export const VOUCHER_TYPES = ['01', '03', '07', '08', '12'] as const;
-export type VoucherType = (typeof VOUCHER_TYPES)[number];
+import { VOUCHER_TYPES, type VoucherType } from './sunat/voucher-types.js';
+
+export { VOUCHER_TYPES, type VoucherType };
 
 export const NUMBERING_MODES = ['auto', 'manual'] as const;
 export type NumberingMode = (typeof NUMBERING_MODES)[number];
