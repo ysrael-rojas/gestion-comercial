@@ -66,7 +66,7 @@ export type GetMeErrors = {
         }>;
     };
     /**
-     * Sin organización activa o acceso denegado
+     * Sin organización activa o permiso denegado
      */
     403: {
         type: string;
@@ -98,3 +98,1058 @@ export type GetMeResponses = {
 };
 
 export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
+
+export type GetOrganizationConfigData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/config/organization';
+};
+
+export type GetOrganizationConfigErrors = {
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type GetOrganizationConfigError = GetOrganizationConfigErrors[keyof GetOrganizationConfigErrors];
+
+export type GetOrganizationConfigResponses = {
+    /**
+     * Datos de la empresa
+     */
+    200: {
+        id: string;
+        legalName: string;
+        tradeName: string | null;
+        ruc: string;
+        taxRegime: 'nrus' | 'rer' | 'mype_tributario' | 'general';
+        establishmentCode: string;
+        economicActivity: string | null;
+        address: string | null;
+        phone: string | null;
+        email: string | null;
+        logoUrl: string | null;
+        defaultVoucherType: '12' | '01' | '03' | '07' | '08';
+        isSetupComplete: boolean;
+        updatedAt: string | null;
+    };
+};
+
+export type GetOrganizationConfigResponse = GetOrganizationConfigResponses[keyof GetOrganizationConfigResponses];
+
+export type UpdateOrganizationConfigData = {
+    body: {
+        legalName: string;
+        tradeName?: string | null;
+        ruc: string;
+        taxRegime: 'nrus' | 'rer' | 'mype_tributario' | 'general';
+        establishmentCode?: string;
+        economicActivity?: string | null;
+        address?: string | null;
+        phone?: string | null;
+        email?: string | '' | null;
+        logoUrl?: string | null;
+        defaultVoucherType?: '12' | '01' | '03' | '07' | '08';
+        reason?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/config/organization';
+};
+
+export type UpdateOrganizationConfigErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type UpdateOrganizationConfigError = UpdateOrganizationConfigErrors[keyof UpdateOrganizationConfigErrors];
+
+export type UpdateOrganizationConfigResponses = {
+    /**
+     * Datos actualizados de la empresa
+     */
+    200: {
+        id: string;
+        legalName: string;
+        tradeName: string | null;
+        ruc: string;
+        taxRegime: 'nrus' | 'rer' | 'mype_tributario' | 'general';
+        establishmentCode: string;
+        economicActivity: string | null;
+        address: string | null;
+        phone: string | null;
+        email: string | null;
+        logoUrl: string | null;
+        defaultVoucherType: '12' | '01' | '03' | '07' | '08';
+        isSetupComplete: boolean;
+        updatedAt: string | null;
+    };
+};
+
+export type UpdateOrganizationConfigResponse = UpdateOrganizationConfigResponses[keyof UpdateOrganizationConfigResponses];
+
+export type ListVoucherSeriesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/config/voucher-series';
+};
+
+export type ListVoucherSeriesErrors = {
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type ListVoucherSeriesError = ListVoucherSeriesErrors[keyof ListVoucherSeriesErrors];
+
+export type ListVoucherSeriesResponses = {
+    /**
+     * Listado de series
+     */
+    200: {
+        items: Array<{
+            id: string;
+            organizationId: string;
+            voucherType: '12' | '01' | '03' | '07' | '08';
+            series: string;
+            numberingMode: 'auto' | 'manual';
+            startingCorrelativo: number;
+            lastUsedCorrelativo: number;
+            nextCorrelativo: number;
+            validFrom: string;
+            validTo: string | null;
+            isDefault: boolean;
+            isActive: boolean;
+            externalSystem: string | null;
+            notes: string | null;
+            createdAt: string;
+            updatedAt: string | null;
+        }>;
+    };
+};
+
+export type ListVoucherSeriesResponse = ListVoucherSeriesResponses[keyof ListVoucherSeriesResponses];
+
+export type CreateVoucherSeriesData = {
+    body: {
+        voucherType: '12' | '01' | '03' | '07' | '08';
+        series: string;
+        numberingMode?: 'auto' | 'manual';
+        startingCorrelativo?: number;
+        lastUsedCorrelativo?: number;
+        validFrom?: string;
+        isDefault?: boolean;
+        externalSystem?: string | null;
+        notes?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/config/voucher-series';
+};
+
+export type CreateVoucherSeriesErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type CreateVoucherSeriesError = CreateVoucherSeriesErrors[keyof CreateVoucherSeriesErrors];
+
+export type CreateVoucherSeriesResponses = {
+    /**
+     * Serie creada
+     */
+    201: {
+        id: string;
+        organizationId: string;
+        voucherType: '12' | '01' | '03' | '07' | '08';
+        series: string;
+        numberingMode: 'auto' | 'manual';
+        startingCorrelativo: number;
+        lastUsedCorrelativo: number;
+        nextCorrelativo: number;
+        validFrom: string;
+        validTo: string | null;
+        isDefault: boolean;
+        isActive: boolean;
+        externalSystem: string | null;
+        notes: string | null;
+        createdAt: string;
+        updatedAt: string | null;
+    };
+};
+
+export type CreateVoucherSeriesResponse = CreateVoucherSeriesResponses[keyof CreateVoucherSeriesResponses];
+
+export type UpdateVoucherSeriesData = {
+    body: {
+        numberingMode?: 'auto' | 'manual';
+        lastUsedCorrelativo?: number;
+        isDefault?: boolean;
+        externalSystem?: string | null;
+        notes?: string | null;
+        reason?: string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/config/voucher-series/{id}';
+};
+
+export type UpdateVoucherSeriesErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Serie no encontrada
+     */
+    404: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type UpdateVoucherSeriesError = UpdateVoucherSeriesErrors[keyof UpdateVoucherSeriesErrors];
+
+export type UpdateVoucherSeriesResponses = {
+    /**
+     * Serie actualizada
+     */
+    200: {
+        id: string;
+        organizationId: string;
+        voucherType: '12' | '01' | '03' | '07' | '08';
+        series: string;
+        numberingMode: 'auto' | 'manual';
+        startingCorrelativo: number;
+        lastUsedCorrelativo: number;
+        nextCorrelativo: number;
+        validFrom: string;
+        validTo: string | null;
+        isDefault: boolean;
+        isActive: boolean;
+        externalSystem: string | null;
+        notes: string | null;
+        createdAt: string;
+        updatedAt: string | null;
+    };
+};
+
+export type UpdateVoucherSeriesResponse = UpdateVoucherSeriesResponses[keyof UpdateVoucherSeriesResponses];
+
+export type CloseVoucherSeriesData = {
+    body: {
+        validTo?: string;
+        reason: string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/config/voucher-series/{id}/close';
+};
+
+export type CloseVoucherSeriesErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Serie no encontrada
+     */
+    404: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type CloseVoucherSeriesError = CloseVoucherSeriesErrors[keyof CloseVoucherSeriesErrors];
+
+export type CloseVoucherSeriesResponses = {
+    /**
+     * Serie cerrada
+     */
+    200: {
+        id: string;
+        organizationId: string;
+        voucherType: '12' | '01' | '03' | '07' | '08';
+        series: string;
+        numberingMode: 'auto' | 'manual';
+        startingCorrelativo: number;
+        lastUsedCorrelativo: number;
+        nextCorrelativo: number;
+        validFrom: string;
+        validTo: string | null;
+        isDefault: boolean;
+        isActive: boolean;
+        externalSystem: string | null;
+        notes: string | null;
+        createdAt: string;
+        updatedAt: string | null;
+    };
+};
+
+export type CloseVoucherSeriesResponse = CloseVoucherSeriesResponses[keyof CloseVoucherSeriesResponses];
+
+export type ListTaxRatesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/config/tax-rates';
+};
+
+export type ListTaxRatesErrors = {
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type ListTaxRatesError = ListTaxRatesErrors[keyof ListTaxRatesErrors];
+
+export type ListTaxRatesResponses = {
+    /**
+     * Listado de tasas
+     */
+    200: {
+        items: Array<{
+            id: string;
+            kind: 'igv';
+            rate: string;
+            percentageLabel: string;
+            validFrom: string;
+            validTo: string | null;
+            legalReference: string | null;
+            isActive: boolean;
+            createdAt: string;
+        }>;
+    };
+};
+
+export type ListTaxRatesResponse = ListTaxRatesResponses[keyof ListTaxRatesResponses];
+
+export type CreateTaxRateData = {
+    body: {
+        kind?: 'igv';
+        rate: string;
+        validFrom: string;
+        legalReference: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/config/tax-rates';
+};
+
+export type CreateTaxRateErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type CreateTaxRateError = CreateTaxRateErrors[keyof CreateTaxRateErrors];
+
+export type CreateTaxRateResponses = {
+    /**
+     * Tasa creada
+     */
+    201: {
+        id: string;
+        kind: 'igv';
+        rate: string;
+        percentageLabel: string;
+        validFrom: string;
+        validTo: string | null;
+        legalReference: string | null;
+        isActive: boolean;
+        createdAt: string;
+    };
+};
+
+export type CreateTaxRateResponse = CreateTaxRateResponses[keyof CreateTaxRateResponses];
+
+export type ListLegalThresholdsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/config/legal-thresholds';
+};
+
+export type ListLegalThresholdsErrors = {
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type ListLegalThresholdsError = ListLegalThresholdsErrors[keyof ListLegalThresholdsErrors];
+
+export type ListLegalThresholdsResponses = {
+    /**
+     * Listado de topes legales
+     */
+    200: {
+        items: Array<{
+            id: string;
+            kind: 'banking_law' | 'unidentified_boleta';
+            amount: string;
+            currency: 'PEN' | 'USD';
+            validFrom: string;
+            validTo: string | null;
+            legalReference: string | null;
+            isActive: boolean;
+            createdAt: string;
+        }>;
+    };
+};
+
+export type ListLegalThresholdsResponse = ListLegalThresholdsResponses[keyof ListLegalThresholdsResponses];
+
+export type CreateLegalThresholdData = {
+    body: {
+        kind: 'banking_law' | 'unidentified_boleta';
+        amount: string;
+        currency?: 'PEN' | 'USD';
+        validFrom: string;
+        legalReference: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/config/legal-thresholds';
+};
+
+export type CreateLegalThresholdErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type CreateLegalThresholdError = CreateLegalThresholdErrors[keyof CreateLegalThresholdErrors];
+
+export type CreateLegalThresholdResponses = {
+    /**
+     * Tope legal creado
+     */
+    201: {
+        id: string;
+        kind: 'banking_law' | 'unidentified_boleta';
+        amount: string;
+        currency: 'PEN' | 'USD';
+        validFrom: string;
+        validTo: string | null;
+        legalReference: string | null;
+        isActive: boolean;
+        createdAt: string;
+    };
+};
+
+export type CreateLegalThresholdResponse = CreateLegalThresholdResponses[keyof CreateLegalThresholdResponses];
+
+export type ListConfigAuditLogData = {
+    body?: never;
+    path?: never;
+    query?: {
+        entityType?: string;
+        limit?: number;
+        cursor?: string;
+    };
+    url: '/api/v1/config/audit-log';
+};
+
+export type ListConfigAuditLogErrors = {
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type ListConfigAuditLogError = ListConfigAuditLogErrors[keyof ListConfigAuditLogErrors];
+
+export type ListConfigAuditLogResponses = {
+    /**
+     * Historial de cambios recientes
+     */
+    200: {
+        items: Array<{
+            id: string;
+            entityType: string;
+            entityId: string;
+            action: 'create' | 'update' | 'delete' | 'revert';
+            changes: {
+                [key: string]: unknown;
+            };
+            reason: string | null;
+            changedAt: string;
+            changedBy: string;
+            changedByName: string;
+            canRevert: boolean;
+        }>;
+        nextCursor: string | null;
+    };
+};
+
+export type ListConfigAuditLogResponse = ListConfigAuditLogResponses[keyof ListConfigAuditLogResponses];
+
+export type RevertConfigAuditLogData = {
+    body?: {
+        reason?: string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/config/audit-log/{id}/revert';
+};
+
+export type RevertConfigAuditLogErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Registro de auditoría no encontrado
+     */
+    404: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type RevertConfigAuditLogError = RevertConfigAuditLogErrors[keyof RevertConfigAuditLogErrors];
+
+export type RevertConfigAuditLogResponses = {
+    /**
+     * Cambio revertido
+     */
+    200: {
+        id: string;
+        entityType: string;
+        entityId: string;
+        action: 'create' | 'update' | 'delete' | 'revert';
+        changes: {
+            [key: string]: unknown;
+        };
+        reason: string | null;
+        changedAt: string;
+        changedBy: string;
+        changedByName: string;
+        canRevert: boolean;
+    };
+};
+
+export type RevertConfigAuditLogResponse = RevertConfigAuditLogResponses[keyof RevertConfigAuditLogResponses];

@@ -19,12 +19,14 @@ COPY --from=deps /app/apps/web/node_modules ./apps/web/node_modules
 COPY --from=deps /app/packages ./packages
 COPY tsconfig.base.json package.json pnpm-workspace.yaml ./
 COPY packages/copy ./packages/copy
+COPY packages/domain ./packages/domain
 COPY packages/ui-web ./packages/ui-web
 COPY packages/api-client ./packages/api-client
 COPY apps/web ./apps/web
 ARG API_INTERNAL_URL=http://api:3001
 ENV API_INTERNAL_URL=$API_INTERNAL_URL
-RUN pnpm --filter @gestion-comercial/copy build \
+RUN pnpm --filter @gestion-comercial/domain build \
+  && pnpm --filter @gestion-comercial/copy build \
   && pnpm --filter @gestion-comercial/api-client build \
   && pnpm --filter @gestion-comercial/web build
 

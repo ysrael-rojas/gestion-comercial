@@ -2,7 +2,7 @@
 
 import { client } from './client.gen.js';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.js';
-import type { GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses } from './types.gen.js';
+import type { CloseVoucherSeriesData, CloseVoucherSeriesErrors, CloseVoucherSeriesResponses, CreateLegalThresholdData, CreateLegalThresholdErrors, CreateLegalThresholdResponses, CreateTaxRateData, CreateTaxRateErrors, CreateTaxRateResponses, CreateVoucherSeriesData, CreateVoucherSeriesErrors, CreateVoucherSeriesResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetOrganizationConfigData, GetOrganizationConfigErrors, GetOrganizationConfigResponses, ListConfigAuditLogData, ListConfigAuditLogErrors, ListConfigAuditLogResponses, ListLegalThresholdsData, ListLegalThresholdsErrors, ListLegalThresholdsResponses, ListTaxRatesData, ListTaxRatesErrors, ListTaxRatesResponses, ListVoucherSeriesData, ListVoucherSeriesErrors, ListVoucherSeriesResponses, RevertConfigAuditLogData, RevertConfigAuditLogErrors, RevertConfigAuditLogResponses, UpdateOrganizationConfigData, UpdateOrganizationConfigErrors, UpdateOrganizationConfigResponses, UpdateVoucherSeriesData, UpdateVoucherSeriesErrors, UpdateVoucherSeriesResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -34,4 +34,188 @@ export const getMe = <ThrowOnError extends boolean = false>(options?: Options<Ge
         }, { scheme: 'bearer', type: 'http' }],
     url: '/api/v1/me',
     ...options
+});
+
+/**
+ * Obtener datos fiscales y generales de la empresa activa
+ */
+export const getOrganizationConfig = <ThrowOnError extends boolean = false>(options?: Options<GetOrganizationConfigData, ThrowOnError>): RequestResult<GetOrganizationConfigResponses, GetOrganizationConfigErrors, ThrowOnError> => (options?.client ?? client).get<GetOrganizationConfigResponses, GetOrganizationConfigErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/config/organization',
+    ...options
+});
+
+/**
+ * Actualizar datos fiscales y generales de la empresa activa
+ */
+export const updateOrganizationConfig = <ThrowOnError extends boolean = false>(options: Options<UpdateOrganizationConfigData, ThrowOnError>): RequestResult<UpdateOrganizationConfigResponses, UpdateOrganizationConfigErrors, ThrowOnError> => (options.client ?? client).patch<UpdateOrganizationConfigResponses, UpdateOrganizationConfigErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/config/organization',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Listar series y numeración de comprobantes de la empresa
+ */
+export const listVoucherSeries = <ThrowOnError extends boolean = false>(options?: Options<ListVoucherSeriesData, ThrowOnError>): RequestResult<ListVoucherSeriesResponses, ListVoucherSeriesErrors, ThrowOnError> => (options?.client ?? client).get<ListVoucherSeriesResponses, ListVoucherSeriesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/config/voucher-series',
+    ...options
+});
+
+/**
+ * Crear una nueva serie de comprobantes
+ */
+export const createVoucherSeries = <ThrowOnError extends boolean = false>(options: Options<CreateVoucherSeriesData, ThrowOnError>): RequestResult<CreateVoucherSeriesResponses, CreateVoucherSeriesErrors, ThrowOnError> => (options.client ?? client).post<CreateVoucherSeriesResponses, CreateVoucherSeriesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/config/voucher-series',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Actualizar modo, serie predeterminada o último número usado
+ */
+export const updateVoucherSeries = <ThrowOnError extends boolean = false>(options: Options<UpdateVoucherSeriesData, ThrowOnError>): RequestResult<UpdateVoucherSeriesResponses, UpdateVoucherSeriesErrors, ThrowOnError> => (options.client ?? client).patch<UpdateVoucherSeriesResponses, UpdateVoucherSeriesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/config/voucher-series/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Cerrar una serie de comprobantes con fecha de término y motivo
+ */
+export const closeVoucherSeries = <ThrowOnError extends boolean = false>(options: Options<CloseVoucherSeriesData, ThrowOnError>): RequestResult<CloseVoucherSeriesResponses, CloseVoucherSeriesErrors, ThrowOnError> => (options.client ?? client).post<CloseVoucherSeriesResponses, CloseVoucherSeriesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/config/voucher-series/{id}/close',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Listar tasas de impuestos vigentes e históricas
+ */
+export const listTaxRates = <ThrowOnError extends boolean = false>(options?: Options<ListTaxRatesData, ThrowOnError>): RequestResult<ListTaxRatesResponses, ListTaxRatesErrors, ThrowOnError> => (options?.client ?? client).get<ListTaxRatesResponses, ListTaxRatesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/config/tax-rates',
+    ...options
+});
+
+/**
+ * Registrar nueva tasa de impuesto con fecha de vigencia
+ */
+export const createTaxRate = <ThrowOnError extends boolean = false>(options: Options<CreateTaxRateData, ThrowOnError>): RequestResult<CreateTaxRateResponses, CreateTaxRateErrors, ThrowOnError> => (options.client ?? client).post<CreateTaxRateResponses, CreateTaxRateErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/config/tax-rates',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Listar topes legales vigentes e históricos (bancarización y boletas)
+ */
+export const listLegalThresholds = <ThrowOnError extends boolean = false>(options?: Options<ListLegalThresholdsData, ThrowOnError>): RequestResult<ListLegalThresholdsResponses, ListLegalThresholdsErrors, ThrowOnError> => (options?.client ?? client).get<ListLegalThresholdsResponses, ListLegalThresholdsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/config/legal-thresholds',
+    ...options
+});
+
+/**
+ * Registrar nuevo tope legal con fecha de vigencia
+ */
+export const createLegalThreshold = <ThrowOnError extends boolean = false>(options: Options<CreateLegalThresholdData, ThrowOnError>): RequestResult<CreateLegalThresholdResponses, CreateLegalThresholdErrors, ThrowOnError> => (options.client ?? client).post<CreateLegalThresholdResponses, CreateLegalThresholdErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/config/legal-thresholds',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Listar cambios recientes de configuración de la empresa
+ */
+export const listConfigAuditLog = <ThrowOnError extends boolean = false>(options?: Options<ListConfigAuditLogData, ThrowOnError>): RequestResult<ListConfigAuditLogResponses, ListConfigAuditLogErrors, ThrowOnError> => (options?.client ?? client).get<ListConfigAuditLogResponses, ListConfigAuditLogErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/config/audit-log',
+    ...options
+});
+
+/**
+ * Deshacer un cambio de configuración registrando una nueva entrada de reversión
+ */
+export const revertConfigAuditLog = <ThrowOnError extends boolean = false>(options: Options<RevertConfigAuditLogData, ThrowOnError>): RequestResult<RevertConfigAuditLogResponses, RevertConfigAuditLogErrors, ThrowOnError> => (options.client ?? client).post<RevertConfigAuditLogResponses, RevertConfigAuditLogErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/config/audit-log/{id}/revert',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });

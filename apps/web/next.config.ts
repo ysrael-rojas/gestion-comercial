@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
   transpilePackages: [
     '@gestion-comercial/ui-web',
     '@gestion-comercial/copy',
+    '@gestion-comercial/domain',
     '@gestion-comercial/api-client',
   ],
   async rewrites() {

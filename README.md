@@ -15,12 +15,19 @@ La entrega sigue un plan **vertical por slices**: primero se construye y valida 
 - Referencia compartida y fuente de autoridad: [`docs/architecture.md`](docs/architecture.md)
 - Especificaciones autocontenidas por slice: [`docs/slices/`](docs/slices/)
 
+## Usuarios de prueba (entorno local)
+
+- `admin@elsol.pe` / `Admin1234!` (Administrador — Bodega El Sol S.A.C., RUC `20100070970`)
+- `contador@elsol.pe` / `Contador1234!` (Contador — Bodega El Sol S.A.C., solo lectura en Configuración)
+- `vendedor@elsol.pe` / `Vendedor1234!` (Vendedor — Bodega El Sol S.A.C.)
+- `admin@laluna.pe` / `Admin1234!` (Administrador — Comercial La Luna E.I.R.L., RUC `20100128056`)
+
 ## Índice de slices (Fase Web)
 
 | #   | Slice                          | Especificación                                                                     | Depende de | Estado     |
 | --- | ------------------------------ | ---------------------------------------------------------------------------------- | ---------- | ---------- |
 | 00  | Esqueleto caminante            | [`00-esqueleto-caminante.md`](docs/slices/00-esqueleto-caminante.md)               | —          | Completada |
-| 01  | Series y correlativos          | [`01-series-y-correlativos.md`](docs/slices/01-series-y-correlativos.md)           | 00         | Pendiente  |
+| 01  | Series y correlativos          | [`01-series-y-correlativos.md`](docs/slices/01-series-y-correlativos.md)           | 00         | Completada |
 | 02  | Cuentas y movimientos          | [`02-cuentas-y-movimientos.md`](docs/slices/02-cuentas-y-movimientos.md)           | 00         | Pendiente  |
 | 03  | Clientes y proveedores         | [`03-clientes-y-proveedores.md`](docs/slices/03-clientes-y-proveedores.md)         | 00         | Pendiente  |
 | 04  | Registrar una venta            | [`04-registrar-una-venta.md`](docs/slices/04-registrar-una-venta.md)               | 01, 03     | Pendiente  |

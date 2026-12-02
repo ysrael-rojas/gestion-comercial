@@ -1,7 +1,58 @@
+import { z } from 'zod';
 import { createDocument } from 'zod-openapi';
 import { ProblemDetailsSchema } from './common.js';
+import {
+  CloseVoucherSeriesBodySchema,
+  ConfigAuditLogItemSchema,
+  CreateLegalThresholdBodySchema,
+  CreateTaxRateBodySchema,
+  CreateVoucherSeriesBodySchema,
+  LegalThresholdListResponseSchema,
+  LegalThresholdSchema,
+  ListAuditLogQuerySchema,
+  ListAuditLogResponseSchema,
+  OrganizationConfigResponseSchema,
+  RevertAuditLogBodySchema,
+  TaxRateListResponseSchema,
+  TaxRateSchema,
+  UpdateOrganizationConfigBodySchema,
+  UpdateVoucherSeriesBodySchema,
+  VoucherSeriesListResponseSchema,
+  VoucherSeriesSchema,
+} from './config.js';
 import { HealthResponseSchema } from './health.js';
 import { MeResponseSchema } from './me.js';
+
+const problemResponse = (description: string) => ({
+  description,
+  content: {
+    'application/problem+json': {
+      schema: ProblemDetailsSchema,
+    },
+  },
+});
+
+const jsonResponse = (description: string, schema: z.ZodType) => ({
+  description,
+  content: {
+    'application/json': {
+      schema,
+    },
+  },
+});
+
+const secured: Array<Record<string, string[]>> = [{ cookieAuth: [] }, { bearerAuth: [] }];
+
+const commonErrorResponses = {
+  '400': problemResponse('Solicitud inválida o validación fallida'),
+  '401': problemResponse('No autenticado'),
+  '403': problemResponse('Sin organización activa o permiso denegado'),
+  '409': problemResponse('Conflicto con el estado actual'),
+};
+
+const uuidPathParam = z.object({
+  id: z.string().uuid(),
+});
 
 export function buildOpenApiDocument(): Record<string, unknown> {
   return createDocument({
@@ -37,22 +88,8 @@ export function buildOpenApiDocument(): Record<string, unknown> {
           tags: ['Sistema'],
           summary: 'Estado de salud del API y base de datos',
           responses: {
-            '200': {
-              description: 'Servicio operativo',
-              content: {
-                'application/json': {
-                  schema: HealthResponseSchema,
-                },
-              },
-            },
-            '503': {
-              description: 'Servicio no disponible',
-              content: {
-                'application/problem+json': {
-                  schema: ProblemDetailsSchema,
-                },
-              },
-            },
+            '200': jsonResponse('Servicio operativo', HealthResponseSchema),
+            '503': problemResponse('Servicio no disponible'),
           },
         },
       },
@@ -61,32 +98,218 @@ export function buildOpenApiDocument(): Record<string, unknown> {
           operationId: 'getMe',
           tags: ['Identidad'],
           summary: 'Datos del usuario autenticado y su empresa activa',
-          security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+          security: secured,
           responses: {
-            '200': {
-              description: 'Perfil y empresa activa',
-              content: {
-                'application/json': {
-                  schema: MeResponseSchema,
-                },
+            '200': jsonResponse('Perfil y empresa activa', MeResponseSchema),
+            '401': commonErrorResponses['401'],
+            '403': commonErrorResponses['403'],
+          },
+        },
+      },
+      '/api/v1/config/organization': {
+        get: {
+          operationId: 'getOrganizationConfig',
+          tags: ['Configuración'],
+          summary: 'Obtener datos fiscales y generales de la empresa activa',
+          security: secured,
+          responses: {
+            '200': jsonResponse('Datos de la empresa', OrganizationConfigResponseSchema),
+            '401': commonErrorResponses['401'],
+            '403': commonErrorResponses['403'],
+          },
+        },
+        patch: {
+          operationId: 'updateOrganizationConfig',
+          tags: ['Configuración'],
+          summary: 'Actualizar datos fiscales y generales de la empresa activa',
+          security: secured,
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: UpdateOrganizationConfigBodySchema,
               },
             },
-            '401': {
-              description: 'No autenticado',
-              content: {
-                'application/problem+json': {
-                  schema: ProblemDetailsSchema,
-                },
+          },
+          responses: {
+            '200': jsonResponse(
+              'Datos actualizados de la empresa',
+              OrganizationConfigResponseSchema,
+            ),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/config/voucher-series': {
+        get: {
+          operationId: 'listVoucherSeries',
+          tags: ['Configuración'],
+          summary: 'Listar series y numeración de comprobantes de la empresa',
+          security: secured,
+          responses: {
+            '200': jsonResponse('Listado de series', VoucherSeriesListResponseSchema),
+            '401': commonErrorResponses['401'],
+            '403': commonErrorResponses['403'],
+          },
+        },
+        post: {
+          operationId: 'createVoucherSeries',
+          tags: ['Configuración'],
+          summary: 'Crear una nueva serie de comprobantes',
+          security: secured,
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: CreateVoucherSeriesBodySchema,
               },
             },
-            '403': {
-              description: 'Sin organización activa o acceso denegado',
-              content: {
-                'application/problem+json': {
-                  schema: ProblemDetailsSchema,
-                },
+          },
+          responses: {
+            '201': jsonResponse('Serie creada', VoucherSeriesSchema),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/config/voucher-series/{id}': {
+        patch: {
+          operationId: 'updateVoucherSeries',
+          tags: ['Configuración'],
+          summary: 'Actualizar modo, serie predeterminada o último número usado',
+          security: secured,
+          requestParams: { path: uuidPathParam },
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: UpdateVoucherSeriesBodySchema,
               },
             },
+          },
+          responses: {
+            '200': jsonResponse('Serie actualizada', VoucherSeriesSchema),
+            '404': problemResponse('Serie no encontrada'),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/config/voucher-series/{id}/close': {
+        post: {
+          operationId: 'closeVoucherSeries',
+          tags: ['Configuración'],
+          summary: 'Cerrar una serie de comprobantes con fecha de término y motivo',
+          security: secured,
+          requestParams: { path: uuidPathParam },
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: CloseVoucherSeriesBodySchema,
+              },
+            },
+          },
+          responses: {
+            '200': jsonResponse('Serie cerrada', VoucherSeriesSchema),
+            '404': problemResponse('Serie no encontrada'),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/config/tax-rates': {
+        get: {
+          operationId: 'listTaxRates',
+          tags: ['Configuración'],
+          summary: 'Listar tasas de impuestos vigentes e históricas',
+          security: secured,
+          responses: {
+            '200': jsonResponse('Listado de tasas', TaxRateListResponseSchema),
+            '401': commonErrorResponses['401'],
+            '403': commonErrorResponses['403'],
+          },
+        },
+        post: {
+          operationId: 'createTaxRate',
+          tags: ['Configuración'],
+          summary: 'Registrar nueva tasa de impuesto con fecha de vigencia',
+          security: secured,
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: CreateTaxRateBodySchema,
+              },
+            },
+          },
+          responses: {
+            '201': jsonResponse('Tasa creada', TaxRateSchema),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/config/legal-thresholds': {
+        get: {
+          operationId: 'listLegalThresholds',
+          tags: ['Configuración'],
+          summary: 'Listar topes legales vigentes e históricos (bancarización y boletas)',
+          security: secured,
+          responses: {
+            '200': jsonResponse('Listado de topes legales', LegalThresholdListResponseSchema),
+            '401': commonErrorResponses['401'],
+            '403': commonErrorResponses['403'],
+          },
+        },
+        post: {
+          operationId: 'createLegalThreshold',
+          tags: ['Configuración'],
+          summary: 'Registrar nuevo tope legal con fecha de vigencia',
+          security: secured,
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: CreateLegalThresholdBodySchema,
+              },
+            },
+          },
+          responses: {
+            '201': jsonResponse('Tope legal creado', LegalThresholdSchema),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/config/audit-log': {
+        get: {
+          operationId: 'listConfigAuditLog',
+          tags: ['Configuración'],
+          summary: 'Listar cambios recientes de configuración de la empresa',
+          security: secured,
+          requestParams: { query: ListAuditLogQuerySchema },
+          responses: {
+            '200': jsonResponse('Historial de cambios recientes', ListAuditLogResponseSchema),
+            '401': commonErrorResponses['401'],
+            '403': commonErrorResponses['403'],
+          },
+        },
+      },
+      '/api/v1/config/audit-log/{id}/revert': {
+        post: {
+          operationId: 'revertConfigAuditLog',
+          tags: ['Configuración'],
+          summary: 'Deshacer un cambio de configuración registrando una nueva entrada de reversión',
+          security: secured,
+          requestParams: { path: uuidPathParam },
+          requestBody: {
+            required: false,
+            content: {
+              'application/json': {
+                schema: RevertAuditLogBodySchema,
+              },
+            },
+          },
+          responses: {
+            '200': jsonResponse('Cambio revertido', ConfigAuditLogItemSchema),
+            '404': problemResponse('Registro de auditoría no encontrado'),
+            ...commonErrorResponses,
           },
         },
       },

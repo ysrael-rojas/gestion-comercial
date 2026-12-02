@@ -2,7 +2,7 @@ import { pathToFileURL } from 'node:url';
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
 import { betterAuth } from 'better-auth';
 import { bearer, organization } from 'better-auth/plugins';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { createDb } from './client.js';
 import * as schema from './schema/index.js';
 
@@ -22,6 +22,7 @@ export interface SeedResult {
   users: {
     adminA: { id: string; email: string };
     sellerA: { id: string; email: string };
+    accountantA: { id: string; email: string };
     adminB: { id: string; email: string };
   };
 }
@@ -153,6 +154,83 @@ async function ensureOrganizationAndMembership(
   };
 }
 
+async function ensureNationalTaxRates(
+  db: ReturnType<typeof createDb>['db'],
+  createdBy: string,
+): Promise<void> {
+  const existing = await db
+    .select({ id: schema.taxRates.id })
+    .from(schema.taxRates)
+    .where(and(eq(schema.taxRates.kind, 'igv'), eq(schema.taxRates.validFrom, '2011-03-01')))
+    .limit(1);
+
+  if (!existing[0]) {
+    await db.insert(schema.taxRates).values({
+      kind: 'igv',
+      rate: '0.1800',
+      validFrom: '2011-03-01',
+      validTo: null,
+      legalReference: 'Ley N.° 29666 — IGV vigente 18% (16% IGV + 2% IPM)',
+      createdBy,
+    });
+  }
+}
+
+async function ensureNationalLegalThresholds(
+  db: ReturnType<typeof createDb>['db'],
+  createdBy: string,
+): Promise<void> {
+  const defaults = [
+    {
+      kind: 'banking_law' as const,
+      amount: '2000.00',
+      currency: 'PEN',
+      validFrom: '2022-04-01',
+      legalReference: 'Ley N.° 28194 / D.S. N.° 047-2004-EF — Bancarización desde S/ 2,000',
+    },
+    {
+      kind: 'banking_law' as const,
+      amount: '500.00',
+      currency: 'USD',
+      validFrom: '2022-04-01',
+      legalReference: 'Ley N.° 28194 / D.S. N.° 047-2004-EF — Bancarización desde US$ 500',
+    },
+    {
+      kind: 'unidentified_boleta' as const,
+      amount: '700.00',
+      currency: 'PEN',
+      validFrom: '2018-01-01',
+      legalReference: 'R.S. N.° 007-99/SUNAT — Boleta con DNI o RUC desde S/ 700',
+    },
+  ];
+
+  for (const item of defaults) {
+    const existing = await db
+      .select({ id: schema.legalThresholds.id })
+      .from(schema.legalThresholds)
+      .where(
+        and(
+          eq(schema.legalThresholds.kind, item.kind),
+          eq(schema.legalThresholds.currency, item.currency),
+          eq(schema.legalThresholds.validFrom, item.validFrom),
+        ),
+      )
+      .limit(1);
+
+    if (!existing[0]) {
+      await db.insert(schema.legalThresholds).values({
+        kind: item.kind,
+        amount: item.amount,
+        currency: item.currency,
+        validFrom: item.validFrom,
+        validTo: null,
+        legalReference: item.legalReference,
+        createdBy,
+      });
+    }
+  }
+}
+
 export async function seedDatabase(adminConnectionString: string): Promise<SeedResult> {
   const { pool, db } = createDb(adminConnectionString);
 
@@ -187,6 +265,12 @@ export async function seedDatabase(adminConnectionString: string): Promise<SeedR
       password: 'Vendedor1234!',
     });
 
+    const accountantA = await ensureUser(authInstance, db, {
+      name: 'Rosa Vargas',
+      email: 'contador@elsol.pe',
+      password: 'Contador1234!',
+    });
+
     const adminB = await ensureUser(authInstance, db, {
       name: 'Lucía Paredes',
       email: 'admin@laluna.pe',
@@ -199,7 +283,10 @@ export async function seedDatabase(adminConnectionString: string): Promise<SeedR
       tradeName: 'Bodega El Sol',
       ruc: '20100070970',
       ownerUserId: adminA.id,
-      extraMembers: [{ userId: sellerA.id, role: 'seller' }],
+      extraMembers: [
+        { userId: sellerA.id, role: 'seller' },
+        { userId: accountantA.id, role: 'accountant' },
+      ],
     });
 
     const orgB = await ensureOrganizationAndMembership(db, {
@@ -210,12 +297,16 @@ export async function seedDatabase(adminConnectionString: string): Promise<SeedR
       ownerUserId: adminB.id,
     });
 
+    await ensureNationalTaxRates(db, adminA.id);
+    await ensureNationalLegalThresholds(db, adminA.id);
+
     return {
       orgA,
       orgB,
       users: {
         adminA,
         sellerA,
+        accountantA,
         adminB,
       },
     };

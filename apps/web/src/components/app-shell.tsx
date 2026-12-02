@@ -1,0 +1,151 @@
+'use client';
+
+import { ROLE_LABELS, UI_COPY } from '@gestion-comercial/copy';
+import { Alert, Badge, Button, Card } from '@gestion-comercial/ui-web';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Building2, Home, LogOut, Settings } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { ApiError, fetchCurrentUser, type MeResponse } from '../lib/api';
+import { authClient } from '../lib/auth-client';
+
+export function canAccessConfig(role: MeResponse['role']): boolean {
+  return role === 'admin' || role === 'accountant';
+}
+
+interface AppShellProps {
+  children: (me: MeResponse) => React.ReactNode;
+}
+
+export function AppShell({ children }: AppShellProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const queryClient = useQueryClient();
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const meQuery = useQuery({
+    queryKey: ['me'],
+    queryFn: fetchCurrentUser,
+    retry: false,
+  });
+
+  useEffect(() => {
+    if (meQuery.error instanceof ApiError && meQuery.error.status === 401) {
+      router.replace('/login');
+    }
+  }, [meQuery.error, router]);
+
+  async function handleLogout() {
+    setIsLoggingOut(true);
+    try {
+      await authClient.signOut();
+      queryClient.clear();
+      router.replace('/login');
+      router.refresh();
+    } finally {
+      setIsLoggingOut(false);
+    }
+  }
+
+  if (meQuery.isLoading) {
+    return (
+      <main className="mx-auto flex min-h-screen w-full max-w-4xl flex-col justify-center px-4 py-8">
+        <Card className="space-y-3" aria-busy="true">
+          <div className="h-5 w-44 animate-pulse rounded bg-slate-200" />
+          <p className="text-base text-slate-700">{UI_COPY.home.loadingProfile}</p>
+        </Card>
+      </main>
+    );
+  }
+
+  if (meQuery.error) {
+    if (meQuery.error instanceof ApiError && meQuery.error.status === 401) {
+      return null;
+    }
+
+    return (
+      <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center px-4 py-8">
+        <Card className="space-y-4">
+          <Alert tone="error">{UI_COPY.home.loadError}</Alert>
+          <Button onClick={() => meQuery.refetch()} className="w-full sm:w-auto">
+            {UI_COPY.home.retryButton}
+          </Button>
+        </Card>
+      </main>
+    );
+  }
+
+  const me = meQuery.data;
+  if (!me) return null;
+
+  const showConfigLink = canAccessConfig(me.role);
+  const isHome = pathname === '/';
+  const isConfig = pathname.startsWith('/configuracion');
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 py-1 text-lg font-bold tracking-tight text-slate-900 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-700"
+            >
+              <Building2 className="h-5 w-5 text-slate-800" aria-hidden="true" />
+              <span>{UI_COPY.appName}</span>
+            </Link>
+            {!isHome ? (
+              <div className="flex flex-wrap items-center gap-2 text-sm text-slate-700">
+                <span className="font-semibold text-slate-900">{me.organizationName}</span>
+                <Badge variant="info">{ROLE_LABELS[me.role]}</Badge>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
+            <nav aria-label="Navegación principal" className="flex items-center gap-2">
+              <Link
+                href="/"
+                className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-blue-700 ${
+                  isHome
+                    ? 'border-slate-900 bg-slate-900 text-white'
+                    : 'border-slate-300 bg-white text-slate-900 hover:bg-slate-100'
+                }`}
+              >
+                <Home className="h-4 w-4" aria-hidden="true" />
+                <span>{UI_COPY.nav.home}</span>
+              </Link>
+
+              {showConfigLink ? (
+                <Link
+                  href="/configuracion"
+                  className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-blue-700 ${
+                    isConfig
+                      ? 'border-slate-900 bg-slate-900 text-white'
+                      : 'border-slate-300 bg-white text-slate-900 hover:bg-slate-100'
+                  }`}
+                >
+                  <Settings className="h-4 w-4" aria-hidden="true" />
+                  <span>{UI_COPY.nav.config}</span>
+                </Link>
+              ) : null}
+            </nav>
+
+            <Button
+              variant="outline"
+              onClick={handleLogout}
+              disabled={isLoggingOut}
+              className="text-sm"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              <span>{UI_COPY.auth.logoutButton}</span>
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:py-8">{children(me)}</main>
+    </div>
+  );
+}

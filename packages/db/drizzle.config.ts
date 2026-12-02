@@ -2,7 +2,14 @@ import { defineConfig } from 'drizzle-kit';
 
 export default defineConfig({
   dialect: 'postgresql',
-  schema: ['./src/schema/auth.ts', './src/schema/organizations.ts'],
+  schema: [
+    './src/schema/auth.ts',
+    './src/schema/organizations.ts',
+    './src/schema/voucher-series.ts',
+    './src/schema/tax-rates.ts',
+    './src/schema/legal-thresholds.ts',
+    './src/schema/config-audit-log.ts',
+  ],
   out: './drizzle',
   dbCredentials: {
     url:

@@ -7,3 +7,18 @@ export {
   Money,
   type MoneyRoundingMode,
 } from './money.js';
+export { assertValidRuc, isValidRuc, normalizeRuc } from './ruc.js';
+export {
+  assertValidSeriesCodeForType,
+  formatCorrelativo,
+  formatVoucherId,
+  isValidSeriesCodeForType,
+  MAX_CORRELATIVO,
+  NUMBERING_MODES,
+  type NumberingMode,
+  nextCorrelativo,
+  normalizeSeriesCode,
+  parseVoucherId,
+  VOUCHER_TYPES,
+  type VoucherType,
+} from './voucher.js';

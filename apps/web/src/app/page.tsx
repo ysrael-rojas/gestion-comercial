@@ -1,82 +1,21 @@
 'use client';
 
 import { ROLE_LABELS, UI_COPY } from '@gestion-comercial/copy';
-import { Alert, Button, Card } from '@gestion-comercial/ui-web';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { fetchApiHealth, fetchCurrentUser } from '../lib/api';
-import { authClient } from '../lib/auth-client';
+import { Alert, Card } from '@gestion-comercial/ui-web';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowRight, Settings } from 'lucide-react';
+import Link from 'next/link';
+import { AppShell, canAccessConfig } from '../components/app-shell';
+import { fetchApiHealth, type MeResponse } from '../lib/api';
 
-export default function HomePage() {
-  const router = useRouter();
-  const queryClient = useQueryClient();
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
-
-  const meQuery = useQuery({
-    queryKey: ['me'],
-    queryFn: fetchCurrentUser,
-    retry: false,
-  });
-
+function HomeContent({ me }: { me: MeResponse }) {
   const healthQuery = useQuery({
     queryKey: ['health'],
     queryFn: fetchApiHealth,
-    enabled: Boolean(meQuery.data),
   });
 
-  useEffect(() => {
-    if (meQuery.error && (meQuery.error as Error & { status?: number }).status === 401) {
-      router.replace('/login');
-    }
-  }, [meQuery.error, router]);
-
-  async function handleLogout() {
-    setIsLoggingOut(true);
-    try {
-      await authClient.signOut();
-      queryClient.clear();
-      router.replace('/login');
-      router.refresh();
-    } finally {
-      setIsLoggingOut(false);
-    }
-  }
-
-  if (meQuery.isLoading) {
-    return (
-      <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center px-4 py-8">
-        <Card className="space-y-3" aria-busy="true">
-          <div className="h-5 w-40 animate-pulse rounded bg-slate-200" />
-          <p className="text-base text-slate-700">{UI_COPY.home.loadingProfile}</p>
-        </Card>
-      </main>
-    );
-  }
-
-  if (meQuery.error) {
-    const status = (meQuery.error as Error & { status?: number }).status;
-    if (status === 401) {
-      return null;
-    }
-
-    return (
-      <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center px-4 py-8">
-        <Card className="space-y-4">
-          <Alert tone="error">{UI_COPY.home.loadError}</Alert>
-          <Button onClick={() => meQuery.refetch()} className="w-full sm:w-auto">
-            {UI_COPY.home.retryButton}
-          </Button>
-        </Card>
-      </main>
-    );
-  }
-
-  const me = meQuery.data;
-  if (!me) return null;
-
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center px-4 py-8">
+    <div className="mx-auto grid max-w-4xl gap-6">
       <Card className="space-y-6">
         <header className="space-y-1">
           <p className="text-sm font-semibold text-slate-700">{UI_COPY.appName}</p>
@@ -100,18 +39,30 @@ export default function HomePage() {
         {healthQuery.data?.status === 'ok' ? (
           <Alert tone="success">{UI_COPY.home.connectionOk}</Alert>
         ) : null}
-
-        <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
-          <Button
-            variant="outline"
-            onClick={handleLogout}
-            disabled={isLoggingOut}
-            className="w-full sm:w-auto"
-          >
-            {UI_COPY.auth.logoutButton}
-          </Button>
-        </div>
       </Card>
-    </main>
+
+      {canAccessConfig(me.role) ? (
+        <Card className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="space-y-1">
+            <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+              <Settings className="h-5 w-5 text-slate-800" aria-hidden="true" />
+              <span>{UI_COPY.home.configCardTitle}</span>
+            </h2>
+            <p className="text-sm text-slate-700">{UI_COPY.home.configCardDescription}</p>
+          </div>
+          <Link
+            href="/configuracion"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-base font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+          >
+            <span>{UI_COPY.home.configCardButton}</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </Card>
+      ) : null}
+    </div>
   );
+}
+
+export default function HomePage() {
+  return <AppShell>{(me) => <HomeContent me={me} />}</AppShell>;
 }
