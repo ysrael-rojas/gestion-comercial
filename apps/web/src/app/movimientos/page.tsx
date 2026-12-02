@@ -1,7 +1,25 @@
 'use client';
 
 import { ACCOUNT_KIND_LABELS, LEDGER_DIRECTION_LABELS, UI_COPY } from '@gestion-comercial/copy';
-import { Alert, Badge, Button, Card, Input, Label, Select } from '@gestion-comercial/ui-web';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Input,
+  Label,
+  Select,
+  Separator,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@gestion-comercial/ui-web';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowDownLeft,
@@ -134,8 +152,10 @@ function MovementsContent({ me }: { me: MeResponse }) {
       setAmount('');
       setNote('');
       setIdempotencyKey(createIdempotencyKey());
-      await queryClient.invalidateQueries({ queryKey: ['accounts'] });
-      await queryClient.invalidateQueries({ queryKey: ['ledger'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['accounts'] }),
+        queryClient.invalidateQueries({ queryKey: ['ledger'] }),
+      ]);
     },
     onError: (err) => {
       setFormMessage({
@@ -189,12 +209,12 @@ function MovementsContent({ me }: { me: MeResponse }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-2 border-b border-slate-200 pb-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-2 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             {UI_COPY.movements.title}
           </h1>
-          <p className="text-sm text-slate-700">{UI_COPY.movements.subtitle}</p>
+          <p className="text-sm text-muted-foreground">{UI_COPY.movements.subtitle}</p>
         </div>
         {cutoffHHMM ? (
           <p
@@ -210,22 +230,24 @@ function MovementsContent({ me }: { me: MeResponse }) {
       {me.role === 'cashier' ? <Alert tone="info">{UI_COPY.movements.cashierHint}</Alert> : null}
 
       <section aria-labelledby="balances-heading" className="space-y-3">
-        <h2 id="balances-heading" className="text-lg font-bold text-slate-900">
+        <h2 id="balances-heading" className="text-lg font-bold text-foreground">
           {UI_COPY.movements.balancesTitle}
         </h2>
 
         {accountsQuery.isLoading ? (
           <Card>
-            <p className="text-sm text-slate-700">Calculando saldos actuales...</p>
+            <p className="text-sm text-muted-foreground">Calculando saldos actuales...</p>
           </Card>
         ) : accountsList.length === 0 ? (
           <Card className="space-y-3 border-dashed text-center">
-            <p className="text-sm text-slate-700">{UI_COPY.movements.noActiveAccountsHint}</p>
+            <p className="text-sm text-muted-foreground">
+              {UI_COPY.movements.noActiveAccountsHint}
+            </p>
             {me.role === 'admin' ? (
               <div>
                 <Link
                   href="/configuracion/cuentas"
-                  className="inline-flex min-h-11 items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+                  className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-xs hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   Ir a {UI_COPY.nav.accounts}
                 </Link>
@@ -271,94 +293,102 @@ function MovementsContent({ me }: { me: MeResponse }) {
 
       {canCreate ? (
         <Card className="space-y-4">
-          <h2 className="text-lg font-bold text-slate-900">{UI_COPY.movements.newMovementTitle}</h2>
+          <CardHeader>
+            <CardTitle className="text-lg">
+              <h2>{UI_COPY.movements.newMovementTitle}</h2>
+            </CardTitle>
+          </CardHeader>
 
-          {formMessage ? <Alert tone={formMessage.tone}>{formMessage.text}</Alert> : null}
+          <CardContent className="space-y-4">
+            {formMessage ? <Alert tone={formMessage.tone}>{formMessage.text}</Alert> : null}
 
-          {activeAccounts.length === 0 ? (
-            <Alert tone="info">{UI_COPY.movements.noActiveAccountsHint}</Alert>
-          ) : (
-            <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="movement-account">{UI_COPY.movements.accountLabel}</Label>
-                <Select
-                  id="movement-account"
-                  value={selectedAccountId}
-                  onChange={(e) => {
-                    setSelectedAccountId(e.target.value);
-                    setIdempotencyKey(createIdempotencyKey());
-                  }}
-                >
-                  {activeAccounts.map((account) => (
-                    <option key={account.id} value={account.id}>
-                      {account.name} ({formatMoneyDisplay(account.currency, account.balance)})
-                    </option>
-                  ))}
-                </Select>
-              </div>
+            {activeAccounts.length === 0 ? (
+              <Alert tone="info">{UI_COPY.movements.noActiveAccountsHint}</Alert>
+            ) : (
+              <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="movement-account">{UI_COPY.movements.accountLabel}</Label>
+                  <Select
+                    id="movement-account"
+                    value={selectedAccountId}
+                    onChange={(e) => {
+                      setSelectedAccountId(e.target.value);
+                      setIdempotencyKey(createIdempotencyKey());
+                    }}
+                  >
+                    {activeAccounts.map((account) => (
+                      <option key={account.id} value={account.id}>
+                        {account.name} ({formatMoneyDisplay(account.currency, account.balance)})
+                      </option>
+                    ))}
+                  </Select>
+                </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="movement-direction">{UI_COPY.movements.directionLabel}</Label>
-                <Select
-                  id="movement-direction"
-                  value={direction}
-                  onChange={(e) => {
-                    setDirection(e.target.value as 'in' | 'out');
-                    setIdempotencyKey(createIdempotencyKey());
-                  }}
-                >
-                  <option value="out">{LEDGER_DIRECTION_LABELS.out}</option>
-                  <option value="in">{LEDGER_DIRECTION_LABELS.in}</option>
-                </Select>
-              </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="movement-direction">{UI_COPY.movements.directionLabel}</Label>
+                  <Select
+                    id="movement-direction"
+                    value={direction}
+                    onChange={(e) => {
+                      setDirection(e.target.value as 'in' | 'out');
+                      setIdempotencyKey(createIdempotencyKey());
+                    }}
+                  >
+                    <option value="out">{LEDGER_DIRECTION_LABELS.out}</option>
+                    <option value="in">{LEDGER_DIRECTION_LABELS.in}</option>
+                  </Select>
+                </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="movement-amount">{UI_COPY.movements.amountLabel}</Label>
-                <Input
-                  id="movement-amount"
-                  inputMode="decimal"
-                  placeholder="50.00"
-                  value={amount}
-                  onChange={(e) => {
-                    setAmount(e.target.value);
-                    setIdempotencyKey(createIdempotencyKey());
-                  }}
-                  required
-                />
-              </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="movement-amount">{UI_COPY.movements.amountLabel}</Label>
+                  <Input
+                    id="movement-amount"
+                    inputMode="decimal"
+                    placeholder="50.00"
+                    value={amount}
+                    onChange={(e) => {
+                      setAmount(e.target.value);
+                      setIdempotencyKey(createIdempotencyKey());
+                    }}
+                    required
+                  />
+                </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="movement-note">{UI_COPY.movements.noteLabel}</Label>
-                <Input
-                  id="movement-note"
-                  placeholder={UI_COPY.movements.notePlaceholder}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                />
-              </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="movement-note">{UI_COPY.movements.noteLabel}</Label>
+                  <Input
+                    id="movement-note"
+                    placeholder={UI_COPY.movements.notePlaceholder}
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                  />
+                </div>
 
-              <div className="sm:col-span-2">
-                <Button
-                  type="submit"
-                  disabled={createMutation.isPending}
-                  className="w-full sm:w-auto"
-                >
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  <span>
-                    {createMutation.isPending
-                      ? UI_COPY.movements.submittingButton
-                      : UI_COPY.movements.submitButton}
-                  </span>
-                </Button>
-              </div>
-            </form>
-          )}
+                <div className="sm:col-span-2">
+                  <Button
+                    type="submit"
+                    disabled={createMutation.isPending}
+                    className="w-full sm:w-auto"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    <span>
+                      {createMutation.isPending
+                        ? UI_COPY.movements.submittingButton
+                        : UI_COPY.movements.submitButton}
+                    </span>
+                  </Button>
+                </div>
+              </form>
+            )}
+          </CardContent>
         </Card>
       ) : null}
 
       <Card className="space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <h2 className="text-lg font-bold text-slate-900">{UI_COPY.movements.listTitle}</h2>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <CardTitle className="text-lg">
+            <h2>{UI_COPY.movements.listTitle}</h2>
+          </CardTitle>
 
           <div className="grid gap-2 sm:grid-cols-3">
             <div className="space-y-1">
@@ -401,74 +431,91 @@ function MovementsContent({ me }: { me: MeResponse }) {
               />
             </div>
           </div>
-        </div>
+        </CardHeader>
 
-        {ledgerQuery.isLoading ? (
-          <p className="text-sm text-slate-700">Cargando movimientos...</p>
-        ) : ledgerQuery.error ? (
-          <Alert tone="error">No pudimos cargar los movimientos.</Alert>
-        ) : entriesList.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center">
-            <h3 className="text-base font-bold text-slate-900">{UI_COPY.movements.emptyTitle}</h3>
-            <p className="mt-1 text-sm text-slate-700">{UI_COPY.movements.emptyDescription}</p>
-          </div>
-        ) : (
-          <ul className="divide-y divide-slate-200">
-            {entriesList.map((entry) => {
-              const { date, time } = formatLimaDateTime(entry.occurredAt);
-              const isIn = entry.direction === 'in';
-              const signedPrefix = isIn ? '+' : '-';
+        <Separator />
 
-              return (
-                <li
-                  key={entry.id}
-                  data-testid={`ledger-entry-${entry.id}`}
-                  className="flex flex-col gap-2 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant={isIn ? 'success' : 'warning'}>
-                        {isIn ? (
-                          <ArrowDownLeft className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                        ) : (
-                          <ArrowUpRight className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                        )}
-                        {LEDGER_DIRECTION_LABELS[entry.direction]}
-                      </Badge>
-                      <span className="text-sm font-bold text-slate-950">{entry.accountName}</span>
-                      <span className="text-xs text-slate-600">
-                        {date} · {time}
-                      </span>
-                    </div>
+        <CardContent className="space-y-4">
+          {ledgerQuery.isLoading ? (
+            <p className="text-sm text-muted-foreground">Cargando movimientos...</p>
+          ) : ledgerQuery.error ? (
+            <Alert tone="error">No pudimos cargar los movimientos.</Alert>
+          ) : entriesList.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-border bg-muted/40 px-4 py-8 text-center">
+              <h3 className="text-base font-bold text-foreground">
+                {UI_COPY.movements.emptyTitle}
+              </h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {UI_COPY.movements.emptyDescription}
+              </p>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Fecha</TableHead>
+                  <TableHead>Movimiento</TableHead>
+                  <TableHead className="text-right">Importe</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {entriesList.map((entry) => {
+                  const { date, time } = formatLimaDateTime(entry.occurredAt);
+                  const isIn = entry.direction === 'in';
+                  const signedPrefix = isIn ? '+' : '-';
 
-                    {entry.note ? <p className="text-sm text-slate-800">{entry.note}</p> : null}
+                  return (
+                    <TableRow key={entry.id} data-testid={`ledger-entry-${entry.id}`}>
+                      <TableCell className="align-top text-xs text-muted-foreground">
+                        <div className="font-medium text-foreground">{date}</div>
+                        <div>{time}</div>
+                      </TableCell>
+                      <TableCell className="whitespace-normal">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant={isIn ? 'success' : 'warning'}>
+                            {isIn ? (
+                              <ArrowDownLeft className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                            ) : (
+                              <ArrowUpRight className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                            {LEDGER_DIRECTION_LABELS[entry.direction]}
+                          </Badge>
+                          <span className="text-sm font-bold text-foreground">
+                            {entry.accountName}
+                          </span>
+                        </div>
+                        {entry.note ? (
+                          <p className="mt-1 text-sm text-foreground">{entry.note}</p>
+                        ) : null}
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {UI_COPY.movements.registeredByPrefix}{' '}
+                          <span className="font-semibold text-foreground">
+                            {entry.createdByName}
+                          </span>
+                        </p>
+                      </TableCell>
+                      <TableCell
+                        className={`text-right align-top font-mono text-base font-bold tabular-nums ${
+                          isIn ? 'text-emerald-800' : 'text-foreground'
+                        }`}
+                      >
+                        {signedPrefix} {formatMoneyDisplay(entry.currency, entry.amount)}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
 
-                    <p className="text-xs text-slate-600">
-                      {UI_COPY.movements.registeredByPrefix}{' '}
-                      <span className="font-semibold text-slate-800">{entry.createdByName}</span>
-                    </p>
-                  </div>
-
-                  <p
-                    className={`shrink-0 text-right font-mono text-base font-bold tabular-nums ${
-                      isIn ? 'text-emerald-800' : 'text-slate-950'
-                    }`}
-                  >
-                    {signedPrefix} {formatMoneyDisplay(entry.currency, entry.amount)}
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-
-        {nextCursor ? (
-          <div>
-            <Button variant="outline" onClick={handleLoadMore} disabled={loadingMore}>
-              {UI_COPY.movements.loadMoreButton}
-            </Button>
-          </div>
-        ) : null}
+          {nextCursor ? (
+            <div>
+              <Button variant="outline" onClick={handleLoadMore} disabled={loadingMore}>
+                {UI_COPY.movements.loadMoreButton}
+              </Button>
+            </div>
+          ) : null}
+        </CardContent>
       </Card>
     </div>
   );
@@ -482,12 +529,15 @@ export default function MovementsPage() {
           return (
             <Card className="mx-auto max-w-xl space-y-4">
               <div className="flex items-start gap-3">
-                <ShieldAlert className="mt-0.5 h-6 w-6 shrink-0 text-red-700" aria-hidden="true" />
+                <ShieldAlert
+                  className="mt-0.5 h-6 w-6 shrink-0 text-destructive"
+                  aria-hidden="true"
+                />
                 <div className="space-y-1">
-                  <h1 className="text-xl font-bold text-slate-900">
+                  <h1 className="text-xl font-bold text-foreground">
                     {UI_COPY.movements.accessDeniedTitle}
                   </h1>
-                  <p className="text-sm text-slate-700">
+                  <p className="text-sm text-muted-foreground">
                     {UI_COPY.movements.accessDeniedDescription}
                   </p>
                 </div>
@@ -496,7 +546,7 @@ export default function MovementsPage() {
               <div>
                 <Link
                   href="/"
-                  className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-400 bg-white px-4 py-2.5 text-base font-semibold text-slate-900 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-700"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-input bg-card px-4 py-2.5 text-base font-semibold text-foreground shadow-xs transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                   <span>{UI_COPY.config.backHomeButton}</span>

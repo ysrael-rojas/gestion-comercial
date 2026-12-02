@@ -7,7 +7,26 @@ import {
   nextCorrelativo,
   normalizeSeriesCode,
 } from '@gestion-comercial/domain';
-import { Alert, Badge, Button, Card, Input, Label, Select } from '@gestion-comercial/ui-web';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+  Select,
+  Separator,
+} from '@gestion-comercial/ui-web';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Edit3, Lock, Plus, Star } from 'lucide-react';
 import { useState } from 'react';
@@ -200,141 +219,163 @@ export function VoucherSeriesSetupStep({ readOnly = false }: VoucherSeriesSetupS
     <div className="space-y-6">
       {!readOnly ? (
         <Card className="space-y-5">
-          <div className="space-y-1">
-            <h2 className="text-lg font-bold text-slate-900">
-              {UI_COPY.config.vouchers.newSeriesTitle}
-            </h2>
-            <p className="text-sm text-slate-700">{UI_COPY.config.vouchers.newSeriesHint}</p>
-          </div>
+          <CardHeader>
+            <CardTitle className="text-lg">{UI_COPY.config.vouchers.newSeriesTitle}</CardTitle>
+            <CardDescription>{UI_COPY.config.vouchers.newSeriesHint}</CardDescription>
+          </CardHeader>
 
-          {formMessage ? <Alert tone={formMessage.tone}>{formMessage.text}</Alert> : null}
+          <CardContent className="space-y-4">
+            {formMessage ? <Alert tone={formMessage.tone}>{formMessage.text}</Alert> : null}
 
-          <form onSubmit={handleCreateSubmit} className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="series-voucher-type">
-                {UI_COPY.config.vouchers.voucherTypeLabel}
-              </Label>
-              <Select
-                id="series-voucher-type"
-                value={voucherType}
-                onChange={(e) => handleVoucherTypeChange(e.target.value as VoucherTypeKey)}
-              >
-                {VOUCHER_TYPE_ORDER.map((typeCode) => (
-                  <option key={typeCode} value={typeCode}>
-                    {VOUCHER_TYPE_LABELS[typeCode]} ({typeCode})
-                  </option>
-                ))}
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="series-code">{UI_COPY.config.vouchers.seriesLabel}</Label>
-              <Input
-                id="series-code"
-                value={seriesCode}
-                maxLength={4}
-                onChange={(e) => setSeriesCode(e.target.value.toUpperCase())}
-                placeholder={UI_COPY.config.vouchers.seriesPlaceholder}
-                required
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="series-mode">{UI_COPY.config.vouchers.numberingModeLabel}</Label>
-              <Select
-                id="series-mode"
-                value={numberingMode}
-                onChange={(e) => setNumberingMode(e.target.value as NumberingModeKey)}
-              >
-                <option value="auto">{NUMBERING_MODE_LABELS.auto}</option>
-                <option value="manual">{NUMBERING_MODE_LABELS.manual}</option>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="series-last-used">
-                {UI_COPY.config.vouchers.startingQuestionLabel}
-              </Label>
-              <Input
-                id="series-last-used"
-                type="number"
-                min={0}
-                step={1}
-                value={lastUsedInput}
-                onChange={(e) => setLastUsedInput(e.target.value)}
-                required
-              />
-              <p className="text-xs text-slate-700">
-                {UI_COPY.config.vouchers.startingQuestionHint}
-              </p>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="series-valid-from">{UI_COPY.config.vouchers.validFromLabel}</Label>
-              <Input
-                id="series-valid-from"
-                type="date"
-                value={validFrom}
-                onChange={(e) => setValidFrom(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="series-external-system">
-                {UI_COPY.config.vouchers.externalSystemLabel}
-              </Label>
-              <Input
-                id="series-external-system"
-                value={externalSystem}
-                onChange={(e) => setExternalSystem(e.target.value)}
-                placeholder={UI_COPY.config.vouchers.externalSystemPlaceholder}
-              />
-            </div>
-
-            <div className="flex flex-col justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5 sm:col-span-2 sm:flex-row sm:items-center">
-              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-semibold text-slate-900">
-                <input
-                  type="checkbox"
-                  checked={isDefault}
-                  onChange={(e) => setIsDefault(e.target.checked)}
-                  className="h-5 w-5 rounded border-slate-400 text-slate-900 focus:ring-2 focus:ring-blue-700"
-                />
-                <span>{UI_COPY.config.vouchers.isDefaultLabel}</span>
-              </label>
-
-              <div className="text-sm text-slate-800">
-                <span className="font-medium">{UI_COPY.config.vouchers.previewNextLabel}: </span>
-                <span className="font-mono font-bold text-slate-950">{previewVoucher}</span>
+            <form onSubmit={handleCreateSubmit} className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="series-voucher-type">
+                  {UI_COPY.config.vouchers.voucherTypeLabel}
+                </Label>
+                <Select
+                  id="series-voucher-type"
+                  value={voucherType}
+                  onChange={(e) => handleVoucherTypeChange(e.target.value as VoucherTypeKey)}
+                >
+                  {VOUCHER_TYPE_ORDER.map((typeCode) => (
+                    <option key={typeCode} value={typeCode}>
+                      {VOUCHER_TYPE_LABELS[typeCode]} ({typeCode})
+                    </option>
+                  ))}
+                </Select>
               </div>
-            </div>
 
-            <div className="sm:col-span-2">
-              <Button
-                type="submit"
-                disabled={createMutation.isPending}
-                className="w-full sm:w-auto"
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>
-                  {createMutation.isPending
-                    ? UI_COPY.config.vouchers.creatingButton
-                    : UI_COPY.config.vouchers.createButton}
-                </span>
-              </Button>
-            </div>
-          </form>
+              <div className="space-y-1.5">
+                <Label htmlFor="series-code">{UI_COPY.config.vouchers.seriesLabel}</Label>
+                <Input
+                  id="series-code"
+                  value={seriesCode}
+                  maxLength={4}
+                  onChange={(e) => setSeriesCode(e.target.value.toUpperCase())}
+                  placeholder={UI_COPY.config.vouchers.seriesPlaceholder}
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="series-mode">{UI_COPY.config.vouchers.numberingModeLabel}</Label>
+                <Select
+                  id="series-mode"
+                  value={numberingMode}
+                  onChange={(e) => setNumberingMode(e.target.value as NumberingModeKey)}
+                >
+                  <option value="auto">{NUMBERING_MODE_LABELS.auto}</option>
+                  <option value="manual">{NUMBERING_MODE_LABELS.manual}</option>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="series-last-used">
+                  {UI_COPY.config.vouchers.startingQuestionLabel}
+                </Label>
+                <Input
+                  id="series-last-used"
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={lastUsedInput}
+                  onChange={(e) => setLastUsedInput(e.target.value)}
+                  required
+                />
+                <p className="text-xs text-muted-foreground">
+                  {UI_COPY.config.vouchers.startingQuestionHint}
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="series-valid-from">{UI_COPY.config.vouchers.validFromLabel}</Label>
+                <Input
+                  id="series-valid-from"
+                  type="date"
+                  value={validFrom}
+                  onChange={(e) => setValidFrom(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="series-external-system">
+                  {UI_COPY.config.vouchers.externalSystemLabel}
+                </Label>
+                <Input
+                  id="series-external-system"
+                  value={externalSystem}
+                  onChange={(e) => setExternalSystem(e.target.value)}
+                  placeholder={UI_COPY.config.vouchers.externalSystemPlaceholder}
+                />
+              </div>
+
+              <div className="flex flex-col justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3.5 sm:col-span-2 sm:flex-row sm:items-center">
+                <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-semibold text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={isDefault}
+                    onChange={(e) => setIsDefault(e.target.checked)}
+                    className="h-5 w-5 rounded border-input text-primary focus:ring-2 focus:ring-ring"
+                  />
+                  <span>{UI_COPY.config.vouchers.isDefaultLabel}</span>
+                </label>
+
+                <div className="text-sm text-foreground">
+                  <span className="font-medium text-muted-foreground">
+                    {UI_COPY.config.vouchers.previewNextLabel}:{' '}
+                  </span>
+                  <span className="font-mono font-bold tabular-nums text-foreground">
+                    {previewVoucher}
+                  </span>
+                </div>
+              </div>
+
+              <div className="sm:col-span-2">
+                <Button
+                  type="submit"
+                  disabled={createMutation.isPending}
+                  className="w-full sm:w-auto"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    {createMutation.isPending
+                      ? UI_COPY.config.vouchers.creatingButton
+                      : UI_COPY.config.vouchers.createButton}
+                  </span>
+                </Button>
+              </div>
+            </form>
+          </CardContent>
         </Card>
       ) : null}
 
-      {actionError ? <Alert tone="error">{actionError}</Alert> : null}
+      {actionError && !adjustingSeries && !closingSeries ? (
+        <Alert tone="error">{actionError}</Alert>
+      ) : null}
 
-      {adjustingSeries ? (
-        <Card className="space-y-4 border-blue-300 bg-blue-50/40">
-          <h3 className="text-base font-bold text-slate-900">
-            {UI_COPY.config.vouchers.adjustDialogTitle}: {adjustingSeries.series}
-          </h3>
-          <form onSubmit={handleAdjustSubmit} className="grid gap-4 sm:grid-cols-2">
+      <Dialog
+        open={Boolean(adjustingSeries)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setAdjustingSeries(null);
+            setActionError(null);
+          }
+        }}
+      >
+        <DialogContent className="bg-card sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              {UI_COPY.config.vouchers.adjustDialogTitle}: {adjustingSeries?.series}
+            </DialogTitle>
+            <DialogDescription>
+              Todo ajuste en la numeración queda guardado en Cambios recientes junto al motivo.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleAdjustSubmit} className="space-y-4">
+            {actionError ? <Alert tone="error">{actionError}</Alert> : null}
+
             <div className="space-y-1.5">
               <Label htmlFor="adjust-last-used">
                 {UI_COPY.config.vouchers.adjustNumberInputLabel}
@@ -342,13 +383,14 @@ export function VoucherSeriesSetupStep({ readOnly = false }: VoucherSeriesSetupS
               <Input
                 id="adjust-last-used"
                 type="number"
-                min={adjustingSeries.startingCorrelativo - 1}
+                min={(adjustingSeries?.startingCorrelativo ?? 1) - 1}
                 step={1}
                 value={adjustNumberValue}
                 onChange={(e) => setAdjustNumberValue(e.target.value)}
                 required
               />
             </div>
+
             <div className="space-y-1.5">
               <Label htmlFor="adjust-reason">{UI_COPY.config.vouchers.reasonLabel}</Label>
               <Input
@@ -360,11 +402,8 @@ export function VoucherSeriesSetupStep({ readOnly = false }: VoucherSeriesSetupS
                 minLength={3}
               />
             </div>
-            <div className="flex flex-wrap gap-2 sm:col-span-2">
-              <Button type="submit" disabled={patchMutation.isPending}>
-                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                <span>{UI_COPY.config.vouchers.confirmButton}</span>
-              </Button>
+
+            <DialogFooter>
               <Button
                 variant="outline"
                 onClick={() => {
@@ -374,28 +413,50 @@ export function VoucherSeriesSetupStep({ readOnly = false }: VoucherSeriesSetupS
               >
                 <span>{UI_COPY.config.vouchers.cancelButton}</span>
               </Button>
-            </div>
+              <Button type="submit" disabled={patchMutation.isPending}>
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                <span>{UI_COPY.config.vouchers.confirmButton}</span>
+              </Button>
+            </DialogFooter>
           </form>
-        </Card>
-      ) : null}
+        </DialogContent>
+      </Dialog>
 
-      {closingSeries ? (
-        <Card className="space-y-4 border-amber-300 bg-amber-50/40">
-          <h3 className="text-base font-bold text-slate-900">
-            {UI_COPY.config.vouchers.closeDialogTitle}: {closingSeries.series}
-          </h3>
-          <form onSubmit={handleCloseSubmit} className="grid gap-4 sm:grid-cols-2">
+      <Dialog
+        open={Boolean(closingSeries)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setClosingSeries(null);
+            setActionError(null);
+          }
+        }}
+      >
+        <DialogContent className="bg-card sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              {UI_COPY.config.vouchers.closeDialogTitle}: {closingSeries?.series}
+            </DialogTitle>
+            <DialogDescription>
+              Al cerrar una serie se conserva su historial, pero ya no se emitirán nuevos
+              comprobantes con ella.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleCloseSubmit} className="space-y-4">
+            {actionError ? <Alert tone="error">{actionError}</Alert> : null}
+
             <div className="space-y-1.5">
               <Label htmlFor="close-valid-to">{UI_COPY.config.vouchers.closeDateLabel}</Label>
               <Input
                 id="close-valid-to"
                 type="date"
-                min={closingSeries.validFrom}
+                min={closingSeries?.validFrom}
                 value={closeValidTo}
                 onChange={(e) => setCloseValidTo(e.target.value)}
                 required
               />
             </div>
+
             <div className="space-y-1.5">
               <Label htmlFor="close-reason">{UI_COPY.config.vouchers.reasonLabel}</Label>
               <Input
@@ -407,11 +468,8 @@ export function VoucherSeriesSetupStep({ readOnly = false }: VoucherSeriesSetupS
                 minLength={3}
               />
             </div>
-            <div className="flex flex-wrap gap-2 sm:col-span-2">
-              <Button type="submit" disabled={closeMutation.isPending}>
-                <Lock className="h-4 w-4" aria-hidden="true" />
-                <span>{UI_COPY.config.vouchers.confirmButton}</span>
-              </Button>
+
+            <DialogFooter>
               <Button
                 variant="outline"
                 onClick={() => {
@@ -421,23 +479,29 @@ export function VoucherSeriesSetupStep({ readOnly = false }: VoucherSeriesSetupS
               >
                 <span>{UI_COPY.config.vouchers.cancelButton}</span>
               </Button>
-            </div>
+              <Button type="submit" disabled={closeMutation.isPending}>
+                <Lock className="h-4 w-4" aria-hidden="true" />
+                <span>{UI_COPY.config.vouchers.confirmButton}</span>
+              </Button>
+            </DialogFooter>
           </form>
-        </Card>
-      ) : null}
+        </DialogContent>
+      </Dialog>
 
       {seriesQuery.isLoading ? (
         <Card>
-          <p className="text-sm text-slate-700">Cargando tus series de comprobantes...</p>
+          <p className="text-sm text-muted-foreground">Cargando tus series de comprobantes...</p>
         </Card>
       ) : seriesQuery.error ? (
         <Alert tone="error">No pudimos cargar las series de comprobantes.</Alert>
       ) : allSeries.length === 0 ? (
         <Card className="space-y-2 border-dashed text-center">
-          <h3 className="text-base font-bold text-slate-900">
+          <h3 className="text-base font-bold text-foreground">
             {UI_COPY.config.vouchers.emptyTitle}
           </h3>
-          <p className="text-sm text-slate-700">{UI_COPY.config.vouchers.emptyDescription}</p>
+          <p className="text-sm text-muted-foreground">
+            {UI_COPY.config.vouchers.emptyDescription}
+          </p>
         </Card>
       ) : (
         <div className="space-y-4">
@@ -447,115 +511,127 @@ export function VoucherSeriesSetupStep({ readOnly = false }: VoucherSeriesSetupS
 
             return (
               <Card key={typeCode} className="space-y-4">
-                <h3 className="text-lg font-bold text-slate-900">
-                  {VOUCHER_TYPE_LABELS[typeCode]} ({typeCode})
-                </h3>
+                <CardHeader>
+                  <CardTitle className="text-lg">
+                    <h3>
+                      {VOUCHER_TYPE_LABELS[typeCode]} ({typeCode})
+                    </h3>
+                  </CardTitle>
+                </CardHeader>
 
-                <ul className="divide-y divide-slate-200">
-                  {group.map((item) => {
-                    const nextFormatted = formatVoucherId(item.series, item.nextCorrelativo);
-                    return (
-                      <li
-                        key={item.id}
-                        data-testid={`series-row-${item.series}`}
-                        className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 lg:flex-row lg:items-center lg:justify-between"
-                      >
-                        <div className="space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-lg font-bold text-slate-950">
-                              {item.series}
-                            </span>
-                            <Badge variant={item.isActive ? 'success' : 'neutral'}>
-                              {item.isActive
-                                ? UI_COPY.config.vouchers.activeBadge
-                                : UI_COPY.config.vouchers.closedBadge}
-                            </Badge>
-                            {item.isDefault ? (
-                              <Badge variant="info">{UI_COPY.config.vouchers.defaultBadge}</Badge>
-                            ) : null}
-                            <Badge variant="neutral">
-                              {item.numberingMode === 'auto' ? 'Automática' : 'Manual'}
-                            </Badge>
-                            {item.externalSystem ? (
-                              <span className="text-xs font-medium text-slate-700">
-                                Sistema: {item.externalSystem}
+                <Separator />
+
+                <CardContent>
+                  <ul className="divide-y divide-border">
+                    {group.map((item) => {
+                      const nextFormatted = formatVoucherId(item.series, item.nextCorrelativo);
+                      return (
+                        <li
+                          key={item.id}
+                          data-testid={`series-row-${item.series}`}
+                          className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 lg:flex-row lg:items-center lg:justify-between"
+                        >
+                          <div className="space-y-1.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono text-lg font-bold text-foreground">
+                                {item.series}
                               </span>
-                            ) : null}
+                              <Badge variant={item.isActive ? 'success' : 'neutral'}>
+                                {item.isActive
+                                  ? UI_COPY.config.vouchers.activeBadge
+                                  : UI_COPY.config.vouchers.closedBadge}
+                              </Badge>
+                              {item.isDefault ? (
+                                <Badge variant="info">{UI_COPY.config.vouchers.defaultBadge}</Badge>
+                              ) : null}
+                              <Badge variant="neutral">
+                                {item.numberingMode === 'auto' ? 'Automática' : 'Manual'}
+                              </Badge>
+                              {item.externalSystem ? (
+                                <span className="text-xs font-medium text-muted-foreground">
+                                  Sistema: {item.externalSystem}
+                                </span>
+                              ) : null}
+                            </div>
+
+                            <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
+                              <span>
+                                {UI_COPY.config.vouchers.lastUsedLabel}:{' '}
+                                <strong className="font-mono tabular-nums text-foreground">
+                                  {item.lastUsedCorrelativo}
+                                </strong>
+                              </span>
+                              <span>
+                                {UI_COPY.config.vouchers.nextNumberLabel}:{' '}
+                                <strong className="font-mono tabular-nums text-foreground">
+                                  {nextFormatted}
+                                </strong>
+                              </span>
+                              <span>
+                                {UI_COPY.config.vouchers.validityLabel}: {item.validFrom}
+                                {item.validTo ? ` hasta ${item.validTo}` : ' en adelante'}
+                              </span>
+                            </div>
                           </div>
 
-                          <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-800">
-                            <span>
-                              {UI_COPY.config.vouchers.lastUsedLabel}:{' '}
-                              <strong className="font-mono">{item.lastUsedCorrelativo}</strong>
-                            </span>
-                            <span>
-                              {UI_COPY.config.vouchers.nextNumberLabel}:{' '}
-                              <strong className="font-mono text-slate-950">{nextFormatted}</strong>
-                            </span>
-                            <span className="text-slate-700">
-                              {UI_COPY.config.vouchers.validityLabel}: {item.validFrom}
-                              {item.validTo ? ` hasta ${item.validTo}` : ' en adelante'}
-                            </span>
-                          </div>
-                        </div>
+                          {!readOnly && item.isActive ? (
+                            <div className="flex flex-wrap gap-2">
+                              {!item.isDefault ? (
+                                <Button
+                                  variant="outline"
+                                  onClick={() =>
+                                    patchMutation.mutate({
+                                      id: item.id,
+                                      body: {
+                                        isDefault: true,
+                                        reason: `Serie ${item.series} marcada como predeterminada`,
+                                      },
+                                    })
+                                  }
+                                  disabled={patchMutation.isPending}
+                                  className="text-sm"
+                                >
+                                  <Star className="h-4 w-4" aria-hidden="true" />
+                                  <span>{UI_COPY.config.vouchers.setDefaultButton}</span>
+                                </Button>
+                              ) : null}
 
-                        {!readOnly && item.isActive ? (
-                          <div className="flex flex-wrap gap-2">
-                            {!item.isDefault ? (
                               <Button
                                 variant="outline"
-                                onClick={() =>
-                                  patchMutation.mutate({
-                                    id: item.id,
-                                    body: {
-                                      isDefault: true,
-                                      reason: `Serie ${item.series} marcada como predeterminada`,
-                                    },
-                                  })
-                                }
-                                disabled={patchMutation.isPending}
+                                onClick={() => {
+                                  setActionError(null);
+                                  setClosingSeries(null);
+                                  setAdjustingSeries(item);
+                                  setAdjustNumberValue(String(item.lastUsedCorrelativo));
+                                  setAdjustReason('');
+                                }}
                                 className="text-sm"
                               >
-                                <Star className="h-4 w-4" aria-hidden="true" />
-                                <span>{UI_COPY.config.vouchers.setDefaultButton}</span>
+                                <Edit3 className="h-4 w-4" aria-hidden="true" />
+                                <span>{UI_COPY.config.vouchers.adjustNumberButton}</span>
                               </Button>
-                            ) : null}
 
-                            <Button
-                              variant="outline"
-                              onClick={() => {
-                                setActionError(null);
-                                setClosingSeries(null);
-                                setAdjustingSeries(item);
-                                setAdjustNumberValue(String(item.lastUsedCorrelativo));
-                                setAdjustReason('');
-                              }}
-                              className="text-sm"
-                            >
-                              <Edit3 className="h-4 w-4" aria-hidden="true" />
-                              <span>{UI_COPY.config.vouchers.adjustNumberButton}</span>
-                            </Button>
-
-                            <Button
-                              variant="outline"
-                              onClick={() => {
-                                setActionError(null);
-                                setAdjustingSeries(null);
-                                setClosingSeries(item);
-                                setCloseValidTo(businessDate());
-                                setCloseReason('');
-                              }}
-                              className="text-sm"
-                            >
-                              <Lock className="h-4 w-4" aria-hidden="true" />
-                              <span>{UI_COPY.config.vouchers.closeSeriesButton}</span>
-                            </Button>
-                          </div>
-                        ) : null}
-                      </li>
-                    );
-                  })}
-                </ul>
+                              <Button
+                                variant="outline"
+                                onClick={() => {
+                                  setActionError(null);
+                                  setAdjustingSeries(null);
+                                  setClosingSeries(item);
+                                  setCloseValidTo(businessDate());
+                                  setCloseReason('');
+                                }}
+                                className="text-sm"
+                              >
+                                <Lock className="h-4 w-4" aria-hidden="true" />
+                                <span>{UI_COPY.config.vouchers.closeSeriesButton}</span>
+                              </Button>
+                            </div>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </CardContent>
               </Card>
             );
           })}

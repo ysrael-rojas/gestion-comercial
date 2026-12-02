@@ -11,8 +11,8 @@ export default function ConfigVouchersPage() {
       {(_me, readOnly) => (
         <div className="space-y-6">
           <div className="space-y-1">
-            <h2 className="text-xl font-bold text-slate-900">{UI_COPY.config.vouchers.title}</h2>
-            <p className="text-sm text-slate-700">{UI_COPY.config.vouchers.subtitle}</p>
+            <h2 className="text-xl font-bold text-foreground">{UI_COPY.config.vouchers.title}</h2>
+            <p className="text-sm text-muted-foreground">{UI_COPY.config.vouchers.subtitle}</p>
           </div>
 
           <VoucherSeriesSetupStep readOnly={readOnly} />

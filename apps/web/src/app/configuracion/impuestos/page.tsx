@@ -2,7 +2,25 @@
 
 import { LEGAL_THRESHOLD_LABELS, UI_COPY } from '@gestion-comercial/copy';
 import { businessDate } from '@gestion-comercial/domain';
-import { Alert, Badge, Button, Card, Input, Label, Select } from '@gestion-comercial/ui-web';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Input,
+  Label,
+  Select,
+  Separator,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@gestion-comercial/ui-web';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -106,208 +124,228 @@ function TaxesAndThresholdsView({ readOnly }: { readOnly: boolean }) {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h2 className="text-xl font-bold text-slate-900">{UI_COPY.config.taxes.title}</h2>
-        <p className="text-sm text-slate-700">{UI_COPY.config.taxes.subtitle}</p>
+        <h2 className="text-xl font-bold text-foreground">{UI_COPY.config.taxes.title}</h2>
+        <p className="text-sm text-muted-foreground">{UI_COPY.config.taxes.subtitle}</p>
       </div>
 
       <Card className="space-y-4">
-        <h3 className="text-lg font-bold text-slate-900">
-          {UI_COPY.config.taxes.taxRatesSectionTitle}
-        </h3>
+        <CardHeader>
+          <CardTitle className="text-lg">
+            <h3>{UI_COPY.config.taxes.taxRatesSectionTitle}</h3>
+          </CardTitle>
+        </CardHeader>
 
-        {taxRatesQuery.isLoading ? (
-          <p className="text-sm text-slate-700">Cargando tasas de IGV...</p>
-        ) : taxRatesQuery.error ? (
-          <Alert tone="error">No pudimos cargar las tasas de IGV.</Alert>
-        ) : (
-          <ul className="divide-y divide-slate-200">
-            {(taxRatesQuery.data?.items ?? []).map((item) => (
-              <li
-                key={item.id}
-                className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-base font-bold text-slate-950">
-                      IGV {item.percentageLabel}
-                    </span>
-                    <Badge variant={item.isActive ? 'success' : 'neutral'}>
-                      {item.isActive ? 'Vigente' : 'Histórica'}
-                    </Badge>
+        <CardContent className="space-y-4">
+          {taxRatesQuery.isLoading ? (
+            <p className="text-sm text-muted-foreground">Cargando tasas de IGV...</p>
+          ) : taxRatesQuery.error ? (
+            <Alert tone="error">No pudimos cargar las tasas de IGV.</Alert>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Tasa y vigencia</TableHead>
+                  <TableHead className="text-right">Factor</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {(taxRatesQuery.data?.items ?? []).map((item) => (
+                  <TableRow key={item.id}>
+                    <TableCell className="whitespace-normal">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-base font-bold text-foreground">
+                          IGV {item.percentageLabel}
+                        </span>
+                        <Badge variant={item.isActive ? 'success' : 'neutral'}>
+                          {item.isActive ? 'Vigente' : 'Histórica'}
+                        </Badge>
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Desde {item.validFrom}
+                        {item.validTo ? ` hasta ${item.validTo}` : ' en adelante'}
+                        {item.legalReference ? ` · ${item.legalReference}` : ''}
+                      </p>
+                    </TableCell>
+                    <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
+                      {item.rate}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+
+          {!readOnly ? (
+            <>
+              <Separator />
+              <form onSubmit={handleRateSubmit} className="grid gap-3 sm:grid-cols-3">
+                {rateFeedback ? (
+                  <div className="sm:col-span-3">
+                    <Alert tone={rateFeedback.tone}>{rateFeedback.text}</Alert>
                   </div>
-                  <p className="text-xs text-slate-700">
-                    Desde {item.validFrom}
-                    {item.validTo ? ` hasta ${item.validTo}` : ' en adelante'}
-                    {item.legalReference ? ` · ${item.legalReference}` : ''}
-                  </p>
+                ) : null}
+                <div className="space-y-1">
+                  <Label htmlFor="tax-rate-input">{UI_COPY.config.taxes.rateLabel}</Label>
+                  <Input
+                    id="tax-rate-input"
+                    value={newRate}
+                    onChange={(e) => setNewRate(e.target.value)}
+                    required
+                  />
                 </div>
-                <span className="font-mono text-sm text-slate-700">Factor: {item.rate}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {!readOnly ? (
-          <form
-            onSubmit={handleRateSubmit}
-            className="grid gap-3 border-t border-slate-200 pt-4 sm:grid-cols-3"
-          >
-            {rateFeedback ? (
-              <div className="sm:col-span-3">
-                <Alert tone={rateFeedback.tone}>{rateFeedback.text}</Alert>
-              </div>
-            ) : null}
-            <div className="space-y-1">
-              <Label htmlFor="tax-rate-input">{UI_COPY.config.taxes.rateLabel}</Label>
-              <Input
-                id="tax-rate-input"
-                value={newRate}
-                onChange={(e) => setNewRate(e.target.value)}
-                required
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="tax-rate-date">{UI_COPY.config.taxes.validFromLabel}</Label>
-              <Input
-                id="tax-rate-date"
-                type="date"
-                value={rateValidFrom}
-                onChange={(e) => setRateValidFrom(e.target.value)}
-                required
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="tax-rate-ref">{UI_COPY.config.taxes.legalReferenceLabel}</Label>
-              <Input
-                id="tax-rate-ref"
-                value={rateRef}
-                onChange={(e) => setRateRef(e.target.value)}
-                placeholder="Ej. Ley N.° ..."
-                required
-                minLength={3}
-              />
-            </div>
-            <div className="sm:col-span-3">
-              <Button type="submit" disabled={createRateMutation.isPending}>
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>{UI_COPY.config.taxes.saveRuleButton}</span>
-              </Button>
-            </div>
-          </form>
-        ) : null}
+                <div className="space-y-1">
+                  <Label htmlFor="tax-rate-date">{UI_COPY.config.taxes.validFromLabel}</Label>
+                  <Input
+                    id="tax-rate-date"
+                    type="date"
+                    value={rateValidFrom}
+                    onChange={(e) => setRateValidFrom(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="tax-rate-ref">{UI_COPY.config.taxes.legalReferenceLabel}</Label>
+                  <Input
+                    id="tax-rate-ref"
+                    value={rateRef}
+                    onChange={(e) => setRateRef(e.target.value)}
+                    placeholder="Ej. Ley N.° ..."
+                    required
+                    minLength={3}
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <Button type="submit" disabled={createRateMutation.isPending}>
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    <span>{UI_COPY.config.taxes.saveRuleButton}</span>
+                  </Button>
+                </div>
+              </form>
+            </>
+          ) : null}
+        </CardContent>
       </Card>
 
       <Card className="space-y-4">
-        <h3 className="text-lg font-bold text-slate-900">
-          {UI_COPY.config.taxes.thresholdsSectionTitle}
-        </h3>
+        <CardHeader>
+          <CardTitle className="text-lg">
+            <h3>{UI_COPY.config.taxes.thresholdsSectionTitle}</h3>
+          </CardTitle>
+        </CardHeader>
 
-        {thresholdsQuery.isLoading ? (
-          <p className="text-sm text-slate-700">Cargando topes legales...</p>
-        ) : thresholdsQuery.error ? (
-          <Alert tone="error">No pudimos cargar los topes legales.</Alert>
-        ) : (
-          <ul className="divide-y divide-slate-200">
-            {(thresholdsQuery.data?.items ?? []).map((item) => (
-              <li
-                key={item.id}
-                className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-base font-bold text-slate-950">
-                      {LEGAL_THRESHOLD_LABELS[item.kind]}
-                    </span>
-                    <Badge variant={item.isActive ? 'success' : 'neutral'}>
-                      {item.isActive ? 'Vigente' : 'Histórico'}
-                    </Badge>
+        <CardContent className="space-y-4">
+          {thresholdsQuery.isLoading ? (
+            <p className="text-sm text-muted-foreground">Cargando topes legales...</p>
+          ) : thresholdsQuery.error ? (
+            <Alert tone="error">No pudimos cargar los topes legales.</Alert>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Regla y vigencia</TableHead>
+                  <TableHead className="text-right">Monto límite</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {(thresholdsQuery.data?.items ?? []).map((item) => (
+                  <TableRow key={item.id}>
+                    <TableCell className="whitespace-normal">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-base font-bold text-foreground">
+                          {LEGAL_THRESHOLD_LABELS[item.kind]}
+                        </span>
+                        <Badge variant={item.isActive ? 'success' : 'neutral'}>
+                          {item.isActive ? 'Vigente' : 'Histórico'}
+                        </Badge>
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Desde {item.validFrom}
+                        {item.validTo ? ` hasta ${item.validTo}` : ' en adelante'}
+                        {item.legalReference ? ` · ${item.legalReference}` : ''}
+                      </p>
+                    </TableCell>
+                    <TableCell className="text-right font-mono text-base font-bold tabular-nums text-foreground">
+                      {item.currency === 'PEN' ? 'S/' : 'US$'} {item.amount}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+
+          {!readOnly ? (
+            <>
+              <Separator />
+              <form onSubmit={handleThresholdSubmit} className="grid gap-3 sm:grid-cols-2">
+                {thresholdFeedback ? (
+                  <div className="sm:col-span-2">
+                    <Alert tone={thresholdFeedback.tone}>{thresholdFeedback.text}</Alert>
                   </div>
-                  <p className="text-xs text-slate-700">
-                    Desde {item.validFrom}
-                    {item.validTo ? ` hasta ${item.validTo}` : ' en adelante'}
-                    {item.legalReference ? ` · ${item.legalReference}` : ''}
-                  </p>
+                ) : null}
+                <div className="space-y-1">
+                  <Label htmlFor="threshold-kind">{UI_COPY.config.taxes.thresholdKindLabel}</Label>
+                  <Select
+                    id="threshold-kind"
+                    value={thresholdKind}
+                    onChange={(e) => setThresholdKind(e.target.value as ThresholdKind)}
+                  >
+                    <option value="banking_law">{LEGAL_THRESHOLD_LABELS.banking_law}</option>
+                    <option value="unidentified_boleta">
+                      {LEGAL_THRESHOLD_LABELS.unidentified_boleta}
+                    </option>
+                  </Select>
                 </div>
-                <span className="font-mono text-base font-bold text-slate-950">
-                  {item.currency === 'PEN' ? 'S/' : 'US$'} {item.amount}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {!readOnly ? (
-          <form
-            onSubmit={handleThresholdSubmit}
-            className="grid gap-3 border-t border-slate-200 pt-4 sm:grid-cols-2"
-          >
-            {thresholdFeedback ? (
-              <div className="sm:col-span-2">
-                <Alert tone={thresholdFeedback.tone}>{thresholdFeedback.text}</Alert>
-              </div>
-            ) : null}
-            <div className="space-y-1">
-              <Label htmlFor="threshold-kind">{UI_COPY.config.taxes.thresholdKindLabel}</Label>
-              <Select
-                id="threshold-kind"
-                value={thresholdKind}
-                onChange={(e) => setThresholdKind(e.target.value as ThresholdKind)}
-              >
-                <option value="banking_law">{LEGAL_THRESHOLD_LABELS.banking_law}</option>
-                <option value="unidentified_boleta">
-                  {LEGAL_THRESHOLD_LABELS.unidentified_boleta}
-                </option>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="threshold-currency">{UI_COPY.config.taxes.currencyLabel}</Label>
-              <Select
-                id="threshold-currency"
-                value={thresholdCurrency}
-                onChange={(e) => setThresholdCurrency(e.target.value as CurrencyCode)}
-              >
-                <option value="PEN">Soles (PEN)</option>
-                <option value="USD">Dólares (USD)</option>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="threshold-amount">{UI_COPY.config.taxes.amountLabel}</Label>
-              <Input
-                id="threshold-amount"
-                value={thresholdAmount}
-                onChange={(e) => setThresholdAmount(e.target.value)}
-                required
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="threshold-date">{UI_COPY.config.taxes.validFromLabel}</Label>
-              <Input
-                id="threshold-date"
-                type="date"
-                value={thresholdValidFrom}
-                onChange={(e) => setThresholdValidFrom(e.target.value)}
-                required
-              />
-            </div>
-            <div className="space-y-1 sm:col-span-2">
-              <Label htmlFor="threshold-ref">{UI_COPY.config.taxes.legalReferenceLabel}</Label>
-              <Input
-                id="threshold-ref"
-                value={thresholdRef}
-                onChange={(e) => setThresholdRef(e.target.value)}
-                placeholder="Ej. D.S. N.° ..."
-                required
-                minLength={3}
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <Button type="submit" disabled={createThresholdMutation.isPending}>
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>{UI_COPY.config.taxes.saveRuleButton}</span>
-              </Button>
-            </div>
-          </form>
-        ) : null}
+                <div className="space-y-1">
+                  <Label htmlFor="threshold-currency">{UI_COPY.config.taxes.currencyLabel}</Label>
+                  <Select
+                    id="threshold-currency"
+                    value={thresholdCurrency}
+                    onChange={(e) => setThresholdCurrency(e.target.value as CurrencyCode)}
+                  >
+                    <option value="PEN">Soles (PEN)</option>
+                    <option value="USD">Dólares (USD)</option>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="threshold-amount">{UI_COPY.config.taxes.amountLabel}</Label>
+                  <Input
+                    id="threshold-amount"
+                    value={thresholdAmount}
+                    onChange={(e) => setThresholdAmount(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="threshold-date">{UI_COPY.config.taxes.validFromLabel}</Label>
+                  <Input
+                    id="threshold-date"
+                    type="date"
+                    value={thresholdValidFrom}
+                    onChange={(e) => setThresholdValidFrom(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-1 sm:col-span-2">
+                  <Label htmlFor="threshold-ref">{UI_COPY.config.taxes.legalReferenceLabel}</Label>
+                  <Input
+                    id="threshold-ref"
+                    value={thresholdRef}
+                    onChange={(e) => setThresholdRef(e.target.value)}
+                    placeholder="Ej. D.S. N.° ..."
+                    required
+                    minLength={3}
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <Button type="submit" disabled={createThresholdMutation.isPending}>
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    <span>{UI_COPY.config.taxes.saveRuleButton}</span>
+                  </Button>
+                </div>
+              </form>
+            </>
+          ) : null}
+        </CardContent>
       </Card>
 
       <RecentChangesPanel readOnly={readOnly} />

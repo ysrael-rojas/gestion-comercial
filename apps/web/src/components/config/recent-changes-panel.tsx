@@ -1,7 +1,17 @@
 'use client';
 
 import { UI_COPY } from '@gestion-comercial/copy';
-import { Alert, Badge, Button, Card } from '@gestion-comercial/ui-web';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Separator,
+} from '@gestion-comercial/ui-web';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { History, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
@@ -121,87 +131,95 @@ export function RecentChangesPanel({ entityType, readOnly }: RecentChangesPanelP
 
   return (
     <Card className="space-y-4">
-      <div className="flex items-start gap-2.5">
-        <History className="mt-0.5 h-5 w-5 shrink-0 text-slate-800" aria-hidden="true" />
-        <div className="space-y-0.5">
-          <h2 className="text-lg font-bold text-slate-900">{UI_COPY.config.audit.title}</h2>
-          <p className="text-sm text-slate-700">{UI_COPY.config.audit.subtitle}</p>
+      <CardHeader className="flex flex-row items-start gap-3">
+        <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <History className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <div className="space-y-1">
+          <CardTitle className="text-lg">
+            <h2>{UI_COPY.config.audit.title}</h2>
+          </CardTitle>
+          <CardDescription>{UI_COPY.config.audit.subtitle}</CardDescription>
         </div>
-      </div>
+      </CardHeader>
 
-      {feedback ? <Alert tone={feedback.tone}>{feedback.message}</Alert> : null}
+      <Separator />
 
-      {auditQuery.isLoading ? (
-        <p className="text-sm text-slate-700">Cargando cambios recientes...</p>
-      ) : auditQuery.error ? (
-        <Alert tone="error">No pudimos cargar el historial de cambios.</Alert>
-      ) : items.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-sm text-slate-700">
-          {UI_COPY.config.audit.empty}
-        </p>
-      ) : (
-        <ul className="divide-y divide-slate-200">
-          {items.map((item) => {
-            const summaryLines = formatChangeSummary(item);
-            const actionLabel = UI_COPY.config.audit.actionLabels[item.action];
-            const entityLabel = ENTITY_LABELS[item.entityType] ?? item.entityType;
-            const isRevertingThis = revertingId === item.id && revertMutation.isPending;
+      <CardContent className="space-y-4">
+        {feedback ? <Alert tone={feedback.tone}>{feedback.message}</Alert> : null}
 
-            return (
-              <li
-                key={item.id}
-                className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-start sm:justify-between"
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant={item.action === 'revert' ? 'warning' : 'neutral'}>
-                      {actionLabel}
-                    </Badge>
-                    <span className="text-sm font-semibold text-slate-900">{entityLabel}</span>
-                    <span className="text-xs text-slate-600">
-                      por {item.changedByName} ·{' '}
-                      {new Date(item.changedAt).toLocaleString('es-PE', {
-                        dateStyle: 'short',
-                        timeStyle: 'short',
-                      })}
-                    </span>
+        {auditQuery.isLoading ? (
+          <p className="text-sm text-muted-foreground">Cargando cambios recientes...</p>
+        ) : auditQuery.error ? (
+          <Alert tone="error">No pudimos cargar el historial de cambios.</Alert>
+        ) : items.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-border bg-muted/40 px-4 py-6 text-center text-sm text-muted-foreground">
+            {UI_COPY.config.audit.empty}
+          </p>
+        ) : (
+          <ul className="divide-y divide-border">
+            {items.map((item) => {
+              const summaryLines = formatChangeSummary(item);
+              const actionLabel = UI_COPY.config.audit.actionLabels[item.action];
+              const entityLabel = ENTITY_LABELS[item.entityType] ?? item.entityType;
+              const isRevertingThis = revertingId === item.id && revertMutation.isPending;
+
+              return (
+                <li
+                  key={item.id}
+                  className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant={item.action === 'revert' ? 'warning' : 'neutral'}>
+                        {actionLabel}
+                      </Badge>
+                      <span className="text-sm font-semibold text-foreground">{entityLabel}</span>
+                      <span className="text-xs text-muted-foreground">
+                        por {item.changedByName} ·{' '}
+                        {new Date(item.changedAt).toLocaleString('es-PE', {
+                          dateStyle: 'short',
+                          timeStyle: 'short',
+                        })}
+                      </span>
+                    </div>
+
+                    {summaryLines.length > 0 ? (
+                      <ul className="space-y-0.5 text-sm text-foreground">
+                        {summaryLines.map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                    ) : null}
+
+                    {item.reason ? (
+                      <p className="text-xs text-muted-foreground">
+                        <span className="font-semibold text-foreground">Motivo:</span> {item.reason}
+                      </p>
+                    ) : null}
                   </div>
 
-                  {summaryLines.length > 0 ? (
-                    <ul className="space-y-0.5 text-sm text-slate-800">
-                      {summaryLines.map((line) => (
-                        <li key={line}>{line}</li>
-                      ))}
-                    </ul>
+                  {!readOnly && item.canRevert ? (
+                    <Button
+                      variant="outline"
+                      onClick={() => revertMutation.mutate(item.id)}
+                      disabled={revertMutation.isPending}
+                      className="shrink-0 text-sm"
+                    >
+                      <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                      <span>
+                        {isRevertingThis
+                          ? UI_COPY.config.audit.undoingButton
+                          : UI_COPY.config.audit.undoButton}
+                      </span>
+                    </Button>
                   ) : null}
-
-                  {item.reason ? (
-                    <p className="text-xs text-slate-700">
-                      <span className="font-semibold">Motivo:</span> {item.reason}
-                    </p>
-                  ) : null}
-                </div>
-
-                {!readOnly && item.canRevert ? (
-                  <Button
-                    variant="outline"
-                    onClick={() => revertMutation.mutate(item.id)}
-                    disabled={revertMutation.isPending}
-                    className="shrink-0 text-sm"
-                  >
-                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                    <span>
-                      {isRevertingThis
-                        ? UI_COPY.config.audit.undoingButton
-                        : UI_COPY.config.audit.undoButton}
-                    </span>
-                  </Button>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </CardContent>
     </Card>
   );
 }

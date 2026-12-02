@@ -11,8 +11,8 @@ export default function ConfigAccountsPage() {
       {(_me, readOnly) => (
         <div className="space-y-6">
           <div className="space-y-1">
-            <h2 className="text-xl font-bold text-slate-900">{UI_COPY.accounts.title}</h2>
-            <p className="text-sm text-slate-700">{UI_COPY.accounts.subtitle}</p>
+            <h2 className="text-xl font-bold text-foreground">{UI_COPY.accounts.title}</h2>
+            <p className="text-sm text-muted-foreground">{UI_COPY.accounts.subtitle}</p>
           </div>
 
           <CashBoxSetupStep readOnly={readOnly} />

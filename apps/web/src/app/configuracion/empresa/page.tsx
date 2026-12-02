@@ -2,7 +2,19 @@
 
 import { TAX_REGIME_LABELS, UI_COPY, VOUCHER_TYPE_LABELS } from '@gestion-comercial/copy';
 import { isValidRuc } from '@gestion-comercial/domain';
-import { Alert, Button, Card, Input, Label, Select } from '@gestion-comercial/ui-web';
+import {
+  Alert,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Input,
+  Label,
+  Select,
+  Separator,
+} from '@gestion-comercial/ui-web';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Save } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -97,172 +109,181 @@ function OrganizationForm({ readOnly }: { readOnly: boolean }) {
   return (
     <div className="space-y-6">
       <Card className="space-y-5">
-        <div className="space-y-1">
-          <h2 className="text-lg font-bold text-slate-900">{UI_COPY.config.company.title}</h2>
-          <p className="text-sm text-slate-700">{UI_COPY.config.company.subtitle}</p>
-        </div>
+        <CardHeader>
+          <CardTitle className="text-lg">
+            <h2>{UI_COPY.config.company.title}</h2>
+          </CardTitle>
+          <CardDescription>{UI_COPY.config.company.subtitle}</CardDescription>
+        </CardHeader>
 
-        {orgQuery.isLoading ? (
-          <p className="text-sm text-slate-700">Cargando datos de tu empresa...</p>
-        ) : orgQuery.error ? (
-          <Alert tone="error">No pudimos cargar los datos de tu empresa.</Alert>
-        ) : (
-          <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
-            {feedback ? (
-              <div className="sm:col-span-2">
-                <Alert tone={feedback.tone}>{feedback.text}</Alert>
-              </div>
-            ) : null}
+        <Separator />
 
-            <div className="space-y-1.5">
-              <Label htmlFor="org-legal-name">{UI_COPY.config.company.legalNameLabel}</Label>
-              <Input
-                id="org-legal-name"
-                value={legalName}
-                onChange={(e) => setLegalName(e.target.value)}
-                disabled={readOnly}
-                required
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="org-trade-name">{UI_COPY.config.company.tradeNameLabel}</Label>
-              <Input
-                id="org-trade-name"
-                value={tradeName}
-                onChange={(e) => setTradeName(e.target.value)}
-                disabled={readOnly}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="org-ruc">{UI_COPY.config.company.rucLabel}</Label>
-              <Input
-                id="org-ruc"
-                value={ruc}
-                maxLength={11}
-                inputMode="numeric"
-                onChange={(e) => setRuc(e.target.value)}
-                disabled={readOnly}
-                required
-              />
-              {trimmedRuc.length > 0 ? (
-                <p
-                  className={`flex items-center gap-1 text-xs font-medium ${
-                    rucValid ? 'text-emerald-800' : 'text-red-700'
-                  }`}
-                >
-                  {rucValid ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> : null}
-                  <span>
-                    {rucValid
-                      ? UI_COPY.config.company.rucValidHint
-                      : UI_COPY.config.company.rucInvalidHint}
-                  </span>
-                </p>
+        <CardContent>
+          {orgQuery.isLoading ? (
+            <p className="text-sm text-muted-foreground">Cargando datos de tu empresa...</p>
+          ) : orgQuery.error ? (
+            <Alert tone="error">No pudimos cargar los datos de tu empresa.</Alert>
+          ) : (
+            <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
+              {feedback ? (
+                <div className="sm:col-span-2">
+                  <Alert tone={feedback.tone}>{feedback.text}</Alert>
+                </div>
               ) : null}
-            </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="org-tax-regime">{UI_COPY.config.company.taxRegimeLabel}</Label>
-              <Select
-                id="org-tax-regime"
-                value={taxRegime}
-                onChange={(e) => setTaxRegime(e.target.value as TaxRegimeKey)}
-                disabled={readOnly}
-              >
-                {(Object.keys(TAX_REGIME_LABELS) as TaxRegimeKey[]).map((key) => (
-                  <option key={key} value={key}>
-                    {TAX_REGIME_LABELS[key]}
-                  </option>
-                ))}
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="org-establishment">
-                {UI_COPY.config.company.establishmentCodeLabel}
-              </Label>
-              <Input
-                id="org-establishment"
-                value={establishmentCode}
-                maxLength={4}
-                onChange={(e) => setEstablishmentCode(e.target.value)}
-                disabled={readOnly}
-                required
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="org-default-voucher">
-                {UI_COPY.config.company.defaultVoucherTypeLabel}
-              </Label>
-              <Select
-                id="org-default-voucher"
-                value={defaultVoucherType}
-                onChange={(e) => setDefaultVoucherType(e.target.value as VoucherTypeKey)}
-                disabled={readOnly}
-              >
-                <option value="03">{VOUCHER_TYPE_LABELS['03']} (03)</option>
-                <option value="01">{VOUCHER_TYPE_LABELS['01']} (01)</option>
-                <option value="12">{VOUCHER_TYPE_LABELS['12']} (12)</option>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="org-activity">{UI_COPY.config.company.economicActivityLabel}</Label>
-              <Input
-                id="org-activity"
-                value={economicActivity}
-                onChange={(e) => setEconomicActivity(e.target.value)}
-                disabled={readOnly}
-              />
-            </div>
-
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="org-address">{UI_COPY.config.company.addressLabel}</Label>
-              <Input
-                id="org-address"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                disabled={readOnly}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="org-phone">{UI_COPY.config.company.phoneLabel}</Label>
-              <Input
-                id="org-phone"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                disabled={readOnly}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="org-email">{UI_COPY.config.company.emailLabel}</Label>
-              <Input
-                id="org-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                disabled={readOnly}
-              />
-            </div>
-
-            {!readOnly ? (
-              <div className="sm:col-span-2">
-                <Button type="submit" disabled={mutation.isPending} className="w-full sm:w-auto">
-                  <Save className="h-4 w-4" aria-hidden="true" />
-                  <span>
-                    {mutation.isPending
-                      ? UI_COPY.config.company.savingButton
-                      : UI_COPY.config.company.saveButton}
-                  </span>
-                </Button>
+              <div className="space-y-1.5">
+                <Label htmlFor="org-legal-name">{UI_COPY.config.company.legalNameLabel}</Label>
+                <Input
+                  id="org-legal-name"
+                  value={legalName}
+                  onChange={(e) => setLegalName(e.target.value)}
+                  disabled={readOnly}
+                  required
+                />
               </div>
-            ) : null}
-          </form>
-        )}
+
+              <div className="space-y-1.5">
+                <Label htmlFor="org-trade-name">{UI_COPY.config.company.tradeNameLabel}</Label>
+                <Input
+                  id="org-trade-name"
+                  value={tradeName}
+                  onChange={(e) => setTradeName(e.target.value)}
+                  disabled={readOnly}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="org-ruc">{UI_COPY.config.company.rucLabel}</Label>
+                <Input
+                  id="org-ruc"
+                  value={ruc}
+                  maxLength={11}
+                  inputMode="numeric"
+                  aria-invalid={trimmedRuc.length > 0 && !rucValid}
+                  onChange={(e) => setRuc(e.target.value)}
+                  disabled={readOnly}
+                  required
+                />
+                {trimmedRuc.length > 0 ? (
+                  <p
+                    className={`flex items-center gap-1 text-xs font-medium ${
+                      rucValid ? 'text-emerald-800' : 'text-destructive'
+                    }`}
+                  >
+                    {rucValid ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> : null}
+                    <span>
+                      {rucValid
+                        ? UI_COPY.config.company.rucValidHint
+                        : UI_COPY.config.company.rucInvalidHint}
+                    </span>
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="org-tax-regime">{UI_COPY.config.company.taxRegimeLabel}</Label>
+                <Select
+                  id="org-tax-regime"
+                  value={taxRegime}
+                  onChange={(e) => setTaxRegime(e.target.value as TaxRegimeKey)}
+                  disabled={readOnly}
+                >
+                  {(Object.keys(TAX_REGIME_LABELS) as TaxRegimeKey[]).map((key) => (
+                    <option key={key} value={key}>
+                      {TAX_REGIME_LABELS[key]}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="org-establishment">
+                  {UI_COPY.config.company.establishmentCodeLabel}
+                </Label>
+                <Input
+                  id="org-establishment"
+                  value={establishmentCode}
+                  maxLength={4}
+                  onChange={(e) => setEstablishmentCode(e.target.value)}
+                  disabled={readOnly}
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="org-default-voucher">
+                  {UI_COPY.config.company.defaultVoucherTypeLabel}
+                </Label>
+                <Select
+                  id="org-default-voucher"
+                  value={defaultVoucherType}
+                  onChange={(e) => setDefaultVoucherType(e.target.value as VoucherTypeKey)}
+                  disabled={readOnly}
+                >
+                  <option value="03">{VOUCHER_TYPE_LABELS['03']} (03)</option>
+                  <option value="01">{VOUCHER_TYPE_LABELS['01']} (01)</option>
+                  <option value="12">{VOUCHER_TYPE_LABELS['12']} (12)</option>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="org-activity">{UI_COPY.config.company.economicActivityLabel}</Label>
+                <Input
+                  id="org-activity"
+                  value={economicActivity}
+                  onChange={(e) => setEconomicActivity(e.target.value)}
+                  disabled={readOnly}
+                />
+              </div>
+
+              <Separator className="my-1 sm:col-span-2" />
+
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="org-address">{UI_COPY.config.company.addressLabel}</Label>
+                <Input
+                  id="org-address"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  disabled={readOnly}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="org-phone">{UI_COPY.config.company.phoneLabel}</Label>
+                <Input
+                  id="org-phone"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  disabled={readOnly}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="org-email">{UI_COPY.config.company.emailLabel}</Label>
+                <Input
+                  id="org-email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  disabled={readOnly}
+                />
+              </div>
+
+              {!readOnly ? (
+                <div className="sm:col-span-2">
+                  <Button type="submit" disabled={mutation.isPending} className="w-full sm:w-auto">
+                    <Save className="h-4 w-4" aria-hidden="true" />
+                    <span>
+                      {mutation.isPending
+                        ? UI_COPY.config.company.savingButton
+                        : UI_COPY.config.company.saveButton}
+                    </span>
+                  </Button>
+                </div>
+              ) : null}
+            </form>
+          )}
+        </CardContent>
       </Card>
 
       <RecentChangesPanel entityType="organization" readOnly={readOnly} />
