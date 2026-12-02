@@ -13,5 +13,6 @@ import { VoucherSeriesController } from './voucher-series.controller.js';
     AuditLogController,
   ],
   providers: [ConfigAuditLogService],
+  exports: [ConfigAuditLogService],
 })
 export class ConfigModule {}

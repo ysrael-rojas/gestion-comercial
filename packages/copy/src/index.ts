@@ -4,7 +4,9 @@ export {
   findForbiddenTerms,
 } from './forbidden-terms.js';
 export {
+  ACCOUNT_KIND_LABELS,
   GLOSSARY,
+  LEDGER_DIRECTION_LABELS,
   LEGAL_THRESHOLD_LABELS,
   NUMBERING_MODE_LABELS,
   ROLE_LABELS,

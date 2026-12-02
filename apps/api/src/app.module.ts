@@ -1,11 +1,13 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '@thallesp/nestjs-better-auth';
+import { AccountsModule } from './accounts/accounts.module.js';
 import { AuthContextModule } from './auth/auth-context.module.js';
 import { createBetterAuth } from './auth/better-auth.config.js';
 import { ConfigModule } from './config/config.module.js';
 import { DatabaseModule } from './db/database.module.js';
 import { DatabaseService } from './db/database.service.js';
 import { HealthController } from './health/health.controller.js';
+import { LedgerModule } from './ledger/ledger.module.js';
 import { MeController } from './me/me.controller.js';
 
 @Module({
@@ -13,6 +15,8 @@ import { MeController } from './me/me.controller.js';
     DatabaseModule,
     AuthContextModule,
     ConfigModule,
+    AccountsModule,
+    LedgerModule,
     AuthModule.forRootAsync({
       inject: [DatabaseService],
       useFactory: (database: DatabaseService) => ({

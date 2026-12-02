@@ -22,6 +22,7 @@ export interface SeedResult {
   users: {
     adminA: { id: string; email: string };
     sellerA: { id: string; email: string };
+    cashierA: { id: string; email: string };
     accountantA: { id: string; email: string };
     adminB: { id: string; email: string };
   };
@@ -271,6 +272,12 @@ export async function seedDatabase(adminConnectionString: string): Promise<SeedR
       password: 'Contador1234!',
     });
 
+    const cashierA = await ensureUser(authInstance, db, {
+      name: 'Pedro Huamán',
+      email: 'cajero@elsol.pe',
+      password: 'Cajero1234!',
+    });
+
     const adminB = await ensureUser(authInstance, db, {
       name: 'Lucía Paredes',
       email: 'admin@laluna.pe',
@@ -285,6 +292,7 @@ export async function seedDatabase(adminConnectionString: string): Promise<SeedR
       ownerUserId: adminA.id,
       extraMembers: [
         { userId: sellerA.id, role: 'seller' },
+        { userId: cashierA.id, role: 'cashier' },
         { userId: accountantA.id, role: 'accountant' },
       ],
     });
@@ -306,6 +314,7 @@ export async function seedDatabase(adminConnectionString: string): Promise<SeedR
       users: {
         adminA,
         sellerA,
+        cashierA,
         accountantA,
         adminB,
       },

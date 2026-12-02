@@ -9,6 +9,7 @@ import { type ConfigAuditLogItem, fetchAuditLog, revertAuditLogItem } from '../.
 
 const ENTITY_LABELS: Record<string, string> = {
   organization: 'Mi empresa',
+  account: 'Cuenta o caja',
   voucher_series: 'Serie de comprobante',
   tax_rate: 'Tasa de IGV',
   legal_threshold: 'Tope legal',
@@ -25,6 +26,14 @@ const FIELD_LABELS: Record<string, string> = {
   phone: 'Teléfono',
   email: 'Correo',
   defaultVoucherType: 'Comprobante predeterminado',
+  kind: 'Tipo',
+  name: 'Nombre',
+  bankName: 'Banco',
+  accountNumber: 'Número de cuenta',
+  cci: 'CCI',
+  currency: 'Moneda',
+  openingBalance: 'Saldo inicial',
+  isActive: 'Activa',
   series: 'Serie',
   voucherType: 'Tipo de comprobante',
   numberingMode: 'Modo de numeración',
@@ -36,7 +45,6 @@ const FIELD_LABELS: Record<string, string> = {
   externalSystem: 'Sistema externo',
   rate: 'Tasa',
   amount: 'Monto',
-  currency: 'Moneda',
 };
 
 function formatChangeSummary(item: ConfigAuditLogItem): string[] {

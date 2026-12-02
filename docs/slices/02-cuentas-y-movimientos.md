@@ -44,7 +44,7 @@ Slice 00 terminada, con su demo funcionando.
 ```sql
 CREATE TYPE account_kind AS ENUM ('cash_box', 'bank', 'wallet', 'card');
 CREATE TYPE ledger_direction AS ENUM ('in', 'out');
-CREATE TYPE ledger_source_type AS ENUM ('payment', 'cash_session', 'adjustment');
+CREATE TYPE ledger_source_type AS ENUM ('payment', 'cash_session', 'adjustment', 'manual');
 
 CREATE TABLE accounts (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -91,9 +91,10 @@ CREATE TABLE ledger_entries (
     CHECK (amount > 0),
   CONSTRAINT ledger_entries_source_consistent_check
     CHECK (
-      (source_type = 'payment'      AND source_payment_id      IS NOT NULL) OR
-      (source_type = 'cash_session' AND source_cash_session_id IS NOT NULL) OR
-      (source_type = 'adjustment'   AND source_adjustment_id   IS NOT NULL)
+      (source_type = 'payment'      AND source_payment_id      IS NOT NULL AND source_cash_session_id IS NULL AND source_adjustment_id IS NULL) OR
+      (source_type = 'cash_session' AND source_cash_session_id IS NOT NULL AND source_payment_id      IS NULL AND source_adjustment_id IS NULL) OR
+      (source_type = 'adjustment'   AND source_adjustment_id   IS NOT NULL AND source_payment_id      IS NULL AND source_cash_session_id IS NULL) OR
+      (source_type = 'manual'       AND source_payment_id      IS NULL     AND source_cash_session_id IS NULL AND source_adjustment_id IS NULL)
     )
 );
 

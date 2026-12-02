@@ -2,7 +2,7 @@
 
 import { UI_COPY } from '@gestion-comercial/copy';
 import { Card } from '@gestion-comercial/ui-web';
-import { ArrowRight, Building, FileText, Percent } from 'lucide-react';
+import { ArrowRight, Building, FileText, Percent, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { ConfigLayout } from '../../components/config/config-layout';
 import { RecentChangesPanel } from '../../components/config/recent-changes-panel';
@@ -13,6 +13,12 @@ const SECTIONS = [
     title: UI_COPY.nav.company,
     description: UI_COPY.config.overview.companyDescription,
     icon: Building,
+  },
+  {
+    href: '/configuracion/cuentas',
+    title: UI_COPY.nav.accounts,
+    description: UI_COPY.config.overview.accountsDescription,
+    icon: Wallet,
   },
   {
     href: '/configuracion/comprobantes',
@@ -33,7 +39,7 @@ export default function ConfigOverviewPage() {
     <ConfigLayout>
       {(_me, readOnly) => (
         <div className="space-y-6">
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             {SECTIONS.map((section) => {
               const Icon = section.icon;
               return (

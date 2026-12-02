@@ -3,7 +3,7 @@
 import { ROLE_LABELS, UI_COPY } from '@gestion-comercial/copy';
 import { Alert, Badge, Button, Card } from '@gestion-comercial/ui-web';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, Home, LogOut, Settings } from 'lucide-react';
+import { ArrowLeftRight, Building2, Home, LogOut, Settings } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -12,6 +12,10 @@ import { authClient } from '../lib/auth-client';
 
 export function canAccessConfig(role: MeResponse['role']): boolean {
   return role === 'admin' || role === 'accountant';
+}
+
+export function canAccessMovements(role: MeResponse['role']): boolean {
+  return role === 'admin' || role === 'cashier' || role === 'accountant';
 }
 
 interface AppShellProps {
@@ -80,7 +84,9 @@ export function AppShell({ children }: AppShellProps) {
   if (!me) return null;
 
   const showConfigLink = canAccessConfig(me.role);
+  const showMovementsLink = canAccessMovements(me.role);
   const isHome = pathname === '/';
+  const isMovements = pathname.startsWith('/movimientos');
   const isConfig = pathname.startsWith('/configuracion');
 
   return (
@@ -103,8 +109,8 @@ export function AppShell({ children }: AppShellProps) {
             ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
-            <nav aria-label="Navegación principal" className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+            <nav aria-label="Navegación principal" className="flex flex-wrap items-center gap-2">
               <Link
                 href="/"
                 className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-blue-700 ${
@@ -116,6 +122,20 @@ export function AppShell({ children }: AppShellProps) {
                 <Home className="h-4 w-4" aria-hidden="true" />
                 <span>{UI_COPY.nav.home}</span>
               </Link>
+
+              {showMovementsLink ? (
+                <Link
+                  href="/movimientos"
+                  className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-blue-700 ${
+                    isMovements
+                      ? 'border-slate-900 bg-slate-900 text-white'
+                      : 'border-slate-300 bg-white text-slate-900 hover:bg-slate-100'
+                  }`}
+                >
+                  <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
+                  <span>{UI_COPY.nav.movements}</span>
+                </Link>
+              ) : null}
 
               {showConfigLink ? (
                 <Link

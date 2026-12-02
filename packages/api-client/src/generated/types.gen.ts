@@ -1153,3 +1153,469 @@ export type RevertConfigAuditLogResponses = {
 };
 
 export type RevertConfigAuditLogResponse = RevertConfigAuditLogResponses[keyof RevertConfigAuditLogResponses];
+
+export type ListAccountsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/accounts';
+};
+
+export type ListAccountsErrors = {
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type ListAccountsError = ListAccountsErrors[keyof ListAccountsErrors];
+
+export type ListAccountsResponses = {
+    /**
+     * Listado de cuentas y saldos
+     */
+    200: {
+        items: Array<{
+            id: string;
+            organizationId: string;
+            kind: 'cash_box' | 'bank' | 'wallet' | 'card';
+            name: string;
+            bankName: string | null;
+            accountNumber: string | null;
+            cci: string | null;
+            currency: 'PEN' | 'USD';
+            openingBalance: string;
+            balance: string;
+            isActive: boolean;
+            createdAt: string;
+        }>;
+        asOf: string;
+    };
+};
+
+export type ListAccountsResponse = ListAccountsResponses[keyof ListAccountsResponses];
+
+export type CreateAccountData = {
+    body: {
+        kind: 'cash_box' | 'bank' | 'wallet' | 'card';
+        name: string;
+        bankName?: string | null;
+        accountNumber?: string | null;
+        cci?: string | null;
+        currency?: 'PEN' | 'USD';
+        openingBalance?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/accounts';
+};
+
+export type CreateAccountErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type CreateAccountError = CreateAccountErrors[keyof CreateAccountErrors];
+
+export type CreateAccountResponses = {
+    /**
+     * Cuenta creada
+     */
+    201: {
+        id: string;
+        organizationId: string;
+        kind: 'cash_box' | 'bank' | 'wallet' | 'card';
+        name: string;
+        bankName: string | null;
+        accountNumber: string | null;
+        cci: string | null;
+        currency: 'PEN' | 'USD';
+        openingBalance: string;
+        balance: string;
+        isActive: boolean;
+        createdAt: string;
+    };
+};
+
+export type CreateAccountResponse = CreateAccountResponses[keyof CreateAccountResponses];
+
+export type UpdateAccountData = {
+    body: {
+        name?: string;
+        bankName?: string | null;
+        accountNumber?: string | null;
+        cci?: string | null;
+        isActive?: boolean;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/accounts/{id}';
+};
+
+export type UpdateAccountErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Cuenta no encontrada
+     */
+    404: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type UpdateAccountError = UpdateAccountErrors[keyof UpdateAccountErrors];
+
+export type UpdateAccountResponses = {
+    /**
+     * Cuenta actualizada
+     */
+    200: {
+        id: string;
+        organizationId: string;
+        kind: 'cash_box' | 'bank' | 'wallet' | 'card';
+        name: string;
+        bankName: string | null;
+        accountNumber: string | null;
+        cci: string | null;
+        currency: 'PEN' | 'USD';
+        openingBalance: string;
+        balance: string;
+        isActive: boolean;
+        createdAt: string;
+    };
+};
+
+export type UpdateAccountResponse = UpdateAccountResponses[keyof UpdateAccountResponses];
+
+export type ListLedgerEntriesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        accountId?: string;
+        from?: string;
+        to?: string;
+        limit?: number;
+        cursor?: string;
+    };
+    url: '/api/v1/ledger/entries';
+};
+
+export type ListLedgerEntriesErrors = {
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type ListLedgerEntriesError = ListLedgerEntriesErrors[keyof ListLedgerEntriesErrors];
+
+export type ListLedgerEntriesResponses = {
+    /**
+     * Listado de movimientos
+     */
+    200: {
+        items: Array<{
+            id: string;
+            organizationId: string;
+            accountId: string;
+            accountName: string;
+            accountKind: 'cash_box' | 'bank' | 'wallet' | 'card';
+            direction: 'in' | 'out';
+            amount: string;
+            currency: 'PEN' | 'USD';
+            occurredAt: string;
+            businessDate: string;
+            sourceType: 'payment' | 'cash_session' | 'adjustment' | 'manual';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        }>;
+        nextCursor: string | null;
+        asOf: string;
+    };
+};
+
+export type ListLedgerEntriesResponse = ListLedgerEntriesResponses[keyof ListLedgerEntriesResponses];
+
+export type CreateLedgerEntryData = {
+    body: {
+        accountId: string;
+        direction: 'in' | 'out';
+        amount: string;
+        occurredAt?: string;
+        note?: string | null;
+    };
+    headers: {
+        'idempotency-key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/ledger/entries';
+};
+
+export type CreateLedgerEntryErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Cuenta no encontrada
+     */
+    404: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type CreateLedgerEntryError = CreateLedgerEntryErrors[keyof CreateLedgerEntryErrors];
+
+export type CreateLedgerEntryResponses = {
+    /**
+     * Movimiento registrado
+     */
+    201: {
+        id: string;
+        organizationId: string;
+        accountId: string;
+        accountName: string;
+        accountKind: 'cash_box' | 'bank' | 'wallet' | 'card';
+        direction: 'in' | 'out';
+        amount: string;
+        currency: 'PEN' | 'USD';
+        occurredAt: string;
+        businessDate: string;
+        sourceType: 'payment' | 'cash_session' | 'adjustment' | 'manual';
+        note: string | null;
+        createdAt: string;
+        createdBy: string;
+        createdByName: string;
+    };
+};
+
+export type CreateLedgerEntryResponse = CreateLedgerEntryResponses[keyof CreateLedgerEntryResponses];

@@ -9,6 +9,8 @@ export default defineConfig({
     './src/schema/tax-rates.ts',
     './src/schema/legal-thresholds.ts',
     './src/schema/config-audit-log.ts',
+    './src/schema/accounts.ts',
+    './src/schema/ledger-entries.ts',
   ],
   out: './drizzle',
   dbCredentials: {

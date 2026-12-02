@@ -18,7 +18,8 @@ La entrega sigue un plan **vertical por slices**: primero se construye y valida 
 ## Usuarios de prueba (entorno local)
 
 - `admin@elsol.pe` / `Admin1234!` (Administrador — Bodega El Sol S.A.C., RUC `20100070970`)
-- `contador@elsol.pe` / `Contador1234!` (Contador — Bodega El Sol S.A.C., solo lectura en Configuración)
+- `cajero@elsol.pe` / `Cajero1234!` (Cajero — Bodega El Sol S.A.C., solo cajas físicas)
+- `contador@elsol.pe` / `Contador1234!` (Contador — Bodega El Sol S.A.C., solo lectura en Configuración y Movimientos)
 - `vendedor@elsol.pe` / `Vendedor1234!` (Vendedor — Bodega El Sol S.A.C.)
 - `admin@laluna.pe` / `Admin1234!` (Administrador — Comercial La Luna E.I.R.L., RUC `20100128056`)
 
@@ -28,7 +29,7 @@ La entrega sigue un plan **vertical por slices**: primero se construye y valida 
 | --- | ------------------------------ | ---------------------------------------------------------------------------------- | ---------- | ---------- |
 | 00  | Esqueleto caminante            | [`00-esqueleto-caminante.md`](docs/slices/00-esqueleto-caminante.md)               | —          | Completada |
 | 01  | Series y correlativos          | [`01-series-y-correlativos.md`](docs/slices/01-series-y-correlativos.md)           | 00         | Completada |
-| 02  | Cuentas y movimientos          | [`02-cuentas-y-movimientos.md`](docs/slices/02-cuentas-y-movimientos.md)           | 00         | Pendiente  |
+| 02  | Cuentas y movimientos          | [`02-cuentas-y-movimientos.md`](docs/slices/02-cuentas-y-movimientos.md)           | 00         | Completada |
 | 03  | Clientes y proveedores         | [`03-clientes-y-proveedores.md`](docs/slices/03-clientes-y-proveedores.md)         | 00         | Pendiente  |
 | 04  | Registrar una venta            | [`04-registrar-una-venta.md`](docs/slices/04-registrar-una-venta.md)               | 01, 03     | Pendiente  |
 | 05  | Cobrar una venta               | [`05-cobrar-una-venta.md`](docs/slices/05-cobrar-una-venta.md)                     | 02, 04     | Pendiente  |

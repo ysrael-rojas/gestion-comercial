@@ -39,6 +39,7 @@ export function defineAbilityFor(ctx: AbilityContext): AppAbility {
     case 'cashier':
       can(['read', 'create', 'update'], ['CashSession', 'Payment', 'Counterparty', 'Sale']);
       can('read', ['Account', 'LedgerEntry', 'Purchase', 'Report']);
+      can('create', 'LedgerEntry');
       cannot('void', 'all');
       cannot('create', 'CashAdjustment');
       break;

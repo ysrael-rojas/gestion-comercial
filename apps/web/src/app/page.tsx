@@ -3,9 +3,9 @@
 import { ROLE_LABELS, UI_COPY } from '@gestion-comercial/copy';
 import { Alert, Card } from '@gestion-comercial/ui-web';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Settings } from 'lucide-react';
+import { ArrowLeftRight, ArrowRight, Settings } from 'lucide-react';
 import Link from 'next/link';
-import { AppShell, canAccessConfig } from '../components/app-shell';
+import { AppShell, canAccessConfig, canAccessMovements } from '../components/app-shell';
 import { fetchApiHealth, type MeResponse } from '../lib/api';
 
 function HomeContent({ me }: { me: MeResponse }) {
@@ -40,6 +40,25 @@ function HomeContent({ me }: { me: MeResponse }) {
           <Alert tone="success">{UI_COPY.home.connectionOk}</Alert>
         ) : null}
       </Card>
+
+      {canAccessMovements(me.role) ? (
+        <Card className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="space-y-1">
+            <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+              <ArrowLeftRight className="h-5 w-5 text-slate-800" aria-hidden="true" />
+              <span>{UI_COPY.home.movementsCardTitle}</span>
+            </h2>
+            <p className="text-sm text-slate-700">{UI_COPY.home.movementsCardDescription}</p>
+          </div>
+          <Link
+            href="/movimientos"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-base font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+          >
+            <span>{UI_COPY.home.movementsCardButton}</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </Card>
+      ) : null}
 
       {canAccessConfig(me.role) ? (
         <Card className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">

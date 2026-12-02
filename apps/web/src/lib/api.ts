@@ -1,10 +1,14 @@
 import {
   type CloseVoucherSeriesData,
+  type CreateAccountData,
+  type CreateLedgerEntryData,
   type CreateLegalThresholdData,
   type CreateTaxRateData,
   type CreateVoucherSeriesData,
   client,
   closeVoucherSeries,
+  createAccount,
+  createLedgerEntry,
   createLegalThreshold,
   createTaxRate,
   createVoucherSeries,
@@ -14,16 +18,22 @@ import {
   getHealth,
   getMe,
   getOrganizationConfig,
+  type ListAccountsResponse,
   type ListConfigAuditLogResponse,
+  type ListLedgerEntriesResponse,
   type ListLegalThresholdsResponse,
   type ListVoucherSeriesResponse,
+  listAccounts,
   listConfigAuditLog,
+  listLedgerEntries,
   listLegalThresholds,
   listTaxRates,
   listVoucherSeries,
   revertConfigAuditLog,
+  type UpdateAccountData,
   type UpdateOrganizationConfigData,
   type UpdateVoucherSeriesData,
+  updateAccount,
   updateOrganizationConfig,
   updateVoucherSeries,
 } from '@gestion-comercial/api-client';
@@ -33,6 +43,8 @@ export type OrganizationConfigResponse = GetOrganizationConfigResponse;
 export type VoucherSeries = ListVoucherSeriesResponse['items'][number];
 export type LegalThreshold = ListLegalThresholdsResponse['items'][number];
 export type ConfigAuditLogItem = ListConfigAuditLogResponse['items'][number];
+export type AccountWithBalance = ListAccountsResponse['items'][number];
+export type LedgerEntry = ListLedgerEntriesResponse['items'][number];
 export type ProblemDetails = GetMeErrors[401];
 
 client.setConfig({
@@ -150,6 +162,54 @@ export async function revertAuditLogItem(id: string, reason?: string): Promise<C
       client,
       path: { id },
       body: reason ? { reason } : undefined,
+    }),
+  );
+}
+
+export async function fetchAccounts(): Promise<ListAccountsResponse> {
+  return unwrap(await listAccounts({ client }));
+}
+
+export async function createAccountItem(body: CreateAccountData['body']) {
+  return unwrap(await createAccount({ client, body }));
+}
+
+export async function updateAccountItem(id: string, body: UpdateAccountData['body']) {
+  return unwrap(await updateAccount({ client, path: { id }, body }));
+}
+
+export async function fetchLedgerEntries(params?: {
+  accountId?: string;
+  from?: string;
+  to?: string;
+  limit?: number;
+  cursor?: string;
+}): Promise<ListLedgerEntriesResponse> {
+  return unwrap(
+    await listLedgerEntries({
+      client,
+      query: {
+        accountId: params?.accountId || undefined,
+        from: params?.from || undefined,
+        to: params?.to || undefined,
+        limit: params?.limit ?? 25,
+        cursor: params?.cursor,
+      },
+    }),
+  );
+}
+
+export async function createLedgerEntryItem(
+  idempotencyKey: string,
+  body: CreateLedgerEntryData['body'],
+): Promise<LedgerEntry> {
+  return unwrap(
+    await createLedgerEntry({
+      client,
+      headers: {
+        'idempotency-key': idempotencyKey,
+      },
+      body,
     }),
   );
 }

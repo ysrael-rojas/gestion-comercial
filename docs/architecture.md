@@ -1139,7 +1139,7 @@ ledger_entries
   currency          char(3) not null
   occurred_at       timestamptz not null
   business_date     date not null
-  source_type       ledger_source_type not null
+  source_type       ledger_source_type not null      -- 'payment' | 'cash_session' | 'adjustment' | 'manual'
   source_payment_id      uuid null references payments
   source_cash_session_id uuid null references cash_sessions
   source_adjustment_id   uuid null references cash_adjustments
@@ -1153,9 +1153,10 @@ ledger_entries
   INDEX  (organization_id, business_date)
   CHECK  (amount > 0)
   CHECK  (
-    (source_type = 'payment'      AND source_payment_id      IS NOT NULL) OR
-    (source_type = 'cash_session' AND source_cash_session_id IS NOT NULL) OR
-    (source_type = 'adjustment'   AND source_adjustment_id   IS NOT NULL)
+    (source_type = 'payment'      AND source_payment_id      IS NOT NULL AND source_cash_session_id IS NULL     AND source_adjustment_id IS NULL) OR
+    (source_type = 'cash_session' AND source_cash_session_id IS NOT NULL AND source_payment_id      IS NULL     AND source_adjustment_id IS NULL) OR
+    (source_type = 'adjustment'   AND source_adjustment_id   IS NOT NULL AND source_payment_id      IS NULL     AND source_cash_session_id IS NULL) OR
+    (source_type = 'manual'       AND source_payment_id      IS NULL     AND source_cash_session_id IS NULL     AND source_adjustment_id IS NULL)
   )
 ```
 

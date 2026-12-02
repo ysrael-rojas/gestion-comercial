@@ -29,6 +29,20 @@
       "when": 1796185117923,
       "tag": "0003_slice01_rls_and_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796187885561,
+      "tag": "0004_slice02_accounts_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796187888162,
+      "tag": "0005_slice02_rls_and_grants",
+      "breakpoints": true
     }
   ]
 }

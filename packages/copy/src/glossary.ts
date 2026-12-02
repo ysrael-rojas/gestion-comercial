@@ -59,13 +59,27 @@ export const LEGAL_THRESHOLD_LABELS = {
   unidentified_boleta: 'Boleta con DNI obligatorio',
 } as const;
 
+export const ACCOUNT_KIND_LABELS = {
+  cash_box: 'Caja',
+  bank: 'Banco',
+  wallet: 'Yape o Plin',
+  card: 'Tarjeta',
+} as const;
+
+export const LEDGER_DIRECTION_LABELS = {
+  in: 'Entró',
+  out: 'Salió',
+} as const;
+
 export const UI_COPY = {
   appName: 'Gestión Comercial',
   appSubtitle: 'Control simple de ventas, cobros y caja para tu negocio',
   nav: {
     home: 'Inicio',
+    movements: 'Movimientos',
     config: 'Configuración',
     company: 'Mi empresa',
+    accounts: 'Cajas y bancos',
     vouchers: 'Comprobantes',
     taxes: 'Impuestos y límites',
   },
@@ -96,6 +110,10 @@ export const UI_COPY = {
     configCardDescription:
       'Revisa los datos fiscales de tu empresa, tus series de comprobantes y los topes legales.',
     configCardButton: 'Ir a Configuración',
+    movementsCardTitle: 'Cajas, bancos y movimientos',
+    movementsCardDescription:
+      'Consulta cuánto dinero tienes hoy en caja, banco o billeteras y registra ingresos o salidas.',
+    movementsCardButton: 'Ir a Movimientos',
   },
   config: {
     title: 'Configuración',
@@ -108,6 +126,8 @@ export const UI_COPY = {
     backHomeButton: 'Volver al inicio',
     overview: {
       companyDescription: 'Razón social, nombre comercial, RUC y régimen tributario de tu empresa.',
+      accountsDescription:
+        'Crea tu caja física, cuentas bancarias con CCI y billeteras Yape o Plin.',
       vouchersDescription:
         'Configura tus series de facturas, boletas y notas, y decide desde qué número continuar.',
       taxesDescription:
@@ -207,5 +227,74 @@ export const UI_COPY = {
         revert: 'Revertido',
       },
     },
+  },
+  accounts: {
+    title: 'Cajas y bancos',
+    subtitle:
+      'Configura dónde entra y sale el dinero de tu negocio: caja física, bancos y billeteras.',
+    newAccountTitle: 'Agregar caja o cuenta',
+    newAccountHint:
+      'El saldo actual siempre se calcula sumando tus movimientos desde el saldo inicial.',
+    kindLabel: 'Tipo de cuenta',
+    nameLabel: 'Nombre para identificarla',
+    namePlaceholder: 'Ej. Caja principal, BCP Soles o Yape',
+    bankNameLabel: 'Banco (opcional)',
+    bankNamePlaceholder: 'Ej. BCP, Interbank, BBVA',
+    accountNumberLabel: 'Número de cuenta (opcional)',
+    cciLabel: 'CCI de 20 dígitos (opcional)',
+    cciPlaceholder: 'Ej. 00219100123456789012',
+    cciValidHint: 'CCI válido (20 dígitos).',
+    cciInvalidHint: 'Revisa el CCI: debe tener exactamente 20 dígitos numéricos.',
+    currencyLabel: 'Moneda',
+    openingBalanceLabel: 'Saldo inicial',
+    createButton: 'Agregar cuenta',
+    creatingButton: 'Guardando cuenta...',
+    createSuccess: 'Listo, agregamos la cuenta.',
+    updateSuccess: 'Listo, actualizamos los datos de la cuenta.',
+    emptyTitle: 'Aún no tienes cajas ni cuentas registradas',
+    emptyDescription:
+      'Crea tu Caja principal o tu cuenta bancaria para empezar a registrar movimientos.',
+    activeBadge: 'Activa',
+    inactiveBadge: 'Inactiva',
+    deactivateButton: 'Desactivar',
+    activateButton: 'Activar',
+    editButton: 'Editar',
+    saveEditButton: 'Guardar cambios',
+    cancelEditButton: 'Cancelar',
+    currentBalanceLabel: 'Saldo actual',
+    openingLabel: 'Saldo inicial',
+  },
+  movements: {
+    title: 'Movimientos',
+    subtitle: 'Saldos calculados al instante y lista de entradas y salidas de dinero.',
+    accessDeniedTitle: 'No tienes acceso a Movimientos',
+    accessDeniedDescription: 'Tu perfil actual no incluye permisos para ver cajas ni movimientos.',
+    readOnlyBanner:
+      'Tienes acceso de solo lectura. Puedes consultar saldos y movimientos, pero no registrar nuevos ingresos ni egresos.',
+    cashierHint:
+      'Por tu perfil de Cajero, ves y registras movimientos únicamente en cajas físicas.',
+    balancesTitle: 'Saldos actuales',
+    updatedAtPrefix: 'actualizado',
+    newMovementTitle: 'Registrar movimiento directo',
+    accountLabel: 'Cuenta o caja',
+    directionLabel: 'Tipo de movimiento',
+    amountLabel: 'Importe',
+    noteLabel: 'Descripción o motivo (opcional)',
+    notePlaceholder: 'Ej. Compra de agua, depósito o reposición de sencillo',
+    submitButton: 'Registrar movimiento',
+    submittingButton: 'Registrando...',
+    createSuccess: 'Listo, registramos el movimiento.',
+    noActiveAccountsHint:
+      'Primero crea o activa una caja o cuenta en Configuración para registrar movimientos.',
+    filtersTitle: 'Filtrar movimientos',
+    allAccountsOption: 'Todas las cuentas',
+    fromDateLabel: 'Desde',
+    toDateLabel: 'Hasta',
+    listTitle: 'Historial de movimientos',
+    emptyTitle: 'Aún no hay movimientos registrados',
+    emptyDescription:
+      'Cuando registres ingresos, egresos o cobros, aparecerán ordenados del más reciente al más antiguo.',
+    registeredByPrefix: 'Registrado por',
+    loadMoreButton: 'Cargar más movimientos',
   },
 } as const;

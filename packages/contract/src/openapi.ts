@@ -1,5 +1,15 @@
 import { z } from 'zod';
 import { createDocument } from 'zod-openapi';
+import {
+  AccountListResponseSchema,
+  AccountWithBalanceSchema,
+  CreateAccountBodySchema,
+  CreateLedgerEntryBodySchema,
+  LedgerEntrySchema,
+  ListLedgerEntriesQuerySchema,
+  ListLedgerEntriesResponseSchema,
+  UpdateAccountBodySchema,
+} from './accounts.js';
 import { ProblemDetailsSchema } from './common.js';
 import {
   CloseVoucherSeriesBodySchema,
@@ -309,6 +319,97 @@ export function buildOpenApiDocument(): Record<string, unknown> {
           responses: {
             '200': jsonResponse('Cambio revertido', ConfigAuditLogItemSchema),
             '404': problemResponse('Registro de auditoría no encontrado'),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/accounts': {
+        get: {
+          operationId: 'listAccounts',
+          tags: ['Cuentas y movimientos'],
+          summary: 'Listar cajas, cuentas bancarias, billeteras y tarjetas con su saldo derivado',
+          security: secured,
+          responses: {
+            '200': jsonResponse('Listado de cuentas y saldos', AccountListResponseSchema),
+            '401': commonErrorResponses['401'],
+            '403': commonErrorResponses['403'],
+          },
+        },
+        post: {
+          operationId: 'createAccount',
+          tags: ['Cuentas y movimientos'],
+          summary: 'Crear una nueva caja, cuenta bancaria, billetera o tarjeta',
+          security: secured,
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: CreateAccountBodySchema,
+              },
+            },
+          },
+          responses: {
+            '201': jsonResponse('Cuenta creada', AccountWithBalanceSchema),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/accounts/{id}': {
+        patch: {
+          operationId: 'updateAccount',
+          tags: ['Cuentas y movimientos'],
+          summary: 'Actualizar nombre, datos bancarios, CCI o estado activo de una cuenta',
+          security: secured,
+          requestParams: { path: uuidPathParam },
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: UpdateAccountBodySchema,
+              },
+            },
+          },
+          responses: {
+            '200': jsonResponse('Cuenta actualizada', AccountWithBalanceSchema),
+            '404': problemResponse('Cuenta no encontrada'),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/ledger/entries': {
+        get: {
+          operationId: 'listLedgerEntries',
+          tags: ['Cuentas y movimientos'],
+          summary: 'Listar movimientos con filtro por cuenta y rango de fechas',
+          security: secured,
+          requestParams: { query: ListLedgerEntriesQuerySchema },
+          responses: {
+            '200': jsonResponse('Listado de movimientos', ListLedgerEntriesResponseSchema),
+            '401': commonErrorResponses['401'],
+            '403': commonErrorResponses['403'],
+          },
+        },
+        post: {
+          operationId: 'createLedgerEntry',
+          tags: ['Cuentas y movimientos'],
+          summary: 'Registrar un ingreso o egreso manual en una cuenta (idempotente)',
+          security: secured,
+          requestParams: {
+            header: z.object({
+              'idempotency-key': z.string().trim().min(1),
+            }),
+          },
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: CreateLedgerEntryBodySchema,
+              },
+            },
+          },
+          responses: {
+            '201': jsonResponse('Movimiento registrado', LedgerEntrySchema),
+            '404': problemResponse('Cuenta no encontrada'),
             ...commonErrorResponses,
           },
         },
