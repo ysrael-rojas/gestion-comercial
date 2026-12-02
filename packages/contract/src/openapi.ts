@@ -40,6 +40,19 @@ import {
 import { HealthResponseSchema } from './health.js';
 import { MeResponseSchema } from './me.js';
 import {
+  CollectSaleBodySchema,
+  CollectSaleResponseSchema,
+  CreatePaymentBodySchema,
+  CreatePaymentResponseSchema,
+  ListPaymentsQuerySchema,
+  ListPaymentsResponseSchema,
+  PaymentMethodsConfigResponseSchema,
+  ReversePaymentBodySchema,
+  ReversePaymentResponseSchema,
+  SellerTodayResponseSchema,
+  UpdatePaymentMethodsConfigBodySchema,
+} from './payments.js';
+import {
   CheckSaleNumberQuerySchema,
   CheckSaleNumberResponseSchema,
   CreateSaleBodySchema,
@@ -616,6 +629,150 @@ export function buildOpenApiDocument(): Record<string, unknown> {
             '200': jsonResponse('Venta anulada', SaleSchema),
             '404': problemResponse('Venta no encontrada'),
             ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/config/payment-methods': {
+        get: {
+          operationId: 'getPaymentMethodsConfig',
+          tags: ['Configuración'],
+          summary:
+            'Listar formas de pago configuradas por orden visual, requisitos y topes legales vigentes',
+          security: secured,
+          responses: {
+            '200': jsonResponse(
+              'Formas de pago configuradas y topes legales',
+              PaymentMethodsConfigResponseSchema,
+            ),
+            '401': commonErrorResponses['401'],
+            '403': commonErrorResponses['403'],
+          },
+        },
+        put: {
+          operationId: 'updatePaymentMethodsConfig',
+          tags: ['Configuración'],
+          summary:
+            'Actualizar activación, orden, exigencia de número de operación y etiqueta visual de formas de pago',
+          security: secured,
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: UpdatePaymentMethodsConfigBodySchema,
+              },
+            },
+          },
+          responses: {
+            '200': jsonResponse(
+              'Configuración de formas de pago actualizada',
+              PaymentMethodsConfigResponseSchema,
+            ),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/sales/collect': {
+        post: {
+          operationId: 'collectSale',
+          tags: ['Cobros'],
+          summary:
+            'Cobro atómico en 3 toques (idempotente): cliente, comprobante automático, obligación, pago, asignación y movimiento',
+          security: secured,
+          requestParams: {
+            header: z.object({
+              'idempotency-key': z.string().trim().min(1),
+            }),
+          },
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: CollectSaleBodySchema,
+              },
+            },
+          },
+          responses: {
+            '201': jsonResponse('Venta cobrada y registrada', CollectSaleResponseSchema),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/payments': {
+        get: {
+          operationId: 'listPayments',
+          tags: ['Cobros'],
+          summary: 'Listar cobros registrados (filtrable por venta)',
+          security: secured,
+          requestParams: { query: ListPaymentsQuerySchema },
+          responses: {
+            '200': jsonResponse('Listado de cobros', ListPaymentsResponseSchema),
+            '401': commonErrorResponses['401'],
+            '403': commonErrorResponses['403'],
+          },
+        },
+        post: {
+          operationId: 'createPayment',
+          tags: ['Cobros'],
+          summary: 'Registrar un cobro idempotente sobre una venta existente',
+          security: secured,
+          requestParams: {
+            header: z.object({
+              'idempotency-key': z.string().trim().min(1),
+            }),
+          },
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: CreatePaymentBodySchema,
+              },
+            },
+          },
+          responses: {
+            '201': jsonResponse('Cobro registrado', CreatePaymentResponseSchema),
+            '404': problemResponse('Venta no encontrada'),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/payments/{id}/reverse': {
+        post: {
+          operationId: 'reversePayment',
+          tags: ['Cobros'],
+          summary:
+            'Revertir un cobro (idempotente, solo Administrador) con contra-movimiento append-only',
+          security: secured,
+          requestParams: {
+            path: uuidPathParam,
+            header: z.object({
+              'idempotency-key': z.string().trim().min(1),
+            }),
+          },
+          requestBody: {
+            required: false,
+            content: {
+              'application/json': {
+                schema: ReversePaymentBodySchema,
+              },
+            },
+          },
+          responses: {
+            '200': jsonResponse('Cobro revertido', ReversePaymentResponseSchema),
+            '404': problemResponse('Cobro no encontrado'),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/seller/today': {
+        get: {
+          operationId: 'getSellerToday',
+          tags: ['Cobros'],
+          summary: 'Resumen del día del vendedor autenticado: Hoy cobré y últimas ventas del día',
+          security: secured,
+          responses: {
+            '200': jsonResponse('Resumen del día del vendedor', SellerTodayResponseSchema),
+            '401': commonErrorResponses['401'],
+            '403': commonErrorResponses['403'],
           },
         },
       },

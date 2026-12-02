@@ -242,7 +242,7 @@ function assertIdempotentMatch(
   }
 }
 
-function mapLedgerEntryRow(
+export function mapLedgerEntryRow(
   entry: typeof ledgerEntries.$inferSelect,
   accountName: string,
   accountKind: 'cash_box' | 'bank' | 'wallet' | 'card',

@@ -71,6 +71,33 @@ export const LEDGER_DIRECTION_LABELS = {
   out: 'Salió',
 } as const;
 
+export const PAYMENT_STATUS_LABELS = {
+  settled: 'Cobrado',
+  reversed: 'Revertido',
+} as const;
+
+export const SELLER_PAYMENT_STATUS_LABELS = {
+  paid: 'Cobrada',
+  partial: 'Parcial',
+  pending: 'Por cobrar',
+  reversed: 'Revertida',
+  voided: 'Anulada',
+} as const;
+
+export const PAYMENT_METHOD_LABELS = {
+  '008': 'Efectivo',
+  yape: 'Yape',
+  plin: 'Plin',
+  '005': 'Tarjeta',
+  '006': 'Tarjeta de crédito',
+  '003': 'Transferencia',
+  '001': 'Depósito en cuenta',
+  '007': 'Cheque no negociable',
+  '009': 'Efectivo (otros casos)',
+  '014': 'Otros medios',
+  '013': 'Fiado',
+} as const;
+
 export const DOCUMENT_TYPE_LABELS = {
   '6': 'RUC',
   '1': 'DNI',
@@ -104,6 +131,7 @@ export const UI_COPY = {
   appSubtitle: 'Control simple de ventas, cobros y caja para tu negocio',
   nav: {
     home: 'Inicio',
+    collect: 'Cobrar',
     sales: 'Ventas',
     customers: 'Clientes',
     suppliers: 'Proveedores',
@@ -111,6 +139,7 @@ export const UI_COPY = {
     config: 'Configuración',
     company: 'Mi empresa',
     accounts: 'Cajas y bancos',
+    paymentMethods: 'Formas de pago',
     vouchers: 'Comprobantes',
     taxes: 'Impuestos y límites',
   },
@@ -157,6 +186,9 @@ export const UI_COPY = {
     salesCardDescription:
       'Registra tus ventas ingresando solo el total o carga comprobantes históricos.',
     salesCardButton: 'Ir a Ventas',
+    collectCardTitle: 'Cobrar una venta',
+    collectCardDescription: 'Cobra rápido en 3 toques con Yape, efectivo, Plin, tarjeta o banco.',
+    collectCardButton: 'Cobrar ahora',
   },
   config: {
     title: 'Configuración',
@@ -171,6 +203,8 @@ export const UI_COPY = {
       companyDescription: 'Razón social, nombre comercial, RUC y régimen tributario de tu empresa.',
       accountsDescription:
         'Crea tu caja física, cuentas bancarias con CCI y billeteras Yape o Plin.',
+      paymentMethodsDescription:
+        'Elige qué formas de pago aceptas, en qué orden aparecen al cobrar y cuáles piden número de operación.',
       vouchersDescription:
         'Configura tus series de facturas, boletas y notas, y decide desde qué número continuar.',
       taxesDescription:
@@ -510,5 +544,103 @@ export const UI_COPY = {
     registeredByLabel: 'Registrado por',
     unidentifiedBoletaHintPrefix: 'Para boletas desde S/',
     unidentifiedBoletaHintSuffix: 'elige un cliente con DNI o RUC identificado.',
+  },
+  sellerHome: {
+    collectButton: 'Cobrar',
+    todayCollectedLabel: 'Hoy cobré',
+    updatedAtPrefix: 'actualizado',
+    todaySalesTitle: 'Mis ventas de hoy',
+    emptyTodaySales: 'Todavía no registraste ventas hoy.',
+    noCustomerLabel: 'Sin identificar',
+    loadError: 'No pudimos cargar tu resumen de hoy.',
+    retryButton: 'Reintentar',
+  },
+  collect: {
+    title: 'Cobrar',
+    subtitle: 'Ingresa el total y elige cómo pagó el cliente.',
+    totalLabel: 'Total',
+    totalPlaceholder: '0.00',
+    customerLabel: 'Cliente',
+    unidentifiedCustomerLabel: 'Sin identificar',
+    changeCustomerButton: 'Elegir cliente',
+    newCustomerButton: 'Nuevo cliente',
+    useUnidentifiedButton: 'Sin identificar',
+    cancelCustomerEditButton: 'Listo',
+    methodQuestion: '¿Cómo pagó?',
+    referenceLabel: 'Número de operación',
+    referencePlaceholder: 'Ej. 123456',
+    referenceRequiredHint: 'Ingresa el número de operación para continuar.',
+    confirmMethodPrefix: 'Confirmar cobro en',
+    submittingButton: 'Guardando cobro...',
+    bankingLawPrefix: 'Para montos desde',
+    bankingLawSuffix: 'el pago debe ir por banco, Yape, Plin o tarjeta.',
+    whyLinkLabel: '¿Por qué?',
+    bankingLawDialogTitle: '¿Por qué no puedes cobrar en efectivo este monto?',
+    bankingLawDialogBody:
+      'En el Perú, la ley exige usar un medio del sistema financiero (Yape, Plin, tarjeta, transferencia o depósito) cuando la venta llega o supera el tope vigente.',
+    unidentifiedPrefix: 'Para boletas desde',
+    unidentifiedSuffix: 'elige o registra un cliente con DNI o RUC.',
+    unidentifiedDialogTitle: '¿Por qué necesitas identificar al cliente?',
+    unidentifiedDialogBody:
+      'Para ventas desde el tope vigente de SUNAT, la boleta debe llevar el DNI o RUC del comprador.',
+    unidentifiedActionButton: 'Elegir o registrar cliente',
+    closeDialogButton: 'Entendido',
+    networkErrorMessage:
+      'El pago no se guardó. Puedes reintentar tranquilo: no se va a cobrar dos veces.',
+    retryButton: 'Reintentar cobro',
+    successPrefix: 'Listo. Cobraste',
+    successConnector: 'en',
+    viewBoletaButton: 'Ver boleta',
+    viewFacturaButton: 'Ver factura',
+    newSaleButton: 'Nueva venta',
+    missingSetupTitle: 'Falta completar una configuración para cobrar',
+    missingCashBoxMessage: 'Te falta crear tu caja para poder cobrar.',
+    missingSeriesMessage: 'Te falta configurar una serie automática activa para boletas.',
+    goToAccountsButton: 'Crear caja',
+    goToVouchersButton: 'Configurar series',
+    askAdminMessage: 'Pídele al administrador crear la caja o serie antes de cobrar.',
+    missingMethodAccountSuffix: 'Falta crear una cuenta compatible en Cajas y bancos.',
+    deferredCreditBadge: 'Próximamente (ventas al crédito)',
+    readOnlyCannotCollectTitle: 'No puedes cobrar con este perfil',
+    readOnlyCannotCollectDescription:
+      'Tu perfil actual de Contador es de solo lectura. Puedes revisar las ventas y movimientos desde el menú.',
+    inlineCustomerSaveLabel: 'Usar este cliente',
+  },
+  paymentMethodsConfig: {
+    stepTitle: '¿Cómo cobras en tu negocio?',
+    stepSubtitle:
+      'Activa las formas de pago que aceptas y pon primero las que más usas para cobrar más rápido.',
+    wizardHint:
+      'El botón más usado aparece primero al cobrar. Si cambias el nombre en pantalla, el código oficial interno se mantiene intacto.',
+    activeLabel: 'Activa',
+    requiresReferenceLabel: 'Pedir número de operación',
+    labelOverrideLabel: 'Nombre en pantalla (opcional)',
+    labelOverridePlaceholder: 'Ej. Yape del negocio',
+    moveUpLabel: 'Subir',
+    moveDownLabel: 'Bajar',
+    saveButton: 'Guardar formas de pago',
+    savingButton: 'Guardando...',
+    saveSuccess: 'Listo, guardamos el orden y las formas de pago.',
+    deferredNotice: 'El botón Fiado en cuotas se habilitará en una próxima etapa.',
+    compatibleAccountPrefix: 'Cuenta destino:',
+    noCompatibleAccountWarning: 'Sin cuenta compatible activa en Cajas y bancos.',
+  },
+  salePayments: {
+    sectionTitle: 'Cobros registrados',
+    empty: 'Esta venta aún no tiene cobros registrados.',
+    collectRemainingButton: 'Registrar cobro',
+    pendingBalanceLabel: 'Pendiente por cobrar',
+    settledTotalLabel: 'Total cobrado',
+    referencePrefix: 'Op.',
+    reverseButton: 'Revertir cobro',
+    reverseDialogTitle: 'Revertir cobro',
+    reverseDialogDescription:
+      'El cobro quedará marcado como Revertido y se registrará la salida contraria en la cuenta sin borrar el historial.',
+    reverseReasonLabel: 'Motivo de la reversión (opcional)',
+    reverseReasonPlaceholder: 'Ej. Error al elegir el medio de pago o monto equivocado',
+    confirmReverseButton: 'Confirmar reversión',
+    reversingButton: 'Revirtiendo...',
+    reverseSuccess: 'Listo, el cobro quedó revertido y el saldo de la cuenta se actualizó.',
+    collectSuccess: 'Listo, registramos el cobro.',
   },
 } as const;

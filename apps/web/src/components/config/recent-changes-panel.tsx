@@ -23,6 +23,7 @@ const ENTITY_LABELS: Record<string, string> = {
   voucher_series: 'Serie de comprobante',
   tax_rate: 'Tasa de IGV',
   legal_threshold: 'Tope legal',
+  payment_method_configs: 'Formas de pago',
 };
 
 const FIELD_LABELS: Record<string, string> = {
@@ -58,6 +59,17 @@ const FIELD_LABELS: Record<string, string> = {
 };
 
 function formatChangeSummary(item: ConfigAuditLogItem): string[] {
+  if (Array.isArray(item.changes.after)) {
+    const enabledCount = item.changes.after.filter(
+      (entry) =>
+        typeof entry === 'object' &&
+        entry !== null &&
+        'isEnabled' in entry &&
+        entry.isEnabled === true,
+    ).length;
+    return [`Formas de pago activas: ${enabledCount}`];
+  }
+
   const after = asRecord(item.changes.after);
   const before = asRecord(item.changes.before);
   if (!after) {

@@ -1,5 +1,6 @@
 import { pathToFileURL } from 'node:url';
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
+import { DEFAULT_PAYMENT_METHOD_CONFIGS } from '@gestion-comercial/domain';
 import { betterAuth } from 'better-auth';
 import { bearer, organization } from 'better-auth/plugins';
 import { and, eq } from 'drizzle-orm';
@@ -232,6 +233,35 @@ async function ensureNationalLegalThresholds(
   }
 }
 
+async function ensurePaymentMethodConfigs(
+  db: ReturnType<typeof createDb>['db'],
+  organizationId: string,
+): Promise<void> {
+  const existing = await db
+    .select({ method: schema.paymentMethodConfigs.method })
+    .from(schema.paymentMethodConfigs)
+    .where(eq(schema.paymentMethodConfigs.organizationId, organizationId));
+
+  const existingSet = new Set(existing.map((row) => row.method));
+  const missing = DEFAULT_PAYMENT_METHOD_CONFIGS.filter((cfg) => !existingSet.has(cfg.method));
+
+  if (missing.length > 0) {
+    await db
+      .insert(schema.paymentMethodConfigs)
+      .values(
+        missing.map((cfg) => ({
+          organizationId,
+          method: cfg.method,
+          isEnabled: cfg.isEnabled,
+          displayOrder: cfg.displayOrder,
+          requiresReference: cfg.requiresReference,
+          labelOverride: cfg.labelOverride,
+        })),
+      )
+      .onConflictDoNothing();
+  }
+}
+
 export async function seedDatabase(adminConnectionString: string): Promise<SeedResult> {
   const { pool, db } = createDb(adminConnectionString);
 
@@ -307,6 +337,8 @@ export async function seedDatabase(adminConnectionString: string): Promise<SeedR
 
     await ensureNationalTaxRates(db, adminA.id);
     await ensureNationalLegalThresholds(db, adminA.id);
+    await ensurePaymentMethodConfigs(db, orgA.id);
+    await ensurePaymentMethodConfigs(db, orgB.id);
 
     return {
       orgA,

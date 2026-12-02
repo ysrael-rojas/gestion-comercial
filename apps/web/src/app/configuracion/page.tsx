@@ -2,7 +2,7 @@
 
 import { UI_COPY } from '@gestion-comercial/copy';
 import { Card } from '@gestion-comercial/ui-web';
-import { ArrowRight, Building, FileText, Percent, Wallet } from 'lucide-react';
+import { ArrowRight, Building, CreditCard, FileText, Percent, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { ConfigLayout } from '../../components/config/config-layout';
 import { RecentChangesPanel } from '../../components/config/recent-changes-panel';
@@ -19,6 +19,12 @@ const SECTIONS = [
     title: UI_COPY.nav.accounts,
     description: UI_COPY.config.overview.accountsDescription,
     icon: Wallet,
+  },
+  {
+    href: '/configuracion/formas-de-pago',
+    title: UI_COPY.nav.paymentMethods,
+    description: UI_COPY.config.overview.paymentMethodsDescription,
+    icon: CreditCard,
   },
   {
     href: '/configuracion/comprobantes',

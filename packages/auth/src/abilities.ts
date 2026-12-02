@@ -1,7 +1,15 @@
 import { AbilityBuilder, createMongoAbility, type MongoAbility } from '@casl/ability';
 import type { AppRole } from './roles.js';
 
-export type AppAction = 'manage' | 'create' | 'read' | 'update' | 'delete' | 'void' | 'export';
+export type AppAction =
+  | 'manage'
+  | 'create'
+  | 'read'
+  | 'update'
+  | 'delete'
+  | 'void'
+  | 'reverse'
+  | 'export';
 
 export type AppSubject =
   | 'all'
@@ -10,6 +18,7 @@ export type AppSubject =
   | 'TaxRate'
   | 'LegalThreshold'
   | 'ConfigAuditLog'
+  | 'PaymentMethodConfig'
   | 'Account'
   | 'LedgerEntry'
   | 'CashSession'
@@ -19,6 +28,7 @@ export type AppSubject =
   | 'HistoricalSale'
   | 'Purchase'
   | 'Payment'
+  | 'PaymentObligation'
   | 'Report'
   | 'User';
 
@@ -38,17 +48,23 @@ export function defineAbilityFor(ctx: AbilityContext): AppAbility {
       can('manage', 'all');
       break;
     case 'cashier':
-      can(['read', 'create', 'update'], ['CashSession', 'Payment', 'Counterparty', 'Sale']);
+      can(
+        ['read', 'create', 'update'],
+        ['CashSession', 'Payment', 'PaymentObligation', 'Counterparty', 'Sale'],
+      );
       can(['read', 'create'], 'HistoricalSale');
-      can('read', ['Account', 'LedgerEntry', 'Purchase', 'Report']);
+      can('read', ['Account', 'LedgerEntry', 'Purchase', 'Report', 'PaymentMethodConfig']);
       can('create', 'LedgerEntry');
       cannot('void', 'all');
+      cannot('reverse', 'all');
       cannot('create', 'CashAdjustment');
       break;
     case 'seller':
       can(['create', 'read'], 'Sale');
       can(['create', 'read'], 'Counterparty');
-      can(['create', 'read'], 'Payment');
+      can(['create', 'read'], ['Payment', 'PaymentObligation']);
+      can('read', 'PaymentMethodConfig');
+      cannot('reverse', 'all');
       break;
     case 'accountant':
       can('read', 'all');

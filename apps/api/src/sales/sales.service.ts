@@ -17,6 +17,7 @@ import {
   legalThresholds,
   type OrganizationTx,
   organizations,
+  payments,
   type SaleRow,
   sales,
   taxRates,
@@ -631,6 +632,24 @@ export class SalesService {
         throw new ConflictException('Este comprobante ya fue anulado anteriormente.');
       }
 
+      const [activePayment] = await tx
+        .select({ id: payments.id })
+        .from(payments)
+        .where(
+          and(
+            eq(payments.organizationId, tenant.organizationId),
+            eq(payments.saleId, existing.id),
+            eq(payments.status, 'settled'),
+          ),
+        )
+        .limit(1);
+
+      if (activePayment) {
+        throw new ConflictException(
+          'Primero revierte los cobros de esta venta antes de anular el comprobante.',
+        );
+      }
+
       const trimmedReason = body.reason?.trim();
       const nextNotes = trimmedReason
         ? existing.notes
@@ -883,7 +902,7 @@ export class SalesService {
   }
 }
 
-function mapSaleRow(
+export function mapSaleRow(
   row: SaleRow,
   counterpartyRow: CounterpartyRow | null,
   createdByName: string | null | undefined,

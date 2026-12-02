@@ -14,6 +14,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { accounts } from './accounts.js';
 import { organizations } from './organizations.js';
+import { payments } from './payments.js';
 
 export const ledgerDirectionEnum = pgEnum('ledger_direction', ['in', 'out']);
 
@@ -41,7 +42,7 @@ export const ledgerEntries = pgTable(
     occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull(),
     businessDate: date('business_date', { mode: 'string' }).notNull(),
     sourceType: ledgerSourceTypeEnum('source_type').notNull(),
-    sourcePaymentId: uuid('source_payment_id'),
+    sourcePaymentId: uuid('source_payment_id').references(() => payments.id),
     sourceCashSessionId: uuid('source_cash_session_id'),
     sourceAdjustmentId: uuid('source_adjustment_id'),
     idempotencyKey: text('idempotency_key').notNull(),

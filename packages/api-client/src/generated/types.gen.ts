@@ -2815,3 +2815,906 @@ export type VoidSaleResponses = {
 };
 
 export type VoidSaleResponse = VoidSaleResponses[keyof VoidSaleResponses];
+
+export type GetPaymentMethodsConfigData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/config/payment-methods';
+};
+
+export type GetPaymentMethodsConfigErrors = {
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type GetPaymentMethodsConfigError = GetPaymentMethodsConfigErrors[keyof GetPaymentMethodsConfigErrors];
+
+export type GetPaymentMethodsConfigResponses = {
+    /**
+     * Formas de pago configuradas y topes legales
+     */
+    200: {
+        items: Array<{
+            id: string;
+            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+            defaultLabel: string;
+            effectiveLabel: string;
+            isEnabled: boolean;
+            displayOrder: number;
+            requiresReference: boolean;
+            labelOverride: string | null;
+            isCash: boolean;
+            isBankingLawCompliant: boolean;
+            isCreditDeferred: boolean;
+            hasCompatibleAccount: boolean;
+            compatibleAccountName: string | null;
+        }>;
+        thresholds: {
+            bankingLawPen: {
+                id: string;
+                kind: 'banking_law' | 'unidentified_boleta';
+                amount: string;
+                currency: 'PEN' | 'USD';
+                validFrom: string;
+                validTo: string | null;
+                legalReference: string | null;
+                isActive: boolean;
+                createdAt: string;
+            } | null;
+            bankingLawUsd: {
+                id: string;
+                kind: 'banking_law' | 'unidentified_boleta';
+                amount: string;
+                currency: 'PEN' | 'USD';
+                validFrom: string;
+                validTo: string | null;
+                legalReference: string | null;
+                isActive: boolean;
+                createdAt: string;
+            } | null;
+            unidentifiedBoletaPen: {
+                id: string;
+                kind: 'banking_law' | 'unidentified_boleta';
+                amount: string;
+                currency: 'PEN' | 'USD';
+                validFrom: string;
+                validTo: string | null;
+                legalReference: string | null;
+                isActive: boolean;
+                createdAt: string;
+            } | null;
+        };
+        setupStatus: {
+            hasActiveCashBox: boolean;
+            hasActiveBoletaSeries: boolean;
+            hasActiveFacturaSeries: boolean;
+        };
+        canEdit: boolean;
+    };
+};
+
+export type GetPaymentMethodsConfigResponse = GetPaymentMethodsConfigResponses[keyof GetPaymentMethodsConfigResponses];
+
+export type UpdatePaymentMethodsConfigData = {
+    body: {
+        items: Array<{
+            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+            isEnabled: boolean;
+            displayOrder: number;
+            requiresReference: boolean;
+            labelOverride?: string | null;
+        }>;
+        reason?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/config/payment-methods';
+};
+
+export type UpdatePaymentMethodsConfigErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type UpdatePaymentMethodsConfigError = UpdatePaymentMethodsConfigErrors[keyof UpdatePaymentMethodsConfigErrors];
+
+export type UpdatePaymentMethodsConfigResponses = {
+    /**
+     * Configuración de formas de pago actualizada
+     */
+    200: {
+        items: Array<{
+            id: string;
+            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+            defaultLabel: string;
+            effectiveLabel: string;
+            isEnabled: boolean;
+            displayOrder: number;
+            requiresReference: boolean;
+            labelOverride: string | null;
+            isCash: boolean;
+            isBankingLawCompliant: boolean;
+            isCreditDeferred: boolean;
+            hasCompatibleAccount: boolean;
+            compatibleAccountName: string | null;
+        }>;
+        thresholds: {
+            bankingLawPen: {
+                id: string;
+                kind: 'banking_law' | 'unidentified_boleta';
+                amount: string;
+                currency: 'PEN' | 'USD';
+                validFrom: string;
+                validTo: string | null;
+                legalReference: string | null;
+                isActive: boolean;
+                createdAt: string;
+            } | null;
+            bankingLawUsd: {
+                id: string;
+                kind: 'banking_law' | 'unidentified_boleta';
+                amount: string;
+                currency: 'PEN' | 'USD';
+                validFrom: string;
+                validTo: string | null;
+                legalReference: string | null;
+                isActive: boolean;
+                createdAt: string;
+            } | null;
+            unidentifiedBoletaPen: {
+                id: string;
+                kind: 'banking_law' | 'unidentified_boleta';
+                amount: string;
+                currency: 'PEN' | 'USD';
+                validFrom: string;
+                validTo: string | null;
+                legalReference: string | null;
+                isActive: boolean;
+                createdAt: string;
+            } | null;
+        };
+        setupStatus: {
+            hasActiveCashBox: boolean;
+            hasActiveBoletaSeries: boolean;
+            hasActiveFacturaSeries: boolean;
+        };
+        canEdit: boolean;
+    };
+};
+
+export type UpdatePaymentMethodsConfigResponse = UpdatePaymentMethodsConfigResponses[keyof UpdatePaymentMethodsConfigResponses];
+
+export type CollectSaleData = {
+    body: {
+        amount: string;
+        currency?: 'PEN' | 'USD';
+        exchangeRate?: string | null;
+        includesIgv?: boolean;
+        method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+        referenceNumber?: string | null;
+        counterpartyId?: string | null;
+        customer?: {
+            documentType: '0' | '1' | '4' | '6' | '7';
+            documentNumber: string;
+            legalName: string;
+            tradeName?: string | null;
+            phone?: string | null;
+        } | null;
+        accountId?: string;
+        note?: string | null;
+    };
+    headers: {
+        'idempotency-key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/sales/collect';
+};
+
+export type CollectSaleErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type CollectSaleError = CollectSaleErrors[keyof CollectSaleErrors];
+
+export type CollectSaleResponses = {
+    /**
+     * Venta cobrada y registrada
+     */
+    201: {
+        sale: {
+            id: string;
+            organizationId: string;
+            voucherType: '12' | '01' | '03' | '07' | '08';
+            series: string | null;
+            correlativo: number | null;
+            voucherNumber: string | null;
+            issueDate: string;
+            counterpartyId: string | null;
+            counterparty: {
+                id: string;
+                documentType: '0' | '1' | '4' | '6' | '7';
+                documentNumber: string;
+                legalName: string;
+                tradeName: string | null;
+            } | null;
+            currency: 'PEN' | 'USD';
+            exchangeRate: string | null;
+            subtotal: string;
+            discountAmount: string;
+            igvRate: string;
+            igvAmount: string;
+            otherTaxesAmount: string;
+            total: string;
+            totalPen: string;
+            status: 'draft' | 'confirmed' | 'voided';
+            notes: string | null;
+            origin: 'this_system' | 'external';
+            sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+            updatedAt: string | null;
+            updatedBy: string | null;
+        };
+        obligation: {
+            id: string;
+            organizationId: string;
+            kind: 'receivable' | 'payable';
+            saleId: string | null;
+            purchaseId: string | null;
+            dueDate: string;
+            expectedAmount: string;
+            settledAmount: string;
+            remainingAmount: string;
+            status: 'pending' | 'partial' | 'settled';
+            createdAt: string;
+            createdBy: string;
+        };
+        payment: {
+            id: string;
+            organizationId: string;
+            direction: 'in' | 'out';
+            kind: 'sale' | 'purchase';
+            saleId: string | null;
+            purchaseId: string | null;
+            accountId: string;
+            accountName: string;
+            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+            methodLabel: string;
+            referenceNumber: string | null;
+            amount: string;
+            currency: 'PEN' | 'USD';
+            exchangeRate: string | null;
+            paymentDate: string;
+            status: 'settled' | 'reversed';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        };
+        allocation: {
+            id: string;
+            organizationId: string;
+            paymentId: string;
+            obligationId: string;
+            allocatedAmount: string;
+            createdAt: string;
+        };
+        ledgerEntry: {
+            id: string;
+            organizationId: string;
+            accountId: string;
+            accountName: string;
+            accountKind: 'cash_box' | 'bank' | 'wallet' | 'card';
+            direction: 'in' | 'out';
+            amount: string;
+            currency: 'PEN' | 'USD';
+            occurredAt: string;
+            businessDate: string;
+            sourceType: 'payment' | 'cash_session' | 'adjustment' | 'manual';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        };
+    };
+};
+
+export type CollectSaleResponse = CollectSaleResponses[keyof CollectSaleResponses];
+
+export type ListPaymentsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        saleId?: string;
+        status?: 'settled' | 'reversed';
+        limit?: number;
+        cursor?: string;
+    };
+    url: '/api/v1/payments';
+};
+
+export type ListPaymentsErrors = {
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type ListPaymentsError = ListPaymentsErrors[keyof ListPaymentsErrors];
+
+export type ListPaymentsResponses = {
+    /**
+     * Listado de cobros
+     */
+    200: {
+        items: Array<{
+            id: string;
+            organizationId: string;
+            direction: 'in' | 'out';
+            kind: 'sale' | 'purchase';
+            saleId: string | null;
+            purchaseId: string | null;
+            accountId: string;
+            accountName: string;
+            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+            methodLabel: string;
+            referenceNumber: string | null;
+            amount: string;
+            currency: 'PEN' | 'USD';
+            exchangeRate: string | null;
+            paymentDate: string;
+            status: 'settled' | 'reversed';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        }>;
+        nextCursor: string | null;
+    };
+};
+
+export type ListPaymentsResponse = ListPaymentsResponses[keyof ListPaymentsResponses];
+
+export type CreatePaymentData = {
+    body: {
+        saleId: string;
+        method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+        amount: string;
+        referenceNumber?: string | null;
+        accountId?: string;
+        note?: string | null;
+    };
+    headers: {
+        'idempotency-key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/payments';
+};
+
+export type CreatePaymentErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Venta no encontrada
+     */
+    404: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type CreatePaymentError = CreatePaymentErrors[keyof CreatePaymentErrors];
+
+export type CreatePaymentResponses = {
+    /**
+     * Cobro registrado
+     */
+    201: {
+        payment: {
+            id: string;
+            organizationId: string;
+            direction: 'in' | 'out';
+            kind: 'sale' | 'purchase';
+            saleId: string | null;
+            purchaseId: string | null;
+            accountId: string;
+            accountName: string;
+            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+            methodLabel: string;
+            referenceNumber: string | null;
+            amount: string;
+            currency: 'PEN' | 'USD';
+            exchangeRate: string | null;
+            paymentDate: string;
+            status: 'settled' | 'reversed';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        };
+        obligation: {
+            id: string;
+            organizationId: string;
+            kind: 'receivable' | 'payable';
+            saleId: string | null;
+            purchaseId: string | null;
+            dueDate: string;
+            expectedAmount: string;
+            settledAmount: string;
+            remainingAmount: string;
+            status: 'pending' | 'partial' | 'settled';
+            createdAt: string;
+            createdBy: string;
+        };
+        allocation: {
+            id: string;
+            organizationId: string;
+            paymentId: string;
+            obligationId: string;
+            allocatedAmount: string;
+            createdAt: string;
+        };
+        ledgerEntry: {
+            id: string;
+            organizationId: string;
+            accountId: string;
+            accountName: string;
+            accountKind: 'cash_box' | 'bank' | 'wallet' | 'card';
+            direction: 'in' | 'out';
+            amount: string;
+            currency: 'PEN' | 'USD';
+            occurredAt: string;
+            businessDate: string;
+            sourceType: 'payment' | 'cash_session' | 'adjustment' | 'manual';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        };
+    };
+};
+
+export type CreatePaymentResponse = CreatePaymentResponses[keyof CreatePaymentResponses];
+
+export type ReversePaymentData = {
+    body?: {
+        reason?: string;
+    };
+    headers: {
+        'idempotency-key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/payments/{id}/reverse';
+};
+
+export type ReversePaymentErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Cobro no encontrado
+     */
+    404: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type ReversePaymentError = ReversePaymentErrors[keyof ReversePaymentErrors];
+
+export type ReversePaymentResponses = {
+    /**
+     * Cobro revertido
+     */
+    200: {
+        payment: {
+            id: string;
+            organizationId: string;
+            direction: 'in' | 'out';
+            kind: 'sale' | 'purchase';
+            saleId: string | null;
+            purchaseId: string | null;
+            accountId: string;
+            accountName: string;
+            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+            methodLabel: string;
+            referenceNumber: string | null;
+            amount: string;
+            currency: 'PEN' | 'USD';
+            exchangeRate: string | null;
+            paymentDate: string;
+            status: 'settled' | 'reversed';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        };
+        obligation: {
+            id: string;
+            organizationId: string;
+            kind: 'receivable' | 'payable';
+            saleId: string | null;
+            purchaseId: string | null;
+            dueDate: string;
+            expectedAmount: string;
+            settledAmount: string;
+            remainingAmount: string;
+            status: 'pending' | 'partial' | 'settled';
+            createdAt: string;
+            createdBy: string;
+        };
+        ledgerEntry: {
+            id: string;
+            organizationId: string;
+            accountId: string;
+            accountName: string;
+            accountKind: 'cash_box' | 'bank' | 'wallet' | 'card';
+            direction: 'in' | 'out';
+            amount: string;
+            currency: 'PEN' | 'USD';
+            occurredAt: string;
+            businessDate: string;
+            sourceType: 'payment' | 'cash_session' | 'adjustment' | 'manual';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        };
+    };
+};
+
+export type ReversePaymentResponse = ReversePaymentResponses[keyof ReversePaymentResponses];
+
+export type GetSellerTodayData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/seller/today';
+};
+
+export type GetSellerTodayErrors = {
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type GetSellerTodayError = GetSellerTodayErrors[keyof GetSellerTodayErrors];
+
+export type GetSellerTodayResponses = {
+    /**
+     * Resumen del día del vendedor
+     */
+    200: {
+        businessDate: string;
+        asOf: string;
+        hoyCobrePen: string;
+        salesCountToday: number;
+        recentSales: Array<{
+            id: string;
+            voucherType: '12' | '01' | '03' | '07' | '08';
+            voucherNumber: string | null;
+            customerName: string;
+            total: string;
+            currency: 'PEN' | 'USD';
+            totalPen: string;
+            status: 'draft' | 'confirmed' | 'voided';
+            paymentStatus: 'paid' | 'partial' | 'pending' | 'reversed' | 'voided';
+            paymentMethodLabel: string | null;
+            createdAt: string;
+        }>;
+    };
+};
+
+export type GetSellerTodayResponse = GetSellerTodayResponses[keyof GetSellerTodayResponses];

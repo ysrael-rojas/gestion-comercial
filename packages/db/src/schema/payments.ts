@@ -1,0 +1,80 @@
+import { sql } from 'drizzle-orm';
+import {
+  char,
+  check,
+  date,
+  index,
+  numeric,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { accounts } from './accounts.js';
+import { organizations } from './organizations.js';
+import { paymentMethodEnum } from './payment-method-configs.js';
+import { sales } from './sales.js';
+
+export const paymentDirectionEnum = pgEnum('payment_direction', ['in', 'out']);
+
+export const paymentKindEnum = pgEnum('payment_kind', ['sale', 'purchase']);
+
+export const paymentStatusEnum = pgEnum('payment_status', ['settled', 'reversed']);
+
+// Append-only en importes/referencias; únicamente `status` puede pasar de 'settled' a 'reversed'.
+export const payments = pgTable(
+  'payments',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id),
+    direction: paymentDirectionEnum('direction').notNull(),
+    kind: paymentKindEnum('kind').notNull(),
+    saleId: uuid('sale_id').references(() => sales.id),
+    purchaseId: uuid('purchase_id'),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => accounts.id),
+    method: paymentMethodEnum('method').notNull(),
+    referenceNumber: text('reference_number'),
+    amount: numeric('amount', { precision: 16, scale: 2 }).notNull(),
+    currency: char('currency', { length: 3 }).notNull().default('PEN'),
+    exchangeRate: numeric('exchange_rate', { precision: 16, scale: 4 }),
+    paymentDate: date('payment_date', { mode: 'string' }).notNull(),
+    status: paymentStatusEnum('status').notNull().default('settled'),
+    idempotencyKey: text('idempotency_key').notNull(),
+    note: text('note'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdBy: uuid('created_by').notNull(),
+  },
+  (table) => [
+    unique('payments_org_idempotency_unique').on(table.organizationId, table.idempotencyKey),
+    index('payments_org_date_idx').on(table.organizationId, table.paymentDate.desc()),
+    index('payments_org_sale_idx').on(table.organizationId, table.saleId),
+    index('payments_org_creator_date_idx').on(
+      table.organizationId,
+      table.createdBy,
+      table.paymentDate.desc(),
+    ),
+    check(
+      'payments_exactly_one_doc_check',
+      sql`(${table.saleId} IS NULL) <> (${table.purchaseId} IS NULL)`,
+    ),
+    check('payments_amount_positive_check', sql`${table.amount} > 0`),
+    check('payments_currency_check', sql`${table.currency} IN ('PEN', 'USD')`),
+    check(
+      'payments_currency_exchange_rate_check',
+      sql`${table.currency} = 'PEN' OR ${table.exchangeRate} IS NOT NULL`,
+    ),
+    check(
+      'payments_exchange_rate_positive_check',
+      sql`${table.exchangeRate} IS NULL OR ${table.exchangeRate} > 0`,
+    ),
+  ],
+);
+
+export type PaymentRow = typeof payments.$inferSelect;
+export type NewPaymentRow = typeof payments.$inferInsert;

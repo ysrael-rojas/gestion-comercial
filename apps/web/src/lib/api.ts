@@ -2,10 +2,14 @@ import {
   type CheckSaleNumberData,
   type CheckSaleNumberResponse,
   type CloseVoucherSeriesData,
+  type CollectSaleData,
+  type CollectSaleResponse,
   type CreateAccountData,
   type CreateCounterpartyData,
   type CreateLedgerEntryData,
   type CreateLegalThresholdData,
+  type CreatePaymentData,
+  type CreatePaymentResponse,
   type CreateSaleData,
   type CreateSaleResponse,
   type CreateTaxRateData,
@@ -13,10 +17,12 @@ import {
   checkSaleNumber,
   client,
   closeVoucherSeries,
+  collectSale,
   createAccount,
   createCounterparty,
   createLedgerEntry,
   createLegalThreshold,
+  createPayment,
   createSale,
   createTaxRate,
   createVoucherSeries,
@@ -24,19 +30,24 @@ import {
   type GetMeErrors,
   type GetMeResponse,
   type GetOrganizationConfigResponse,
+  type GetPaymentMethodsConfigResponse,
   type GetSaleFormContextResponse,
   type GetSaleResponse,
+  type GetSellerTodayResponse,
   getCounterparty,
   getHealth,
   getMe,
   getOrganizationConfig,
+  getPaymentMethodsConfig,
   getSale,
   getSaleFormContext,
+  getSellerToday,
   type ListAccountsResponse,
   type ListConfigAuditLogResponse,
   type ListCounterpartiesResponse,
   type ListLedgerEntriesResponse,
   type ListLegalThresholdsResponse,
+  type ListPaymentsResponse,
   type ListSalesResponse,
   type ListVoucherSeriesResponse,
   listAccounts,
@@ -44,17 +55,22 @@ import {
   listCounterparties,
   listLedgerEntries,
   listLegalThresholds,
+  listPayments,
   listSales,
   listTaxRates,
   listVoucherSeries,
+  type ReversePaymentResponse,
+  reversePayment,
   revertConfigAuditLog,
   type UpdateAccountData,
   type UpdateCounterpartyData,
   type UpdateOrganizationConfigData,
+  type UpdatePaymentMethodsConfigData,
   type UpdateVoucherSeriesData,
   updateAccount,
   updateCounterparty,
   updateOrganizationConfig,
+  updatePaymentMethodsConfig,
   updateVoucherSeries,
   type VoidGapSaleData,
   voidGapSale,
@@ -74,6 +90,14 @@ export type CreateSaleResult = CreateSaleResponse;
 export type SaleNumberWarning = CreateSaleResponse['warnings'][number];
 export type CheckSaleNumberResult = CheckSaleNumberResponse;
 export type SaleFormContext = GetSaleFormContextResponse;
+export type PaymentMethodsConfig = GetPaymentMethodsConfigResponse;
+export type PaymentMethodConfigItem = GetPaymentMethodsConfigResponse['items'][number];
+export type CollectSaleResult = CollectSaleResponse;
+export type Payment = ListPaymentsResponse['items'][number];
+export type CreatePaymentResult = CreatePaymentResponse;
+export type ReversePaymentResult = ReversePaymentResponse;
+export type SellerToday = GetSellerTodayResponse;
+export type SellerTodaySaleItem = GetSellerTodayResponse['recentSales'][number];
 export type ProblemDetails = GetMeErrors[401];
 
 client.setConfig({
@@ -98,7 +122,7 @@ function unwrap<T>(result: { data?: T; error?: unknown; response?: Response }): 
     return result.data;
   }
 
-  const status = result.response?.status ?? 500;
+  const status = result.response ? result.response.status : 0;
   const problem =
     typeof result.error === 'object' && result.error !== null
       ? (result.error as ProblemDetails)
@@ -334,4 +358,84 @@ export async function voidSaleItem(id: string, reason?: string): Promise<Sale> {
       body: reason?.trim() ? { reason: reason.trim() } : {},
     }),
   );
+}
+
+export async function fetchPaymentMethodsConfig(): Promise<PaymentMethodsConfig> {
+  return unwrap(await getPaymentMethodsConfig({ client }));
+}
+
+export async function savePaymentMethodsConfig(
+  body: UpdatePaymentMethodsConfigData['body'],
+): Promise<PaymentMethodsConfig> {
+  return unwrap(await updatePaymentMethodsConfig({ client, body }));
+}
+
+export async function collectSaleItem(
+  idempotencyKey: string,
+  body: CollectSaleData['body'],
+): Promise<CollectSaleResult> {
+  return unwrap(
+    await collectSale({
+      client,
+      headers: {
+        'idempotency-key': idempotencyKey,
+      },
+      body,
+    }),
+  );
+}
+
+export async function fetchPayments(params?: {
+  saleId?: string;
+  status?: 'settled' | 'reversed';
+  limit?: number;
+  cursor?: string;
+}): Promise<ListPaymentsResponse> {
+  return unwrap(
+    await listPayments({
+      client,
+      query: {
+        saleId: params?.saleId,
+        status: params?.status,
+        limit: params?.limit ?? 25,
+        cursor: params?.cursor,
+      },
+    }),
+  );
+}
+
+export async function createPaymentItem(
+  idempotencyKey: string,
+  body: CreatePaymentData['body'],
+): Promise<CreatePaymentResult> {
+  return unwrap(
+    await createPayment({
+      client,
+      headers: {
+        'idempotency-key': idempotencyKey,
+      },
+      body,
+    }),
+  );
+}
+
+export async function reversePaymentItem(
+  id: string,
+  idempotencyKey: string,
+  reason?: string,
+): Promise<ReversePaymentResult> {
+  return unwrap(
+    await reversePayment({
+      client,
+      path: { id },
+      headers: {
+        'idempotency-key': idempotencyKey,
+      },
+      body: reason?.trim() ? { reason: reason.trim() } : {},
+    }),
+  );
+}
+
+export async function fetchSellerToday(): Promise<SellerToday> {
+  return unwrap(await getSellerToday({ client }));
 }

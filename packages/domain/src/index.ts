@@ -22,6 +22,23 @@ export {
   type MoneyRoundingMode,
 } from './money.js';
 export {
+  DEFAULT_BANKING_LAW_REFERENCE,
+  DEFAULT_BANKING_LAW_THRESHOLDS,
+  type EvaluateBankingLawInput,
+  type EvaluateBankingLawResult,
+  evaluateBankingLaw,
+  type LegalThresholdKind,
+  type LegalThresholdRuleInput,
+  resolveActiveLegalThreshold,
+} from './rules/banking-law.js';
+export {
+  DEFAULT_UNIDENTIFIED_BOLETA_REFERENCE,
+  DEFAULT_UNIDENTIFIED_BOLETA_THRESHOLD_PEN,
+  type EvaluateUnidentifiedBoletaInput,
+  type EvaluateUnidentifiedBoletaResult,
+  evaluateUnidentifiedBoleta,
+} from './rules/unidentified-boleta.js';
+export {
   assertValidCounterpartyDocument,
   COUNTERPARTY_DOCUMENT_TYPES,
   type CounterpartyDocumentType,
@@ -30,6 +47,30 @@ export {
   SUNAT_DOCUMENT_TYPES,
   type SunatDocumentTypeMetadata,
 } from './sunat/document-types.js';
+export {
+  DEFAULT_PAYMENT_METHOD_CONFIGS,
+  type DefaultPaymentMethodConfig,
+  getCompatibleAccountKinds,
+  getDefaultPaymentMethodLabel,
+  getEffectivePaymentMethodLabel,
+  isBankingLawCompliantMethod,
+  isCashPaymentMethod,
+  isCreditPaymentMethod,
+  OBLIGATION_KINDS,
+  OBLIGATION_STATUSES,
+  type ObligationKind,
+  type ObligationStatus,
+  PAYMENT_DIRECTIONS,
+  PAYMENT_KINDS,
+  PAYMENT_METHODS,
+  PAYMENT_STATUSES,
+  type PaymentDirection,
+  type PaymentKind,
+  type PaymentMethod,
+  type PaymentMethodMetadata,
+  type PaymentStatus,
+  SUNAT_PAYMENT_METHODS,
+} from './sunat/payment-methods.js';
 export {
   DOCUMENT_ORIGINS,
   DOCUMENT_STATUSES,

@@ -5,6 +5,7 @@ import { Alert, Badge, Button, Card } from '@gestion-comercial/ui-web';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeftRight,
+  Banknote,
   Building2,
   Home,
   LogOut,
@@ -25,6 +26,10 @@ export function canAccessConfig(role: MeResponse['role']): boolean {
 
 export function canAccessMovements(role: MeResponse['role']): boolean {
   return role === 'admin' || role === 'cashier' || role === 'accountant';
+}
+
+export function canCollectSales(role: MeResponse['role']): boolean {
+  return role === 'admin' || role === 'cashier' || role === 'seller';
 }
 
 interface AppShellProps {
@@ -99,8 +104,11 @@ export function AppShell({ children }: AppShellProps) {
 
   const showConfigLink = canAccessConfig(me.role);
   const showMovementsLink = canAccessMovements(me.role);
+  const showCollectLink = canCollectSales(me.role);
   const isHome = pathname === '/';
+  const isCollect = pathname.startsWith('/cobrar');
   const isSales = pathname.startsWith('/ventas');
+  const isSellerHomeMobileCompact = me.role === 'seller' && isHome;
   const isCustomers = pathname.startsWith('/clientes');
   const isSuppliers = pathname.startsWith('/proveedores');
   const isMovements = pathname.startsWith('/movimientos');
@@ -109,8 +117,8 @@ export function AppShell({ children }: AppShellProps) {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="sticky top-0 z-30 border-b border-border bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-start sm:gap-3">
             <Link
               href="/"
               className="inline-flex min-h-11 items-center gap-2.5 rounded-lg px-2 py-1 text-base font-bold tracking-tight text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring sm:text-lg"
@@ -126,9 +134,24 @@ export function AppShell({ children }: AppShellProps) {
                 <Badge variant="info">{ROLE_LABELS[me.role]}</Badge>
               </div>
             ) : null}
+            {isSellerHomeMobileCompact ? (
+              <Button
+                variant="outline"
+                onClick={handleLogout}
+                disabled={isLoggingOut}
+                className="text-sm sm:hidden"
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                <span>{UI_COPY.auth.logoutButton}</span>
+              </Button>
+            ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+          <div
+            className={`flex-wrap items-center gap-2 sm:justify-end ${
+              isSellerHomeMobileCompact ? 'hidden sm:flex' : 'flex'
+            }`}
+          >
             <nav aria-label="Navegación principal" className="flex flex-wrap items-center gap-2">
               <Link
                 href="/"
@@ -141,6 +164,20 @@ export function AppShell({ children }: AppShellProps) {
                 <Home className="h-4 w-4" aria-hidden="true" />
                 <span>{UI_COPY.nav.home}</span>
               </Link>
+
+              {showCollectLink ? (
+                <Link
+                  href="/cobrar"
+                  className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                    isCollect
+                      ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                      : 'border-border bg-card text-foreground hover:bg-muted'
+                  }`}
+                >
+                  <Banknote className="h-4 w-4" aria-hidden="true" />
+                  <span>{UI_COPY.nav.collect}</span>
+                </Link>
+              ) : null}
 
               <Link
                 href="/ventas"

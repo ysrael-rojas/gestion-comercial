@@ -483,6 +483,9 @@ function MovementsContent({ me }: { me: MeResponse }) {
                           <span className="text-sm font-bold text-foreground">
                             {entry.accountName}
                           </span>
+                          {entry.sourceType === 'payment' ? (
+                            <Badge variant="info">Cobro de venta</Badge>
+                          ) : null}
                         </div>
                         {entry.note ? (
                           <p className="mt-1 text-sm text-foreground">{entry.note}</p>

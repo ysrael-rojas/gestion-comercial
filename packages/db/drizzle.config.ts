@@ -13,6 +13,10 @@ export default defineConfig({
     './src/schema/ledger-entries.ts',
     './src/schema/counterparties.ts',
     './src/schema/sales.ts',
+    './src/schema/payment-method-configs.ts',
+    './src/schema/payment-obligations.ts',
+    './src/schema/payments.ts',
+    './src/schema/payment-allocations.ts',
   ],
   out: './drizzle',
   dbCredentials: {
