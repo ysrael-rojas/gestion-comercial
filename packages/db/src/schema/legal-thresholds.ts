@@ -14,6 +14,7 @@ import {
 export const legalThresholdKindEnum = pgEnum('legal_threshold_kind', [
   'banking_law',
   'unidentified_boleta',
+  'uit',
 ]);
 
 export const legalThresholds = pgTable(

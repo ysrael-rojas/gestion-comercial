@@ -9,6 +9,7 @@ import {
   Building2,
   CalendarClock,
   CreditCard,
+  FileBarChart2,
   Home,
   LogOut,
   ReceiptText,
@@ -54,6 +55,10 @@ export function canAccessReceivables(_role: MeResponse['role']): boolean {
 
 export function canAccessPayables(role: MeResponse['role']): boolean {
   return role === 'admin' || role === 'cashier' || role === 'accountant';
+}
+
+export function canAccessReports(role: MeResponse['role']): boolean {
+  return role === 'admin' || role === 'accountant';
 }
 
 export function getDefaultHomeRoute(role: MeResponse['role']): string {
@@ -136,6 +141,7 @@ export function AppShell({ children }: AppShellProps) {
   const showPayablesLink = canAccessPayables(me.role);
   const showPurchasesLink = canAccessPurchases(me.role);
   const showCashLink = canAccessCash(me.role);
+  const showReportsLink = canAccessReports(me.role);
   const showDashboardHome = canAccessDashboard(me.role);
   const homeHref = getDefaultHomeRoute(me.role);
   const homeLabel = showDashboardHome ? UI_COPY.nav.dashboard : UI_COPY.nav.home;
@@ -150,6 +156,7 @@ export function AppShell({ children }: AppShellProps) {
   const isCustomers = pathname.startsWith('/clientes');
   const isSuppliers = pathname.startsWith('/proveedores');
   const isMovements = pathname.startsWith('/movimientos');
+  const isReports = pathname.startsWith('/reportes');
   const isConfig = pathname.startsWith('/configuracion');
 
   return (
@@ -318,6 +325,20 @@ export function AppShell({ children }: AppShellProps) {
                 >
                   <Wallet className="h-4 w-4" aria-hidden="true" />
                   <span>{UI_COPY.nav.cashBox}</span>
+                </Link>
+              ) : null}
+
+              {showReportsLink ? (
+                <Link
+                  href="/reportes"
+                  className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                    isReports
+                      ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                      : 'border-border bg-card text-foreground hover:bg-muted'
+                  }`}
+                >
+                  <FileBarChart2 className="h-4 w-4" aria-hidden="true" />
+                  <span>{UI_COPY.nav.reports}</span>
                 </Link>
               ) : null}
 

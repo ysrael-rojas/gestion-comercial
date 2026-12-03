@@ -293,6 +293,7 @@ function TaxesAndThresholdsView({ readOnly }: { readOnly: boolean }) {
                     <option value="unidentified_boleta">
                       {LEGAL_THRESHOLD_LABELS.unidentified_boleta}
                     </option>
+                    <option value="uit">{LEGAL_THRESHOLD_LABELS.uit}</option>
                   </Select>
                 </div>
                 <div className="space-y-1">

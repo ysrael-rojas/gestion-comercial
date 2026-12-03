@@ -3,7 +3,7 @@ import { businessDate } from '../business-date.js';
 import { Money } from '../money.js';
 import { isBankingLawCompliantMethod, type PaymentMethod } from '../sunat/payment-methods.js';
 
-export type LegalThresholdKind = 'banking_law' | 'unidentified_boleta';
+export type LegalThresholdKind = 'banking_law' | 'unidentified_boleta' | 'uit';
 
 export interface LegalThresholdRuleInput {
   kind: LegalThresholdKind;

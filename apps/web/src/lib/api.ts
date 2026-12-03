@@ -47,6 +47,9 @@ import {
   type GetPaymentMethodsConfigResponse,
   type GetPurchaseFormContextResponse,
   type GetPurchaseResponse,
+  type GetReportData,
+  type GetReportJobStatusResponse,
+  type GetReportResponse,
   type GetSaleFormContextResponse,
   type GetSaleResponse,
   type GetSellerTodayResponse,
@@ -59,6 +62,8 @@ import {
   getPaymentMethodsConfig,
   getPurchase,
   getPurchaseFormContext,
+  getReport,
+  getReportJobStatus,
   getSale,
   getSaleFormContext,
   getSellerToday,
@@ -103,6 +108,9 @@ import {
   type ReversePaymentResponse,
   reversePayment,
   revertConfigAuditLog,
+  type StartReportExportData,
+  type StartReportExportResponse,
+  startReportExport,
   type UpdateAccountData,
   type UpdateCounterpartyData,
   type UpdateOrganizationConfigData,
@@ -715,4 +723,75 @@ export async function payObligationItem(
       body,
     }),
   );
+}
+
+export type ReportData = GetReportResponse;
+export type ReportTypeSlug = GetReportData['path']['reportType'];
+export type ReportDatePresetValue = NonNullable<GetReportData['query']>['preset'];
+export type StartReportExportResult = StartReportExportResponse;
+export type ReportJobStatusResult = GetReportJobStatusResponse;
+
+export async function fetchReport(
+  reportType: ReportTypeSlug,
+  query?: GetReportData['query'],
+): Promise<ReportData> {
+  return unwrap(
+    await getReport({
+      client,
+      path: { reportType },
+      query,
+    }),
+  );
+}
+
+export async function startReportExportJob(
+  reportType: ReportTypeSlug,
+  body: StartReportExportData['body'],
+): Promise<StartReportExportResult> {
+  return unwrap(
+    await startReportExport({
+      client,
+      path: { reportType },
+      body,
+    }),
+  );
+}
+
+export async function fetchReportJobStatus(jobId: string): Promise<ReportJobStatusResult> {
+  return unwrap(
+    await getReportJobStatus({
+      client,
+      path: { jobId },
+    }),
+  );
+}
+
+export async function downloadReportJobFile(
+  jobId: string,
+  fallbackFileName: string,
+): Promise<{ blob: Blob; fileName: string }> {
+  const response = await fetch(`/api/v1/reports/jobs/${encodeURIComponent(jobId)}/download`, {
+    method: 'GET',
+    credentials: 'include',
+  });
+
+  if (!response.ok) {
+    let problem: ProblemDetails | undefined;
+    try {
+      problem = (await response.json()) as ProblemDetails;
+    } catch {
+      problem = undefined;
+    }
+    throw new ApiError(
+      problem?.detail ?? problem?.title ?? 'No pudimos descargar el archivo del reporte.',
+      response.status,
+      problem,
+    );
+  }
+
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const match = /filename="?([^";]+)"?/i.exec(disposition);
+  const fileName = match?.[1] ?? fallbackFileName;
+  const blob = await response.blob();
+  return { blob, fileName };
 }

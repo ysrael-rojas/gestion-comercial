@@ -13,7 +13,7 @@ export const TaxRegimeSchema = z.enum(['nrus', 'rer', 'mype_tributario', 'genera
 export const VoucherTypeSchema = z.enum(VOUCHER_TYPES);
 export const NumberingModeSchema = z.enum(NUMBERING_MODES);
 export const TaxKindSchema = z.enum(['igv']);
-export const LegalThresholdKindSchema = z.enum(['banking_law', 'unidentified_boleta']);
+export const LegalThresholdKindSchema = z.enum(['banking_law', 'unidentified_boleta', 'uit']);
 export const AuditActionSchema = z.enum(['create', 'update', 'delete', 'revert']);
 
 export const IsoDateSchema = z

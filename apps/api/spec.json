@@ -3328,7 +3328,8 @@
                             "type": "string",
                             "enum": [
                               "banking_law",
-                              "unidentified_boleta"
+                              "unidentified_boleta",
+                              "uit"
                             ]
                           },
                           "amount": {
@@ -3537,7 +3538,8 @@
                     "type": "string",
                     "enum": [
                       "banking_law",
-                      "unidentified_boleta"
+                      "unidentified_boleta",
+                      "uit"
                     ]
                   },
                   "amount": {
@@ -3589,7 +3591,8 @@
                       "type": "string",
                       "enum": [
                         "banking_law",
-                        "unidentified_boleta"
+                        "unidentified_boleta",
+                        "uit"
                       ]
                     },
                     "amount": {
@@ -11894,7 +11897,8 @@
                                   "type": "string",
                                   "enum": [
                                     "banking_law",
-                                    "unidentified_boleta"
+                                    "unidentified_boleta",
+                                    "uit"
                                   ]
                                 },
                                 "amount": {
@@ -11967,7 +11971,8 @@
                                   "type": "string",
                                   "enum": [
                                     "banking_law",
-                                    "unidentified_boleta"
+                                    "unidentified_boleta",
+                                    "uit"
                                   ]
                                 },
                                 "amount": {
@@ -12040,7 +12045,8 @@
                                   "type": "string",
                                   "enum": [
                                     "banking_law",
-                                    "unidentified_boleta"
+                                    "unidentified_boleta",
+                                    "uit"
                                   ]
                                 },
                                 "amount": {
@@ -12460,7 +12466,8 @@
                                   "type": "string",
                                   "enum": [
                                     "banking_law",
-                                    "unidentified_boleta"
+                                    "unidentified_boleta",
+                                    "uit"
                                   ]
                                 },
                                 "amount": {
@@ -12533,7 +12540,8 @@
                                   "type": "string",
                                   "enum": [
                                     "banking_law",
-                                    "unidentified_boleta"
+                                    "unidentified_boleta",
+                                    "uit"
                                   ]
                                 },
                                 "amount": {
@@ -12606,7 +12614,8 @@
                                   "type": "string",
                                   "enum": [
                                     "banking_law",
-                                    "unidentified_boleta"
+                                    "unidentified_boleta",
+                                    "uit"
                                   ]
                                 },
                                 "amount": {
@@ -27010,6 +27019,3508 @@
           },
           "404": {
             "description": "Cuota no encontrada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "openSessionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto con el estado actual",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "openSessionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/{reportType}": {
+      "get": {
+        "operationId": "getReport",
+        "tags": [
+          "Reportes"
+        ],
+        "summary": "Obtener datos estructurados de uno de los 9 reportes fijos para un rango de fechas",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reportType",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "cash-today",
+                "cash-flow",
+                "receivables-aging",
+                "payables-aging",
+                "sales-period",
+                "purchases-period",
+                "igv-monthly",
+                "rent-advance",
+                "income-statement"
+              ]
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "preset",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "today",
+                "yesterday",
+                "this_month",
+                "last_month",
+                "custom"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Datos estructurados del reporte",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "subtitle": {
+                          "type": "string"
+                        },
+                        "recommendedFormat": {
+                          "type": "string",
+                          "enum": [
+                            "pdf",
+                            "xlsx"
+                          ]
+                        },
+                        "organizationName": {
+                          "type": "string"
+                        },
+                        "organizationRuc": {
+                          "type": "string"
+                        },
+                        "generatedAt": {
+                          "type": "string"
+                        },
+                        "preset": {
+                          "type": "string",
+                          "enum": [
+                            "today",
+                            "yesterday",
+                            "this_month",
+                            "last_month",
+                            "custom"
+                          ]
+                        },
+                        "from": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "hasData": {
+                          "type": "boolean"
+                        },
+                        "reportType": {
+                          "type": "string",
+                          "const": "cash-today"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "const": "PEN"
+                        },
+                        "totalInPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "totalOutPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "netChangePen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "closingBalancePen": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "sessions": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "accountName": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "open",
+                                  "closed"
+                                ]
+                              },
+                              "openedAt": {
+                                "type": "string"
+                              },
+                              "openedByName": {
+                                "type": "string"
+                              },
+                              "closedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "closedByName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "openingAmount": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "expectedAmount": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "countedAmount": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "differenceAmount": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "closingNote": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "accountName",
+                              "status",
+                              "openedAt",
+                              "openedByName",
+                              "closedAt",
+                              "closedByName",
+                              "openingAmount",
+                              "expectedAmount",
+                              "countedAmount",
+                              "differenceAmount",
+                              "closingNote"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "movements": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "occurredAt": {
+                                "type": "string"
+                              },
+                              "businessDate": {
+                                "type": "string",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                              },
+                              "accountName": {
+                                "type": "string"
+                              },
+                              "direction": {
+                                "type": "string",
+                                "enum": [
+                                  "in",
+                                  "out"
+                                ]
+                              },
+                              "directionLabel": {
+                                "type": "string"
+                              },
+                              "methodLabel": {
+                                "type": "string"
+                              },
+                              "actorName": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": "string"
+                              },
+                              "amountPen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "occurredAt",
+                              "businessDate",
+                              "accountName",
+                              "direction",
+                              "directionLabel",
+                              "methodLabel",
+                              "actorName",
+                              "description",
+                              "amountPen"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "subtitle",
+                        "recommendedFormat",
+                        "organizationName",
+                        "organizationRuc",
+                        "generatedAt",
+                        "preset",
+                        "from",
+                        "to",
+                        "hasData",
+                        "reportType",
+                        "currency",
+                        "totalInPen",
+                        "totalOutPen",
+                        "netChangePen",
+                        "closingBalancePen",
+                        "sessions",
+                        "movements"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "subtitle": {
+                          "type": "string"
+                        },
+                        "recommendedFormat": {
+                          "type": "string",
+                          "enum": [
+                            "pdf",
+                            "xlsx"
+                          ]
+                        },
+                        "organizationName": {
+                          "type": "string"
+                        },
+                        "organizationRuc": {
+                          "type": "string"
+                        },
+                        "generatedAt": {
+                          "type": "string"
+                        },
+                        "preset": {
+                          "type": "string",
+                          "enum": [
+                            "today",
+                            "yesterday",
+                            "this_month",
+                            "last_month",
+                            "custom"
+                          ]
+                        },
+                        "from": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "hasData": {
+                          "type": "boolean"
+                        },
+                        "reportType": {
+                          "type": "string",
+                          "const": "cash-flow"
+                        },
+                        "totalInPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "totalOutPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "netFlowPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "totalInUsd": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "totalOutUsd": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "netFlowUsd": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "accounts": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "accountId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "accountName": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "cash_box",
+                                  "bank",
+                                  "wallet",
+                                  "card"
+                                ]
+                              },
+                              "kindLabel": {
+                                "type": "string"
+                              },
+                              "currency": {
+                                "type": "string",
+                                "enum": [
+                                  "PEN",
+                                  "USD"
+                                ]
+                              },
+                              "openingPeriodBalance": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "totalIn": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "totalOut": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "netFlow": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "closingPeriodBalance": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "movementCount": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "accountId",
+                              "accountName",
+                              "kind",
+                              "kindLabel",
+                              "currency",
+                              "openingPeriodBalance",
+                              "totalIn",
+                              "totalOut",
+                              "netFlow",
+                              "closingPeriodBalance",
+                              "movementCount"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "movements": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "occurredAt": {
+                                "type": "string"
+                              },
+                              "businessDate": {
+                                "type": "string",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                              },
+                              "accountName": {
+                                "type": "string"
+                              },
+                              "currency": {
+                                "type": "string",
+                                "enum": [
+                                  "PEN",
+                                  "USD"
+                                ]
+                              },
+                              "direction": {
+                                "type": "string",
+                                "enum": [
+                                  "in",
+                                  "out"
+                                ]
+                              },
+                              "directionLabel": {
+                                "type": "string"
+                              },
+                              "methodLabel": {
+                                "type": "string"
+                              },
+                              "actorName": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": "string"
+                              },
+                              "amount": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "occurredAt",
+                              "businessDate",
+                              "accountName",
+                              "currency",
+                              "direction",
+                              "directionLabel",
+                              "methodLabel",
+                              "actorName",
+                              "description",
+                              "amount"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "subtitle",
+                        "recommendedFormat",
+                        "organizationName",
+                        "organizationRuc",
+                        "generatedAt",
+                        "preset",
+                        "from",
+                        "to",
+                        "hasData",
+                        "reportType",
+                        "totalInPen",
+                        "totalOutPen",
+                        "netFlowPen",
+                        "totalInUsd",
+                        "totalOutUsd",
+                        "netFlowUsd",
+                        "accounts",
+                        "movements"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "subtitle": {
+                          "type": "string"
+                        },
+                        "recommendedFormat": {
+                          "type": "string",
+                          "enum": [
+                            "pdf",
+                            "xlsx"
+                          ]
+                        },
+                        "organizationName": {
+                          "type": "string"
+                        },
+                        "organizationRuc": {
+                          "type": "string"
+                        },
+                        "generatedAt": {
+                          "type": "string"
+                        },
+                        "preset": {
+                          "type": "string",
+                          "enum": [
+                            "today",
+                            "yesterday",
+                            "this_month",
+                            "last_month",
+                            "custom"
+                          ]
+                        },
+                        "from": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "hasData": {
+                          "type": "boolean"
+                        },
+                        "reportType": {
+                          "type": "string",
+                          "const": "receivables-aging"
+                        },
+                        "asOfDate": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "totalPendingPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "currentPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "overduePen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "overdueCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "totalCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "buckets": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "bucket": {
+                                "type": "string",
+                                "enum": [
+                                  "0-30",
+                                  "31-60",
+                                  "61-90",
+                                  "90+"
+                                ]
+                              },
+                              "amountPen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "bucket",
+                              "amountPen",
+                              "count"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "byParty": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "partyId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "partyName": {
+                                "type": "string"
+                              },
+                              "documentLabel": {
+                                "type": "string"
+                              },
+                              "documentNumber": {
+                                "type": "string"
+                              },
+                              "totalPendingPen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "currentPen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "overduePen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "bucket0To30Pen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "bucket31To60Pen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "bucket61To90Pen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "bucket90PlusPen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "pendingItemsCount": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "partyId",
+                              "partyName",
+                              "documentLabel",
+                              "documentNumber",
+                              "totalPendingPen",
+                              "currentPen",
+                              "overduePen",
+                              "bucket0To30Pen",
+                              "bucket31To60Pen",
+                              "bucket61To90Pen",
+                              "bucket90PlusPen",
+                              "pendingItemsCount"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "obligationId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "partyName": {
+                                "type": "string"
+                              },
+                              "documentLabel": {
+                                "type": "string"
+                              },
+                              "documentNumber": {
+                                "type": "string"
+                              },
+                              "voucherLabel": {
+                                "type": "string"
+                              },
+                              "issueDate": {
+                                "type": "string",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                              },
+                              "dueDate": {
+                                "type": "string",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                              },
+                              "daysPastDue": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "isOverdue": {
+                                "type": "boolean"
+                              },
+                              "bucket": {
+                                "type": "string",
+                                "enum": [
+                                  "0-30",
+                                  "31-60",
+                                  "61-90",
+                                  "90+"
+                                ]
+                              },
+                              "currency": {
+                                "type": "string",
+                                "enum": [
+                                  "PEN",
+                                  "USD"
+                                ]
+                              },
+                              "expectedAmount": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "paidAmount": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "pendingAmount": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "pendingPen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "statusLabel": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "obligationId",
+                              "partyName",
+                              "documentLabel",
+                              "documentNumber",
+                              "voucherLabel",
+                              "issueDate",
+                              "dueDate",
+                              "daysPastDue",
+                              "isOverdue",
+                              "bucket",
+                              "currency",
+                              "expectedAmount",
+                              "paidAmount",
+                              "pendingAmount",
+                              "pendingPen",
+                              "statusLabel"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "subtitle",
+                        "recommendedFormat",
+                        "organizationName",
+                        "organizationRuc",
+                        "generatedAt",
+                        "preset",
+                        "from",
+                        "to",
+                        "hasData",
+                        "reportType",
+                        "asOfDate",
+                        "totalPendingPen",
+                        "currentPen",
+                        "overduePen",
+                        "overdueCount",
+                        "totalCount",
+                        "buckets",
+                        "byParty",
+                        "items"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "subtitle": {
+                          "type": "string"
+                        },
+                        "recommendedFormat": {
+                          "type": "string",
+                          "enum": [
+                            "pdf",
+                            "xlsx"
+                          ]
+                        },
+                        "organizationName": {
+                          "type": "string"
+                        },
+                        "organizationRuc": {
+                          "type": "string"
+                        },
+                        "generatedAt": {
+                          "type": "string"
+                        },
+                        "preset": {
+                          "type": "string",
+                          "enum": [
+                            "today",
+                            "yesterday",
+                            "this_month",
+                            "last_month",
+                            "custom"
+                          ]
+                        },
+                        "from": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "hasData": {
+                          "type": "boolean"
+                        },
+                        "reportType": {
+                          "type": "string",
+                          "const": "payables-aging"
+                        },
+                        "asOfDate": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "totalPendingPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "currentPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "overduePen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "overdueCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "totalCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "buckets": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "bucket": {
+                                "type": "string",
+                                "enum": [
+                                  "0-30",
+                                  "31-60",
+                                  "61-90",
+                                  "90+"
+                                ]
+                              },
+                              "amountPen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "bucket",
+                              "amountPen",
+                              "count"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "byParty": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "partyId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "partyName": {
+                                "type": "string"
+                              },
+                              "documentLabel": {
+                                "type": "string"
+                              },
+                              "documentNumber": {
+                                "type": "string"
+                              },
+                              "totalPendingPen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "currentPen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "overduePen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "bucket0To30Pen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "bucket31To60Pen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "bucket61To90Pen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "bucket90PlusPen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "pendingItemsCount": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "partyId",
+                              "partyName",
+                              "documentLabel",
+                              "documentNumber",
+                              "totalPendingPen",
+                              "currentPen",
+                              "overduePen",
+                              "bucket0To30Pen",
+                              "bucket31To60Pen",
+                              "bucket61To90Pen",
+                              "bucket90PlusPen",
+                              "pendingItemsCount"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "obligationId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "partyName": {
+                                "type": "string"
+                              },
+                              "documentLabel": {
+                                "type": "string"
+                              },
+                              "documentNumber": {
+                                "type": "string"
+                              },
+                              "voucherLabel": {
+                                "type": "string"
+                              },
+                              "issueDate": {
+                                "type": "string",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                              },
+                              "dueDate": {
+                                "type": "string",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                              },
+                              "daysPastDue": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "isOverdue": {
+                                "type": "boolean"
+                              },
+                              "bucket": {
+                                "type": "string",
+                                "enum": [
+                                  "0-30",
+                                  "31-60",
+                                  "61-90",
+                                  "90+"
+                                ]
+                              },
+                              "currency": {
+                                "type": "string",
+                                "enum": [
+                                  "PEN",
+                                  "USD"
+                                ]
+                              },
+                              "expectedAmount": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "paidAmount": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "pendingAmount": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "pendingPen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "statusLabel": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "obligationId",
+                              "partyName",
+                              "documentLabel",
+                              "documentNumber",
+                              "voucherLabel",
+                              "issueDate",
+                              "dueDate",
+                              "daysPastDue",
+                              "isOverdue",
+                              "bucket",
+                              "currency",
+                              "expectedAmount",
+                              "paidAmount",
+                              "pendingAmount",
+                              "pendingPen",
+                              "statusLabel"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "subtitle",
+                        "recommendedFormat",
+                        "organizationName",
+                        "organizationRuc",
+                        "generatedAt",
+                        "preset",
+                        "from",
+                        "to",
+                        "hasData",
+                        "reportType",
+                        "asOfDate",
+                        "totalPendingPen",
+                        "currentPen",
+                        "overduePen",
+                        "overdueCount",
+                        "totalCount",
+                        "buckets",
+                        "byParty",
+                        "items"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "subtitle": {
+                          "type": "string"
+                        },
+                        "recommendedFormat": {
+                          "type": "string",
+                          "enum": [
+                            "pdf",
+                            "xlsx"
+                          ]
+                        },
+                        "organizationName": {
+                          "type": "string"
+                        },
+                        "organizationRuc": {
+                          "type": "string"
+                        },
+                        "generatedAt": {
+                          "type": "string"
+                        },
+                        "preset": {
+                          "type": "string",
+                          "enum": [
+                            "today",
+                            "yesterday",
+                            "this_month",
+                            "last_month",
+                            "custom"
+                          ]
+                        },
+                        "from": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "hasData": {
+                          "type": "boolean"
+                        },
+                        "reportType": {
+                          "type": "string",
+                          "const": "sales-period"
+                        },
+                        "salesCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "voidedCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "totalNetPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "totalIgvPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "totalPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "collectedPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "pendingPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "byCustomer": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "customerName": {
+                                "type": "string"
+                              },
+                              "documentLabel": {
+                                "type": "string"
+                              },
+                              "documentNumber": {
+                                "type": "string"
+                              },
+                              "salesCount": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "totalPen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "collectedPen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "pendingPen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              }
+                            },
+                            "required": [
+                              "customerName",
+                              "documentLabel",
+                              "documentNumber",
+                              "salesCount",
+                              "totalPen",
+                              "collectedPen",
+                              "pendingPen"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "saleId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "issueDate": {
+                                "type": "string",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                              },
+                              "voucherLabel": {
+                                "type": "string"
+                              },
+                              "customerName": {
+                                "type": "string"
+                              },
+                              "customerDocument": {
+                                "type": "string"
+                              },
+                              "currency": {
+                                "type": "string",
+                                "enum": [
+                                  "PEN",
+                                  "USD"
+                                ]
+                              },
+                              "subtotal": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "igvAmount": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "total": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "totalPen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "statusLabel": {
+                                "type": "string"
+                              },
+                              "paymentStatusLabel": {
+                                "type": "string"
+                              },
+                              "sellerName": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "saleId",
+                              "issueDate",
+                              "voucherLabel",
+                              "customerName",
+                              "customerDocument",
+                              "currency",
+                              "subtotal",
+                              "igvAmount",
+                              "total",
+                              "totalPen",
+                              "statusLabel",
+                              "paymentStatusLabel",
+                              "sellerName"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "subtitle",
+                        "recommendedFormat",
+                        "organizationName",
+                        "organizationRuc",
+                        "generatedAt",
+                        "preset",
+                        "from",
+                        "to",
+                        "hasData",
+                        "reportType",
+                        "salesCount",
+                        "voidedCount",
+                        "totalNetPen",
+                        "totalIgvPen",
+                        "totalPen",
+                        "collectedPen",
+                        "pendingPen",
+                        "byCustomer",
+                        "items"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "subtitle": {
+                          "type": "string"
+                        },
+                        "recommendedFormat": {
+                          "type": "string",
+                          "enum": [
+                            "pdf",
+                            "xlsx"
+                          ]
+                        },
+                        "organizationName": {
+                          "type": "string"
+                        },
+                        "organizationRuc": {
+                          "type": "string"
+                        },
+                        "generatedAt": {
+                          "type": "string"
+                        },
+                        "preset": {
+                          "type": "string",
+                          "enum": [
+                            "today",
+                            "yesterday",
+                            "this_month",
+                            "last_month",
+                            "custom"
+                          ]
+                        },
+                        "from": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "hasData": {
+                          "type": "boolean"
+                        },
+                        "reportType": {
+                          "type": "string",
+                          "const": "purchases-period"
+                        },
+                        "purchasesCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "voidedCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "totalNetPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "deductibleIgvPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "nonDeductibleIgvPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "totalPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "paidPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "pendingPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "bySupplier": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "supplierName": {
+                                "type": "string"
+                              },
+                              "documentLabel": {
+                                "type": "string"
+                              },
+                              "documentNumber": {
+                                "type": "string"
+                              },
+                              "purchasesCount": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "totalPen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "deductibleIgvPen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "paidPen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "pendingPen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              }
+                            },
+                            "required": [
+                              "supplierName",
+                              "documentLabel",
+                              "documentNumber",
+                              "purchasesCount",
+                              "totalPen",
+                              "deductibleIgvPen",
+                              "paidPen",
+                              "pendingPen"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "purchaseId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "issueDate": {
+                                "type": "string",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                              },
+                              "voucherLabel": {
+                                "type": "string"
+                              },
+                              "supplierName": {
+                                "type": "string"
+                              },
+                              "supplierDocument": {
+                                "type": "string"
+                              },
+                              "currency": {
+                                "type": "string",
+                                "enum": [
+                                  "PEN",
+                                  "USD"
+                                ]
+                              },
+                              "subtotal": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "igvAmount": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "total": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "totalPen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "deductibleIgvLabel": {
+                                "type": "string"
+                              },
+                              "isDeductibleIgv": {
+                                "type": "boolean"
+                              },
+                              "statusLabel": {
+                                "type": "string"
+                              },
+                              "paymentStatusLabel": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "purchaseId",
+                              "issueDate",
+                              "voucherLabel",
+                              "supplierName",
+                              "supplierDocument",
+                              "currency",
+                              "subtotal",
+                              "igvAmount",
+                              "total",
+                              "totalPen",
+                              "deductibleIgvLabel",
+                              "isDeductibleIgv",
+                              "statusLabel",
+                              "paymentStatusLabel"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "subtitle",
+                        "recommendedFormat",
+                        "organizationName",
+                        "organizationRuc",
+                        "generatedAt",
+                        "preset",
+                        "from",
+                        "to",
+                        "hasData",
+                        "reportType",
+                        "purchasesCount",
+                        "voidedCount",
+                        "totalNetPen",
+                        "deductibleIgvPen",
+                        "nonDeductibleIgvPen",
+                        "totalPen",
+                        "paidPen",
+                        "pendingPen",
+                        "bySupplier",
+                        "items"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "subtitle": {
+                          "type": "string"
+                        },
+                        "recommendedFormat": {
+                          "type": "string",
+                          "enum": [
+                            "pdf",
+                            "xlsx"
+                          ]
+                        },
+                        "organizationName": {
+                          "type": "string"
+                        },
+                        "organizationRuc": {
+                          "type": "string"
+                        },
+                        "generatedAt": {
+                          "type": "string"
+                        },
+                        "preset": {
+                          "type": "string",
+                          "enum": [
+                            "today",
+                            "yesterday",
+                            "this_month",
+                            "last_month",
+                            "custom"
+                          ]
+                        },
+                        "from": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "hasData": {
+                          "type": "boolean"
+                        },
+                        "reportType": {
+                          "type": "string",
+                          "const": "igv-monthly"
+                        },
+                        "salesCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "deductiblePurchasesCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "nonDeductiblePurchasesCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "salesIgvPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "purchasesValidIgvPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "purchasesNonDeductibleIgvPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "netIgvPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "amountToPayPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "favorBalancePen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "payable",
+                            "in_favor",
+                            "zero"
+                          ]
+                        },
+                        "documents": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "sale",
+                                  "purchase"
+                                ]
+                              },
+                              "kindLabel": {
+                                "type": "string"
+                              },
+                              "issueDate": {
+                                "type": "string",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                              },
+                              "voucherLabel": {
+                                "type": "string"
+                              },
+                              "partyName": {
+                                "type": "string"
+                              },
+                              "partyDocument": {
+                                "type": "string"
+                              },
+                              "baseAmountPen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "igvPen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "totalPen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
+                              "appliesToBalanceLabel": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "kindLabel",
+                              "issueDate",
+                              "voucherLabel",
+                              "partyName",
+                              "partyDocument",
+                              "baseAmountPen",
+                              "igvPen",
+                              "totalPen",
+                              "appliesToBalanceLabel"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "subtitle",
+                        "recommendedFormat",
+                        "organizationName",
+                        "organizationRuc",
+                        "generatedAt",
+                        "preset",
+                        "from",
+                        "to",
+                        "hasData",
+                        "reportType",
+                        "salesCount",
+                        "deductiblePurchasesCount",
+                        "nonDeductiblePurchasesCount",
+                        "salesIgvPen",
+                        "purchasesValidIgvPen",
+                        "purchasesNonDeductibleIgvPen",
+                        "netIgvPen",
+                        "amountToPayPen",
+                        "favorBalancePen",
+                        "status",
+                        "documents"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "subtitle": {
+                          "type": "string"
+                        },
+                        "recommendedFormat": {
+                          "type": "string",
+                          "enum": [
+                            "pdf",
+                            "xlsx"
+                          ]
+                        },
+                        "organizationName": {
+                          "type": "string"
+                        },
+                        "organizationRuc": {
+                          "type": "string"
+                        },
+                        "generatedAt": {
+                          "type": "string"
+                        },
+                        "preset": {
+                          "type": "string",
+                          "enum": [
+                            "today",
+                            "yesterday",
+                            "this_month",
+                            "last_month",
+                            "custom"
+                          ]
+                        },
+                        "from": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "hasData": {
+                          "type": "boolean"
+                        },
+                        "reportType": {
+                          "type": "string",
+                          "const": "rent-advance"
+                        },
+                        "taxRegimeLabel": {
+                          "type": "string"
+                        },
+                        "fiscalYear": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "uitValuePen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "uitLegalReference": {
+                          "type": "string"
+                        },
+                        "uitLimit": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "thresholdPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "annualNetIncomePen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "periodNetIncomePen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "salesCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "exceedsLimit": {
+                          "type": "boolean"
+                        },
+                        "appliedRate": {
+                          "type": "string"
+                        },
+                        "appliedRatePercent": {
+                          "type": "string"
+                        },
+                        "advancePaymentPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "tier": {
+                          "type": "string",
+                          "enum": [
+                            "up_to_300_uit",
+                            "over_300_uit"
+                          ]
+                        },
+                        "legalNote": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "subtitle",
+                        "recommendedFormat",
+                        "organizationName",
+                        "organizationRuc",
+                        "generatedAt",
+                        "preset",
+                        "from",
+                        "to",
+                        "hasData",
+                        "reportType",
+                        "taxRegimeLabel",
+                        "fiscalYear",
+                        "uitValuePen",
+                        "uitLegalReference",
+                        "uitLimit",
+                        "thresholdPen",
+                        "annualNetIncomePen",
+                        "periodNetIncomePen",
+                        "salesCount",
+                        "exceedsLimit",
+                        "appliedRate",
+                        "appliedRatePercent",
+                        "advancePaymentPen",
+                        "tier",
+                        "legalNote"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "subtitle": {
+                          "type": "string"
+                        },
+                        "recommendedFormat": {
+                          "type": "string",
+                          "enum": [
+                            "pdf",
+                            "xlsx"
+                          ]
+                        },
+                        "organizationName": {
+                          "type": "string"
+                        },
+                        "organizationRuc": {
+                          "type": "string"
+                        },
+                        "generatedAt": {
+                          "type": "string"
+                        },
+                        "preset": {
+                          "type": "string",
+                          "enum": [
+                            "today",
+                            "yesterday",
+                            "this_month",
+                            "last_month",
+                            "custom"
+                          ]
+                        },
+                        "from": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "hasData": {
+                          "type": "boolean"
+                        },
+                        "reportType": {
+                          "type": "string",
+                          "const": "income-statement"
+                        },
+                        "salesCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "purchasesCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "expensesCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "salesNetPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "purchasesNetPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "grossMarginPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "operatingExpensesPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "netResultPen": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "resultStatus": {
+                          "type": "string",
+                          "enum": [
+                            "profit",
+                            "loss",
+                            "break_even"
+                          ]
+                        },
+                        "expenseItems": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "businessDate": {
+                                "type": "string",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                              },
+                              "accountName": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": "string"
+                              },
+                              "amountPen": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "businessDate",
+                              "accountName",
+                              "description",
+                              "amountPen"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "subtitle",
+                        "recommendedFormat",
+                        "organizationName",
+                        "organizationRuc",
+                        "generatedAt",
+                        "preset",
+                        "from",
+                        "to",
+                        "hasData",
+                        "reportType",
+                        "salesCount",
+                        "purchasesCount",
+                        "expensesCount",
+                        "salesNetPen",
+                        "purchasesNetPen",
+                        "grossMarginPen",
+                        "operatingExpensesPen",
+                        "netResultPen",
+                        "resultStatus",
+                        "expenseItems"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Solicitud inválida o validación fallida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "openSessionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "openSessionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin organización activa o permiso denegado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "openSessionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto con el estado actual",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "openSessionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/{reportType}/export": {
+      "post": {
+        "operationId": "startReportExport",
+        "tags": [
+          "Reportes"
+        ],
+        "summary": "Encolar exportación asíncrona de un reporte en PDF o Excel mediante pg-boss",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reportType",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "cash-today",
+                "cash-flow",
+                "receivables-aging",
+                "payables-aging",
+                "sales-period",
+                "purchases-period",
+                "igv-monthly",
+                "rent-advance",
+                "income-statement"
+              ]
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "format": {
+                    "type": "string",
+                    "enum": [
+                      "pdf",
+                      "xlsx"
+                    ]
+                  },
+                  "preset": {
+                    "type": "string",
+                    "enum": [
+                      "today",
+                      "yesterday",
+                      "this_month",
+                      "last_month",
+                      "custom"
+                    ]
+                  },
+                  "from": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "to": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  }
+                },
+                "required": [
+                  "format"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Exportación encolada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "jobId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "processing",
+                        "completed",
+                        "failed"
+                      ]
+                    },
+                    "reportType": {
+                      "type": "string",
+                      "enum": [
+                        "cash-today",
+                        "cash-flow",
+                        "receivables-aging",
+                        "payables-aging",
+                        "sales-period",
+                        "purchases-period",
+                        "igv-monthly",
+                        "rent-advance",
+                        "income-statement"
+                      ]
+                    },
+                    "format": {
+                      "type": "string",
+                      "enum": [
+                        "pdf",
+                        "xlsx"
+                      ]
+                    },
+                    "from": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    },
+                    "to": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "jobId",
+                    "status",
+                    "reportType",
+                    "format",
+                    "from",
+                    "to",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Solicitud inválida o validación fallida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "openSessionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "openSessionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin organización activa o permiso denegado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "openSessionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto con el estado actual",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "openSessionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/jobs/{jobId}": {
+      "get": {
+        "operationId": "getReportJobStatus",
+        "tags": [
+          "Reportes"
+        ],
+        "summary": "Consultar el estado de un job de exportación de reporte validando organización",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "jobId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Estado del job de exportación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "jobId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "processing",
+                        "completed",
+                        "failed"
+                      ]
+                    },
+                    "reportType": {
+                      "type": "string",
+                      "enum": [
+                        "cash-today",
+                        "cash-flow",
+                        "receivables-aging",
+                        "payables-aging",
+                        "sales-period",
+                        "purchases-period",
+                        "igv-monthly",
+                        "rent-advance",
+                        "income-statement"
+                      ]
+                    },
+                    "format": {
+                      "type": "string",
+                      "enum": [
+                        "pdf",
+                        "xlsx"
+                      ]
+                    },
+                    "from": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    },
+                    "to": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    },
+                    "fileName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "mimeType": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "sizeBytes": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "errorMessage": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "completedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "jobId",
+                    "status",
+                    "reportType",
+                    "format",
+                    "from",
+                    "to",
+                    "fileName",
+                    "mimeType",
+                    "sizeBytes",
+                    "errorMessage",
+                    "createdAt",
+                    "completedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Solicitud inválida o validación fallida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "openSessionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "openSessionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin organización activa o permiso denegado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "openSessionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Exportación no encontrada",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "openSessionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto con el estado actual",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "openSessionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/jobs/{jobId}/download": {
+      "get": {
+        "operationId": "downloadReportJob",
+        "tags": [
+          "Reportes"
+        ],
+        "summary": "Descargar el archivo PDF o Excel generado por un job de exportación",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "jobId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Archivo PDF o Excel generado",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Solicitud inválida o validación fallida",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "openSessionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "openSessionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin organización activa o permiso denegado",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "instance": {
+                      "type": "string"
+                    },
+                    "openSessionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Exportación no encontrada",
             "content": {
               "application/problem+json": {
                 "schema": {

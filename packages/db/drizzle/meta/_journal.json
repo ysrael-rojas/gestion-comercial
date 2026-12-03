@@ -113,6 +113,13 @@
       "when": 1796279524820,
       "tag": "0015_slice07_rls_and_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796328133392,
+      "tag": "0016_slice10_uit_and_pgboss_schema",
+      "breakpoints": true
     }
   ]
 }

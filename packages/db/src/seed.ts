@@ -182,27 +182,53 @@ async function ensureNationalLegalThresholds(
   db: ReturnType<typeof createDb>['db'],
   createdBy: string,
 ): Promise<void> {
-  const defaults = [
+  const defaults: Array<{
+    kind: 'banking_law' | 'unidentified_boleta' | 'uit';
+    amount: string;
+    currency: string;
+    validFrom: string;
+    validTo: string | null;
+    legalReference: string;
+  }> = [
     {
-      kind: 'banking_law' as const,
+      kind: 'banking_law',
       amount: '2000.00',
       currency: 'PEN',
       validFrom: '2022-04-01',
+      validTo: null,
       legalReference: 'Ley N.° 28194 / D.S. N.° 047-2004-EF — Bancarización desde S/ 2,000',
     },
     {
-      kind: 'banking_law' as const,
+      kind: 'banking_law',
       amount: '500.00',
       currency: 'USD',
       validFrom: '2022-04-01',
+      validTo: null,
       legalReference: 'Ley N.° 28194 / D.S. N.° 047-2004-EF — Bancarización desde US$ 500',
     },
     {
-      kind: 'unidentified_boleta' as const,
+      kind: 'unidentified_boleta',
       amount: '700.00',
       currency: 'PEN',
       validFrom: '2018-01-01',
+      validTo: null,
       legalReference: 'R.S. N.° 007-99/SUNAT — Boleta con DNI o RUC desde S/ 700',
+    },
+    {
+      kind: 'uit',
+      amount: '5350.00',
+      currency: 'PEN',
+      validFrom: '2025-01-01',
+      validTo: '2025-12-31',
+      legalReference: 'D.S. N.° 260-2024-EF — UIT 2025: S/ 5,350',
+    },
+    {
+      kind: 'uit',
+      amount: '5500.00',
+      currency: 'PEN',
+      validFrom: '2026-01-01',
+      validTo: null,
+      legalReference: 'D.S. N.° 301-2025-EF — UIT vigente 2026: S/ 5,500',
     },
   ];
 
@@ -225,7 +251,7 @@ async function ensureNationalLegalThresholds(
         amount: item.amount,
         currency: item.currency,
         validFrom: item.validFrom,
-        validTo: null,
+        validTo: item.validTo,
         legalReference: item.legalReference,
         createdBy,
       });

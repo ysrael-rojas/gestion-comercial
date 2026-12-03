@@ -12,6 +12,6 @@ import { DATABASE_URL_TOKEN, DatabaseService } from './database.service.js';
     },
     DatabaseService,
   ],
-  exports: [DatabaseService],
+  exports: [DatabaseService, DATABASE_URL_TOKEN],
 })
 export class DatabaseModule {}

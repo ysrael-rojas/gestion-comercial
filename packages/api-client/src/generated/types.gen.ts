@@ -903,7 +903,7 @@ export type ListLegalThresholdsResponses = {
     200: {
         items: Array<{
             id: string;
-            kind: 'banking_law' | 'unidentified_boleta';
+            kind: 'banking_law' | 'unidentified_boleta' | 'uit';
             amount: string;
             currency: 'PEN' | 'USD';
             validFrom: string;
@@ -919,7 +919,7 @@ export type ListLegalThresholdsResponse = ListLegalThresholdsResponses[keyof Lis
 
 export type CreateLegalThresholdData = {
     body: {
-        kind: 'banking_law' | 'unidentified_boleta';
+        kind: 'banking_law' | 'unidentified_boleta' | 'uit';
         amount: string;
         currency?: 'PEN' | 'USD';
         validFrom: string;
@@ -1001,7 +1001,7 @@ export type CreateLegalThresholdResponses = {
      */
     201: {
         id: string;
-        kind: 'banking_law' | 'unidentified_boleta';
+        kind: 'banking_law' | 'unidentified_boleta' | 'uit';
         amount: string;
         currency: 'PEN' | 'USD';
         validFrom: string;
@@ -2985,7 +2985,7 @@ export type GetPaymentMethodsConfigResponses = {
         thresholds: {
             bankingLawPen: {
                 id: string;
-                kind: 'banking_law' | 'unidentified_boleta';
+                kind: 'banking_law' | 'unidentified_boleta' | 'uit';
                 amount: string;
                 currency: 'PEN' | 'USD';
                 validFrom: string;
@@ -2996,7 +2996,7 @@ export type GetPaymentMethodsConfigResponses = {
             } | null;
             bankingLawUsd: {
                 id: string;
-                kind: 'banking_law' | 'unidentified_boleta';
+                kind: 'banking_law' | 'unidentified_boleta' | 'uit';
                 amount: string;
                 currency: 'PEN' | 'USD';
                 validFrom: string;
@@ -3007,7 +3007,7 @@ export type GetPaymentMethodsConfigResponses = {
             } | null;
             unidentifiedBoletaPen: {
                 id: string;
-                kind: 'banking_law' | 'unidentified_boleta';
+                kind: 'banking_law' | 'unidentified_boleta' | 'uit';
                 amount: string;
                 currency: 'PEN' | 'USD';
                 validFrom: string;
@@ -3132,7 +3132,7 @@ export type UpdatePaymentMethodsConfigResponses = {
         thresholds: {
             bankingLawPen: {
                 id: string;
-                kind: 'banking_law' | 'unidentified_boleta';
+                kind: 'banking_law' | 'unidentified_boleta' | 'uit';
                 amount: string;
                 currency: 'PEN' | 'USD';
                 validFrom: string;
@@ -3143,7 +3143,7 @@ export type UpdatePaymentMethodsConfigResponses = {
             } | null;
             bankingLawUsd: {
                 id: string;
-                kind: 'banking_law' | 'unidentified_boleta';
+                kind: 'banking_law' | 'unidentified_boleta' | 'uit';
                 amount: string;
                 currency: 'PEN' | 'USD';
                 validFrom: string;
@@ -3154,7 +3154,7 @@ export type UpdatePaymentMethodsConfigResponses = {
             } | null;
             unidentifiedBoletaPen: {
                 id: string;
-                kind: 'banking_law' | 'unidentified_boleta';
+                kind: 'banking_law' | 'unidentified_boleta' | 'uit';
                 amount: string;
                 currency: 'PEN' | 'USD';
                 validFrom: string;
@@ -6210,3 +6210,770 @@ export type PayObligationResponses = {
 };
 
 export type PayObligationResponse = PayObligationResponses[keyof PayObligationResponses];
+
+export type GetReportData = {
+    body?: never;
+    path: {
+        reportType: 'cash-today' | 'cash-flow' | 'receivables-aging' | 'payables-aging' | 'sales-period' | 'purchases-period' | 'igv-monthly' | 'rent-advance' | 'income-statement';
+    };
+    query?: {
+        preset?: 'today' | 'yesterday' | 'this_month' | 'last_month' | 'custom';
+        from?: string;
+        to?: string;
+    };
+    url: '/api/v1/reports/{reportType}';
+};
+
+export type GetReportErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type GetReportError = GetReportErrors[keyof GetReportErrors];
+
+export type GetReportResponses = {
+    /**
+     * Datos estructurados del reporte
+     */
+    200: {
+        title: string;
+        subtitle: string;
+        recommendedFormat: 'pdf' | 'xlsx';
+        organizationName: string;
+        organizationRuc: string;
+        generatedAt: string;
+        preset: 'today' | 'yesterday' | 'this_month' | 'last_month' | 'custom';
+        from: string;
+        to: string;
+        hasData: boolean;
+        reportType: 'cash-today';
+        currency: 'PEN';
+        totalInPen: string;
+        totalOutPen: string;
+        netChangePen: string;
+        closingBalancePen: string | null;
+        sessions: Array<{
+            id: string;
+            accountName: string;
+            status: 'open' | 'closed';
+            openedAt: string;
+            openedByName: string;
+            closedAt: string | null;
+            closedByName: string | null;
+            openingAmount: string;
+            expectedAmount: string;
+            countedAmount: string | null;
+            differenceAmount: string | null;
+            closingNote: string | null;
+        }>;
+        movements: Array<{
+            id: string;
+            occurredAt: string;
+            businessDate: string;
+            accountName: string;
+            direction: 'in' | 'out';
+            directionLabel: string;
+            methodLabel: string;
+            actorName: string;
+            description: string;
+            amountPen: string;
+        }>;
+    } | {
+        title: string;
+        subtitle: string;
+        recommendedFormat: 'pdf' | 'xlsx';
+        organizationName: string;
+        organizationRuc: string;
+        generatedAt: string;
+        preset: 'today' | 'yesterday' | 'this_month' | 'last_month' | 'custom';
+        from: string;
+        to: string;
+        hasData: boolean;
+        reportType: 'cash-flow';
+        totalInPen: string;
+        totalOutPen: string;
+        netFlowPen: string;
+        totalInUsd: string;
+        totalOutUsd: string;
+        netFlowUsd: string;
+        accounts: Array<{
+            accountId: string;
+            accountName: string;
+            kind: 'cash_box' | 'bank' | 'wallet' | 'card';
+            kindLabel: string;
+            currency: 'PEN' | 'USD';
+            openingPeriodBalance: string;
+            totalIn: string;
+            totalOut: string;
+            netFlow: string;
+            closingPeriodBalance: string;
+            movementCount: number;
+        }>;
+        movements: Array<{
+            id: string;
+            occurredAt: string;
+            businessDate: string;
+            accountName: string;
+            currency: 'PEN' | 'USD';
+            direction: 'in' | 'out';
+            directionLabel: string;
+            methodLabel: string;
+            actorName: string;
+            description: string;
+            amount: string;
+        }>;
+    } | {
+        title: string;
+        subtitle: string;
+        recommendedFormat: 'pdf' | 'xlsx';
+        organizationName: string;
+        organizationRuc: string;
+        generatedAt: string;
+        preset: 'today' | 'yesterday' | 'this_month' | 'last_month' | 'custom';
+        from: string;
+        to: string;
+        hasData: boolean;
+        reportType: 'receivables-aging';
+        asOfDate: string;
+        totalPendingPen: string;
+        currentPen: string;
+        overduePen: string;
+        overdueCount: number;
+        totalCount: number;
+        buckets: Array<{
+            bucket: '0-30' | '31-60' | '61-90' | '90+';
+            amountPen: string;
+            count: number;
+        }>;
+        byParty: Array<{
+            partyId: string;
+            partyName: string;
+            documentLabel: string;
+            documentNumber: string;
+            totalPendingPen: string;
+            currentPen: string;
+            overduePen: string;
+            bucket0To30Pen: string;
+            bucket31To60Pen: string;
+            bucket61To90Pen: string;
+            bucket90PlusPen: string;
+            pendingItemsCount: number;
+        }>;
+        items: Array<{
+            obligationId: string;
+            partyName: string;
+            documentLabel: string;
+            documentNumber: string;
+            voucherLabel: string;
+            issueDate: string;
+            dueDate: string;
+            daysPastDue: number;
+            isOverdue: boolean;
+            bucket: '0-30' | '31-60' | '61-90' | '90+';
+            currency: 'PEN' | 'USD';
+            expectedAmount: string;
+            paidAmount: string;
+            pendingAmount: string;
+            pendingPen: string;
+            statusLabel: string;
+        }>;
+    } | {
+        title: string;
+        subtitle: string;
+        recommendedFormat: 'pdf' | 'xlsx';
+        organizationName: string;
+        organizationRuc: string;
+        generatedAt: string;
+        preset: 'today' | 'yesterday' | 'this_month' | 'last_month' | 'custom';
+        from: string;
+        to: string;
+        hasData: boolean;
+        reportType: 'payables-aging';
+        asOfDate: string;
+        totalPendingPen: string;
+        currentPen: string;
+        overduePen: string;
+        overdueCount: number;
+        totalCount: number;
+        buckets: Array<{
+            bucket: '0-30' | '31-60' | '61-90' | '90+';
+            amountPen: string;
+            count: number;
+        }>;
+        byParty: Array<{
+            partyId: string;
+            partyName: string;
+            documentLabel: string;
+            documentNumber: string;
+            totalPendingPen: string;
+            currentPen: string;
+            overduePen: string;
+            bucket0To30Pen: string;
+            bucket31To60Pen: string;
+            bucket61To90Pen: string;
+            bucket90PlusPen: string;
+            pendingItemsCount: number;
+        }>;
+        items: Array<{
+            obligationId: string;
+            partyName: string;
+            documentLabel: string;
+            documentNumber: string;
+            voucherLabel: string;
+            issueDate: string;
+            dueDate: string;
+            daysPastDue: number;
+            isOverdue: boolean;
+            bucket: '0-30' | '31-60' | '61-90' | '90+';
+            currency: 'PEN' | 'USD';
+            expectedAmount: string;
+            paidAmount: string;
+            pendingAmount: string;
+            pendingPen: string;
+            statusLabel: string;
+        }>;
+    } | {
+        title: string;
+        subtitle: string;
+        recommendedFormat: 'pdf' | 'xlsx';
+        organizationName: string;
+        organizationRuc: string;
+        generatedAt: string;
+        preset: 'today' | 'yesterday' | 'this_month' | 'last_month' | 'custom';
+        from: string;
+        to: string;
+        hasData: boolean;
+        reportType: 'sales-period';
+        salesCount: number;
+        voidedCount: number;
+        totalNetPen: string;
+        totalIgvPen: string;
+        totalPen: string;
+        collectedPen: string;
+        pendingPen: string;
+        byCustomer: Array<{
+            customerName: string;
+            documentLabel: string;
+            documentNumber: string;
+            salesCount: number;
+            totalPen: string;
+            collectedPen: string;
+            pendingPen: string;
+        }>;
+        items: Array<{
+            saleId: string;
+            issueDate: string;
+            voucherLabel: string;
+            customerName: string;
+            customerDocument: string;
+            currency: 'PEN' | 'USD';
+            subtotal: string;
+            igvAmount: string;
+            total: string;
+            totalPen: string;
+            statusLabel: string;
+            paymentStatusLabel: string;
+            sellerName: string;
+        }>;
+    } | {
+        title: string;
+        subtitle: string;
+        recommendedFormat: 'pdf' | 'xlsx';
+        organizationName: string;
+        organizationRuc: string;
+        generatedAt: string;
+        preset: 'today' | 'yesterday' | 'this_month' | 'last_month' | 'custom';
+        from: string;
+        to: string;
+        hasData: boolean;
+        reportType: 'purchases-period';
+        purchasesCount: number;
+        voidedCount: number;
+        totalNetPen: string;
+        deductibleIgvPen: string;
+        nonDeductibleIgvPen: string;
+        totalPen: string;
+        paidPen: string;
+        pendingPen: string;
+        bySupplier: Array<{
+            supplierName: string;
+            documentLabel: string;
+            documentNumber: string;
+            purchasesCount: number;
+            totalPen: string;
+            deductibleIgvPen: string;
+            paidPen: string;
+            pendingPen: string;
+        }>;
+        items: Array<{
+            purchaseId: string;
+            issueDate: string;
+            voucherLabel: string;
+            supplierName: string;
+            supplierDocument: string;
+            currency: 'PEN' | 'USD';
+            subtotal: string;
+            igvAmount: string;
+            total: string;
+            totalPen: string;
+            deductibleIgvLabel: string;
+            isDeductibleIgv: boolean;
+            statusLabel: string;
+            paymentStatusLabel: string;
+        }>;
+    } | {
+        title: string;
+        subtitle: string;
+        recommendedFormat: 'pdf' | 'xlsx';
+        organizationName: string;
+        organizationRuc: string;
+        generatedAt: string;
+        preset: 'today' | 'yesterday' | 'this_month' | 'last_month' | 'custom';
+        from: string;
+        to: string;
+        hasData: boolean;
+        reportType: 'igv-monthly';
+        salesCount: number;
+        deductiblePurchasesCount: number;
+        nonDeductiblePurchasesCount: number;
+        salesIgvPen: string;
+        purchasesValidIgvPen: string;
+        purchasesNonDeductibleIgvPen: string;
+        netIgvPen: string;
+        amountToPayPen: string;
+        favorBalancePen: string;
+        status: 'payable' | 'in_favor' | 'zero';
+        documents: Array<{
+            kind: 'sale' | 'purchase';
+            kindLabel: string;
+            issueDate: string;
+            voucherLabel: string;
+            partyName: string;
+            partyDocument: string;
+            baseAmountPen: string;
+            igvPen: string;
+            totalPen: string;
+            appliesToBalanceLabel: string;
+        }>;
+    } | {
+        title: string;
+        subtitle: string;
+        recommendedFormat: 'pdf' | 'xlsx';
+        organizationName: string;
+        organizationRuc: string;
+        generatedAt: string;
+        preset: 'today' | 'yesterday' | 'this_month' | 'last_month' | 'custom';
+        from: string;
+        to: string;
+        hasData: boolean;
+        reportType: 'rent-advance';
+        taxRegimeLabel: string;
+        fiscalYear: number;
+        uitValuePen: string;
+        uitLegalReference: string;
+        uitLimit: number;
+        thresholdPen: string;
+        annualNetIncomePen: string;
+        periodNetIncomePen: string;
+        salesCount: number;
+        exceedsLimit: boolean;
+        appliedRate: string;
+        appliedRatePercent: string;
+        advancePaymentPen: string;
+        tier: 'up_to_300_uit' | 'over_300_uit';
+        legalNote: string;
+    } | {
+        title: string;
+        subtitle: string;
+        recommendedFormat: 'pdf' | 'xlsx';
+        organizationName: string;
+        organizationRuc: string;
+        generatedAt: string;
+        preset: 'today' | 'yesterday' | 'this_month' | 'last_month' | 'custom';
+        from: string;
+        to: string;
+        hasData: boolean;
+        reportType: 'income-statement';
+        salesCount: number;
+        purchasesCount: number;
+        expensesCount: number;
+        salesNetPen: string;
+        purchasesNetPen: string;
+        grossMarginPen: string;
+        operatingExpensesPen: string;
+        netResultPen: string;
+        resultStatus: 'profit' | 'loss' | 'break_even';
+        expenseItems: Array<{
+            id: string;
+            businessDate: string;
+            accountName: string;
+            description: string;
+            amountPen: string;
+        }>;
+    };
+};
+
+export type GetReportResponse = GetReportResponses[keyof GetReportResponses];
+
+export type StartReportExportData = {
+    body: {
+        format: 'pdf' | 'xlsx';
+        preset?: 'today' | 'yesterday' | 'this_month' | 'last_month' | 'custom';
+        from?: string;
+        to?: string;
+    };
+    path: {
+        reportType: 'cash-today' | 'cash-flow' | 'receivables-aging' | 'payables-aging' | 'sales-period' | 'purchases-period' | 'igv-monthly' | 'rent-advance' | 'income-statement';
+    };
+    query?: never;
+    url: '/api/v1/reports/{reportType}/export';
+};
+
+export type StartReportExportErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type StartReportExportError = StartReportExportErrors[keyof StartReportExportErrors];
+
+export type StartReportExportResponses = {
+    /**
+     * Exportación encolada
+     */
+    202: {
+        jobId: string;
+        status: 'queued' | 'processing' | 'completed' | 'failed';
+        reportType: 'cash-today' | 'cash-flow' | 'receivables-aging' | 'payables-aging' | 'sales-period' | 'purchases-period' | 'igv-monthly' | 'rent-advance' | 'income-statement';
+        format: 'pdf' | 'xlsx';
+        from: string;
+        to: string;
+        createdAt: string;
+    };
+};
+
+export type StartReportExportResponse = StartReportExportResponses[keyof StartReportExportResponses];
+
+export type GetReportJobStatusData = {
+    body?: never;
+    path: {
+        jobId: string;
+    };
+    query?: never;
+    url: '/api/v1/reports/jobs/{jobId}';
+};
+
+export type GetReportJobStatusErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Exportación no encontrada
+     */
+    404: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type GetReportJobStatusError = GetReportJobStatusErrors[keyof GetReportJobStatusErrors];
+
+export type GetReportJobStatusResponses = {
+    /**
+     * Estado del job de exportación
+     */
+    200: {
+        jobId: string;
+        status: 'queued' | 'processing' | 'completed' | 'failed';
+        reportType: 'cash-today' | 'cash-flow' | 'receivables-aging' | 'payables-aging' | 'sales-period' | 'purchases-period' | 'igv-monthly' | 'rent-advance' | 'income-statement';
+        format: 'pdf' | 'xlsx';
+        from: string;
+        to: string;
+        fileName: string | null;
+        mimeType: string | null;
+        sizeBytes: number | null;
+        errorMessage: string | null;
+        createdAt: string;
+        completedAt: string | null;
+    };
+};
+
+export type GetReportJobStatusResponse = GetReportJobStatusResponses[keyof GetReportJobStatusResponses];
+
+export type DownloadReportJobData = {
+    body?: never;
+    path: {
+        jobId: string;
+    };
+    query?: never;
+    url: '/api/v1/reports/jobs/{jobId}/download';
+};
+
+export type DownloadReportJobErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Exportación no encontrada
+     */
+    404: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type DownloadReportJobError = DownloadReportJobErrors[keyof DownloadReportJobErrors];
+
+export type DownloadReportJobResponses = {
+    /**
+     * Archivo PDF o Excel generado
+     */
+    200: Blob | File;
+};
+
+export type DownloadReportJobResponse = DownloadReportJobResponses[keyof DownloadReportJobResponses];

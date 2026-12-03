@@ -57,6 +57,22 @@ export const NUMBERING_MODE_LABELS = {
 export const LEGAL_THRESHOLD_LABELS = {
   banking_law: 'Bancarización obligatoria',
   unidentified_boleta: 'Boleta con DNI obligatorio',
+  uit: 'Valor de la UIT',
+} as const;
+
+export const REPORT_PRESET_LABELS = {
+  today: 'Hoy',
+  yesterday: 'Ayer',
+  this_month: 'Este mes',
+  last_month: 'Mes pasado',
+  custom: 'Rango de fechas',
+} as const;
+
+export const AGING_BUCKET_LABELS = {
+  '0-30': '0 a 30 días',
+  '31-60': '31 a 60 días',
+  '61-90': '61 a 90 días',
+  '90+': 'Más de 90 días',
 } as const;
 
 export const ACCOUNT_KIND_LABELS = {
@@ -181,6 +197,7 @@ export const UI_COPY = {
     suppliers: 'Proveedores',
     movements: 'Movimientos',
     cashBox: 'Caja',
+    reports: 'Reportes',
     config: 'Configuración',
     company: 'Mi empresa',
     accounts: 'Cajas y bancos',
@@ -1030,5 +1047,78 @@ export const UI_COPY = {
     cashierBankPayableHint:
       'Por tu perfil de Cajero, puedes pagar desde cajas físicas. Para pagar desde banco pídele al Administrador.',
     loadMoreButton: 'Cargar más cuotas',
+  },
+  reports: {
+    title: 'Reportes',
+    subtitle:
+      'Elige una tarjeta para ver tus números en pantalla o descargar el archivo listo para tu contador.',
+    readOnlyBanner:
+      'Tienes acceso de solo lectura. Puedes consultar todos los reportes y descargar PDF o Excel sin modificar ningún registro.',
+    accessDeniedTitle: 'No tienes acceso a Reportes',
+    accessDeniedDescription:
+      'Tu perfil actual no incluye permisos para ver ni descargar reportes del negocio.',
+    backHomeButton: 'Volver al inicio',
+    backToReportsButton: 'Volver a Reportes',
+    periodLabel: 'Periodo',
+    fromDateLabel: 'Desde',
+    toDateLabel: 'Hasta',
+    applyRangeButton: 'Aplicar rango',
+    viewButton: 'Ver',
+    pdfButton: 'PDF',
+    excelButton: 'Excel',
+    exportPreparingMessage: 'Preparando archivo…',
+    exportReadyMessage: 'Archivo listo. Tu descarga inició automáticamente.',
+    exportManualDownloadButton: 'Descargar archivo',
+    exportFailedMessage: 'No pudimos preparar el archivo. Puedes volver a intentarlo.',
+    emptyTitle: 'Sin registros en este periodo',
+    emptyDescription:
+      'Todavía no hay movimientos ni comprobantes en las fechas elegidas. Prueba con otro atajo de fecha.',
+    cards: {
+      'cash-today': {
+        title: 'Caja de hoy',
+        question: '¿Cuánto entró y cuánto salió hoy?',
+        category: 'Plata y caja',
+      },
+      'cash-flow': {
+        title: 'Flujo de efectivo por cuenta',
+        question: '¿Cómo se movió la plata en caja, bancos y Yape o Plin?',
+        category: 'Plata y caja',
+      },
+      'receivables-aging': {
+        title: 'Lo que me deben',
+        question: '¿Quién no me pagó todavía y cuánto tiempo lleva vencido?',
+        category: 'Cobros y pagos',
+      },
+      'payables-aging': {
+        title: 'Lo que debo',
+        question: '¿A quién le tengo que pagar y qué está por vencer?',
+        category: 'Cobros y pagos',
+      },
+      'sales-period': {
+        title: 'Ventas del mes',
+        question: '¿Cuánto vendí y a quién le emití comprobantes?',
+        category: 'Ventas y compras',
+      },
+      'purchases-period': {
+        title: 'Compras del mes',
+        question: '¿Cuánto gasté en mercadería y cuánto IGV descuenta?',
+        category: 'Ventas y compras',
+      },
+      'igv-monthly': {
+        title: 'IGV del mes',
+        question: '¿Cuánto le toca a SUNAT después de descontar tus compras válidas?',
+        category: 'Impuestos y resultados',
+      },
+      'rent-advance': {
+        title: 'Pago a cuenta de Renta',
+        question: '¿Cuánto corresponde adelantar este mes según tus ventas y la UIT vigente?',
+        category: 'Impuestos y resultados',
+      },
+      'income-statement': {
+        title: 'Estado de resultados simplificado',
+        question: '¿Cuánto quedó entre tus ventas, tus compras y tus gastos?',
+        category: 'Impuestos y resultados',
+      },
+    },
   },
 } as const;
