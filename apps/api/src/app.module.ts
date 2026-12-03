@@ -3,6 +3,7 @@ import { AuthModule } from '@thallesp/nestjs-better-auth';
 import { AccountsModule } from './accounts/accounts.module.js';
 import { AuthContextModule } from './auth/auth-context.module.js';
 import { createBetterAuth } from './auth/better-auth.config.js';
+import { CashSessionsModule } from './cash-sessions/cash-sessions.module.js';
 import { ConfigModule } from './config/config.module.js';
 import { CounterpartiesModule } from './counterparties/counterparties.module.js';
 import { DatabaseModule } from './db/database.module.js';
@@ -23,6 +24,7 @@ import { SalesModule } from './sales/sales.module.js';
     CounterpartiesModule,
     SalesModule,
     PaymentsModule,
+    CashSessionsModule,
     AuthModule.forRootAsync({
       inject: [DatabaseService],
       useFactory: (database: DatabaseService) => ({

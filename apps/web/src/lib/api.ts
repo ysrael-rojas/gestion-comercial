@@ -1,6 +1,8 @@
 import {
   type CheckSaleNumberData,
   type CheckSaleNumberResponse,
+  type CloseCashSessionData,
+  type CloseCashSessionResponse,
   type CloseVoucherSeriesData,
   type CollectSaleData,
   type CollectSaleResponse,
@@ -16,6 +18,7 @@ import {
   type CreateVoucherSeriesData,
   checkSaleNumber,
   client,
+  closeCashSession,
   closeVoucherSeries,
   collectSale,
   createAccount,
@@ -27,6 +30,7 @@ import {
   createTaxRate,
   createVoucherSeries,
   type GetCounterpartyResponse,
+  type GetCurrentCashSessionResponse,
   type GetMeErrors,
   type GetMeResponse,
   type GetOrganizationConfigResponse,
@@ -35,6 +39,7 @@ import {
   type GetSaleResponse,
   type GetSellerTodayResponse,
   getCounterparty,
+  getCurrentCashSession,
   getHealth,
   getMe,
   getOrganizationConfig,
@@ -43,6 +48,7 @@ import {
   getSaleFormContext,
   getSellerToday,
   type ListAccountsResponse,
+  type ListCashSessionsResponse,
   type ListConfigAuditLogResponse,
   type ListCounterpartiesResponse,
   type ListLedgerEntriesResponse,
@@ -51,6 +57,7 @@ import {
   type ListSalesResponse,
   type ListVoucherSeriesResponse,
   listAccounts,
+  listCashSessions,
   listConfigAuditLog,
   listCounterparties,
   listLedgerEntries,
@@ -59,6 +66,9 @@ import {
   listSales,
   listTaxRates,
   listVoucherSeries,
+  type OpenCashSessionData,
+  type OpenCashSessionResponse,
+  openCashSession,
   type ReversePaymentResponse,
   reversePayment,
   revertConfigAuditLog,
@@ -98,6 +108,12 @@ export type CreatePaymentResult = CreatePaymentResponse;
 export type ReversePaymentResult = ReversePaymentResponse;
 export type SellerToday = GetSellerTodayResponse;
 export type SellerTodaySaleItem = GetSellerTodayResponse['recentSales'][number];
+export type CurrentCashSession = GetCurrentCashSessionResponse;
+export type CashSession = OpenCashSessionResponse;
+export type CashSessionBreakdown = NonNullable<GetCurrentCashSessionResponse['breakdown']>;
+export type CashBoxSummary = GetCurrentCashSessionResponse['cashBoxes'][number];
+export type CloseCashSessionResult = CloseCashSessionResponse;
+export type ListCashSessionsResult = ListCashSessionsResponse;
 export type ProblemDetails = GetMeErrors[401];
 
 client.setConfig({
@@ -438,4 +454,64 @@ export async function reversePaymentItem(
 
 export async function fetchSellerToday(): Promise<SellerToday> {
   return unwrap(await getSellerToday({ client }));
+}
+
+export async function fetchCurrentCashSession(accountId?: string): Promise<CurrentCashSession> {
+  return unwrap(
+    await getCurrentCashSession({
+      client,
+      query: accountId ? { accountId } : undefined,
+    }),
+  );
+}
+
+export async function fetchCashSessions(params?: {
+  accountId?: string;
+  status?: 'open' | 'closed';
+  limit?: number;
+  cursor?: string;
+}): Promise<ListCashSessionsResult> {
+  return unwrap(
+    await listCashSessions({
+      client,
+      query: {
+        accountId: params?.accountId,
+        status: params?.status,
+        limit: params?.limit ?? 20,
+        cursor: params?.cursor,
+      },
+    }),
+  );
+}
+
+export async function openCashSessionItem(
+  idempotencyKey: string,
+  body: OpenCashSessionData['body'],
+): Promise<CashSession> {
+  return unwrap(
+    await openCashSession({
+      client,
+      headers: {
+        'idempotency-key': idempotencyKey,
+      },
+      body,
+    }),
+  );
+}
+
+export async function closeCashSessionItem(
+  id: string,
+  idempotencyKey: string,
+  body: CloseCashSessionData['body'],
+): Promise<CloseCashSessionResult> {
+  return unwrap(
+    await closeCashSession({
+      client,
+      path: { id },
+      headers: {
+        'idempotency-key': idempotencyKey,
+      },
+      body,
+    }),
+  );
 }

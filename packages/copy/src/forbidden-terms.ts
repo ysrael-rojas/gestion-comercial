@@ -20,6 +20,8 @@ export const FORBIDDEN_UI_TERMS = [
   'conciliacion',
   'contraparte',
   'contrapartes',
+  'arqueo',
+  'arqueos',
 ] as const;
 
 export const FORBIDDEN_VOSEO_TERMS = [

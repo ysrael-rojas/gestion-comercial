@@ -14,6 +14,20 @@ export {
 } from './account.js';
 export { BUSINESS_TIMEZONE, businessDate } from './business-date.js';
 export {
+  type CashDifferenceResult,
+  type CashDifferenceStatus,
+  calculateCashDifference,
+  calculateDenominationTotal,
+  createEmptyDenominationCounts,
+  type DenominationCounts,
+  type DenominationTotals,
+  normalizeDenominationCounts,
+  PEN_BILL_DENOMINATIONS,
+  PEN_COIN_DENOMINATIONS,
+  type PenBillDenomination,
+  type PenCoinDenomination,
+} from './cash/denominations.js';
+export {
   assertValidMoneyString,
   MONEY_ROUNDING_HALF_EVEN,
   MONEY_ROUNDING_HALF_UP,

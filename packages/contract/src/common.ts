@@ -25,6 +25,7 @@ export const ProblemDetailsSchema = z.object({
   status: z.number().int(),
   detail: z.string().optional(),
   instance: z.string().optional(),
+  openSessionId: z.string().uuid().optional(),
   errors: z
     .array(
       z.object({

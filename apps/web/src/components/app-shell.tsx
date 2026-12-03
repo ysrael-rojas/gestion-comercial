@@ -13,6 +13,7 @@ import {
   Settings,
   Truck,
   Users,
+  Wallet,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -30,6 +31,10 @@ export function canAccessMovements(role: MeResponse['role']): boolean {
 
 export function canCollectSales(role: MeResponse['role']): boolean {
   return role === 'admin' || role === 'cashier' || role === 'seller';
+}
+
+export function canAccessCash(role: MeResponse['role']): boolean {
+  return role === 'admin' || role === 'cashier' || role === 'accountant';
 }
 
 interface AppShellProps {
@@ -105,8 +110,10 @@ export function AppShell({ children }: AppShellProps) {
   const showConfigLink = canAccessConfig(me.role);
   const showMovementsLink = canAccessMovements(me.role);
   const showCollectLink = canCollectSales(me.role);
+  const showCashLink = canAccessCash(me.role);
   const isHome = pathname === '/';
   const isCollect = pathname.startsWith('/cobrar');
+  const isCash = pathname.startsWith('/caja');
   const isSales = pathname.startsWith('/ventas');
   const isSellerHomeMobileCompact = me.role === 'seller' && isHome;
   const isCustomers = pathname.startsWith('/clientes');
@@ -226,6 +233,20 @@ export function AppShell({ children }: AppShellProps) {
                 >
                   <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
                   <span>{UI_COPY.nav.movements}</span>
+                </Link>
+              ) : null}
+
+              {showCashLink ? (
+                <Link
+                  href="/caja"
+                  className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                    isCash
+                      ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                      : 'border-border bg-card text-foreground hover:bg-muted'
+                  }`}
+                >
+                  <Wallet className="h-4 w-4" aria-hidden="true" />
+                  <span>{UI_COPY.nav.cashBox}</span>
                 </Link>
               ) : null}
 

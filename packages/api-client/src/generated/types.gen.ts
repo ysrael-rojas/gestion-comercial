@@ -21,6 +21,7 @@ export type GetHealthErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -60,6 +61,7 @@ export type GetMeErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -74,6 +76,7 @@ export type GetMeErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -116,6 +119,7 @@ export type GetOrganizationConfigErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -130,6 +134,7 @@ export type GetOrganizationConfigErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -193,6 +198,7 @@ export type UpdateOrganizationConfigErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -207,6 +213,7 @@ export type UpdateOrganizationConfigErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -221,6 +228,7 @@ export type UpdateOrganizationConfigErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -235,6 +243,7 @@ export type UpdateOrganizationConfigErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -285,6 +294,7 @@ export type ListVoucherSeriesErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -299,6 +309,7 @@ export type ListVoucherSeriesErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -363,6 +374,7 @@ export type CreateVoucherSeriesErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -377,6 +389,7 @@ export type CreateVoucherSeriesErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -391,6 +404,7 @@ export type CreateVoucherSeriesErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -405,6 +419,7 @@ export type CreateVoucherSeriesErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -466,6 +481,7 @@ export type UpdateVoucherSeriesErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -480,6 +496,7 @@ export type UpdateVoucherSeriesErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -494,6 +511,7 @@ export type UpdateVoucherSeriesErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -508,6 +526,7 @@ export type UpdateVoucherSeriesErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -522,6 +541,7 @@ export type UpdateVoucherSeriesErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -579,6 +599,7 @@ export type CloseVoucherSeriesErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -593,6 +614,7 @@ export type CloseVoucherSeriesErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -607,6 +629,7 @@ export type CloseVoucherSeriesErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -621,6 +644,7 @@ export type CloseVoucherSeriesErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -635,6 +659,7 @@ export type CloseVoucherSeriesErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -687,6 +712,7 @@ export type ListTaxRatesErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -701,6 +727,7 @@ export type ListTaxRatesErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -753,6 +780,7 @@ export type CreateTaxRateErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -767,6 +795,7 @@ export type CreateTaxRateErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -781,6 +810,7 @@ export type CreateTaxRateErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -795,6 +825,7 @@ export type CreateTaxRateErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -840,6 +871,7 @@ export type ListLegalThresholdsErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -854,6 +886,7 @@ export type ListLegalThresholdsErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -907,6 +940,7 @@ export type CreateLegalThresholdErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -921,6 +955,7 @@ export type CreateLegalThresholdErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -935,6 +970,7 @@ export type CreateLegalThresholdErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -949,6 +985,7 @@ export type CreateLegalThresholdErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -998,6 +1035,7 @@ export type ListConfigAuditLogErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1012,6 +1050,7 @@ export type ListConfigAuditLogErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1067,6 +1106,7 @@ export type RevertConfigAuditLogErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1081,6 +1121,7 @@ export type RevertConfigAuditLogErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1095,6 +1136,7 @@ export type RevertConfigAuditLogErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1109,6 +1151,7 @@ export type RevertConfigAuditLogErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1123,6 +1166,7 @@ export type RevertConfigAuditLogErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1171,6 +1215,7 @@ export type ListAccountsErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1185,6 +1230,7 @@ export type ListAccountsErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1244,6 +1290,7 @@ export type CreateAccountErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1258,6 +1305,7 @@ export type CreateAccountErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1272,6 +1320,7 @@ export type CreateAccountErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1286,6 +1335,7 @@ export type CreateAccountErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1342,6 +1392,7 @@ export type UpdateAccountErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1356,6 +1407,7 @@ export type UpdateAccountErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1370,6 +1422,7 @@ export type UpdateAccountErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1384,6 +1437,7 @@ export type UpdateAccountErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1398,6 +1452,7 @@ export type UpdateAccountErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1452,6 +1507,7 @@ export type ListLedgerEntriesErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1466,6 +1522,7 @@ export type ListLedgerEntriesErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1530,6 +1587,7 @@ export type CreateLedgerEntryErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1544,6 +1602,7 @@ export type CreateLedgerEntryErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1558,6 +1617,7 @@ export type CreateLedgerEntryErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1572,6 +1632,7 @@ export type CreateLedgerEntryErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1586,6 +1647,7 @@ export type CreateLedgerEntryErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1643,6 +1705,7 @@ export type ListCounterpartiesErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1657,6 +1720,7 @@ export type ListCounterpartiesErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1725,6 +1789,7 @@ export type CreateCounterpartyErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1739,6 +1804,7 @@ export type CreateCounterpartyErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1753,6 +1819,7 @@ export type CreateCounterpartyErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1767,6 +1834,7 @@ export type CreateCounterpartyErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1822,6 +1890,7 @@ export type GetCounterpartyErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1836,6 +1905,7 @@ export type GetCounterpartyErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1850,6 +1920,7 @@ export type GetCounterpartyErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1864,6 +1935,7 @@ export type GetCounterpartyErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1878,6 +1950,7 @@ export type GetCounterpartyErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1945,6 +2018,7 @@ export type UpdateCounterpartyErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1959,6 +2033,7 @@ export type UpdateCounterpartyErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1973,6 +2048,7 @@ export type UpdateCounterpartyErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -1987,6 +2063,7 @@ export type UpdateCounterpartyErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2001,6 +2078,7 @@ export type UpdateCounterpartyErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2054,6 +2132,7 @@ export type GetSaleFormContextErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2068,6 +2147,7 @@ export type GetSaleFormContextErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2132,6 +2212,7 @@ export type CheckSaleNumberErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2146,6 +2227,7 @@ export type CheckSaleNumberErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2160,6 +2242,7 @@ export type CheckSaleNumberErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2174,6 +2257,7 @@ export type CheckSaleNumberErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2243,6 +2327,7 @@ export type ListSalesErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2257,6 +2342,7 @@ export type ListSalesErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2343,6 +2429,7 @@ export type CreateSaleErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2357,6 +2444,7 @@ export type CreateSaleErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2371,6 +2459,7 @@ export type CreateSaleErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2385,6 +2474,7 @@ export type CreateSaleErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2466,6 +2556,7 @@ export type VoidGapSaleErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2480,6 +2571,7 @@ export type VoidGapSaleErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2494,6 +2586,7 @@ export type VoidGapSaleErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2508,6 +2601,7 @@ export type VoidGapSaleErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2579,6 +2673,7 @@ export type GetSaleErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2593,6 +2688,7 @@ export type GetSaleErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2607,6 +2703,7 @@ export type GetSaleErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2621,6 +2718,7 @@ export type GetSaleErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2635,6 +2733,7 @@ export type GetSaleErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2708,6 +2807,7 @@ export type VoidSaleErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2722,6 +2822,7 @@ export type VoidSaleErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2736,6 +2837,7 @@ export type VoidSaleErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2750,6 +2852,7 @@ export type VoidSaleErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2764,6 +2867,7 @@ export type VoidSaleErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2833,6 +2937,7 @@ export type GetPaymentMethodsConfigErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2847,6 +2952,7 @@ export type GetPaymentMethodsConfigErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2948,6 +3054,7 @@ export type UpdatePaymentMethodsConfigErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2962,6 +3069,7 @@ export type UpdatePaymentMethodsConfigErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2976,6 +3084,7 @@ export type UpdatePaymentMethodsConfigErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -2990,6 +3099,7 @@ export type UpdatePaymentMethodsConfigErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -3102,6 +3212,7 @@ export type CollectSaleErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -3116,6 +3227,7 @@ export type CollectSaleErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -3130,6 +3242,7 @@ export type CollectSaleErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -3144,6 +3257,7 @@ export type CollectSaleErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -3281,6 +3395,7 @@ export type ListPaymentsErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -3295,6 +3410,7 @@ export type ListPaymentsErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -3364,6 +3480,7 @@ export type CreatePaymentErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -3378,6 +3495,7 @@ export type CreatePaymentErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -3392,6 +3510,7 @@ export type CreatePaymentErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -3406,6 +3525,7 @@ export type CreatePaymentErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -3420,6 +3540,7 @@ export type CreatePaymentErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -3524,6 +3645,7 @@ export type ReversePaymentErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -3538,6 +3660,7 @@ export type ReversePaymentErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -3552,6 +3675,7 @@ export type ReversePaymentErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -3566,6 +3690,7 @@ export type ReversePaymentErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -3580,6 +3705,7 @@ export type ReversePaymentErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -3669,6 +3795,7 @@ export type GetSellerTodayErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -3683,6 +3810,7 @@ export type GetSellerTodayErrors = {
         status: number;
         detail?: string;
         instance?: string;
+        openSessionId?: string;
         errors?: Array<{
             path: string;
             message: string;
@@ -3718,3 +3846,602 @@ export type GetSellerTodayResponses = {
 };
 
 export type GetSellerTodayResponse = GetSellerTodayResponses[keyof GetSellerTodayResponses];
+
+export type GetCurrentCashSessionData = {
+    body?: never;
+    path?: never;
+    query?: {
+        accountId?: string;
+    };
+    url: '/api/v1/cash-sessions/current';
+};
+
+export type GetCurrentCashSessionErrors = {
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type GetCurrentCashSessionError = GetCurrentCashSessionErrors[keyof GetCurrentCashSessionErrors];
+
+export type GetCurrentCashSessionResponses = {
+    /**
+     * Sesión abierta actual o estado sin caja abierta
+     */
+    200: {
+        session: {
+            id: string;
+            organizationId: string;
+            accountId: string;
+            accountName: string;
+            currency: 'PEN' | 'USD';
+            status: 'open' | 'closed';
+            openedAt: string;
+            openedBy: string;
+            openedByName: string;
+            openingAmount: string;
+            closedAt: string | null;
+            closedBy: string | null;
+            closedByName: string | null;
+            expectedAmount: string | null;
+            countedAmount: string | null;
+            differenceAmount: string | null;
+            denominationCounts: {
+                billetes: {
+                    10: number;
+                    20: number;
+                    50: number;
+                    100: number;
+                    200: number;
+                };
+                monedas: {
+                    1: number;
+                    2: number;
+                    5: number;
+                    0.5: number;
+                    0.2: number;
+                    0.1: number;
+                };
+            } | null;
+            closingNote: string | null;
+            adjustment: {
+                id: string;
+                organizationId: string;
+                cashSessionId: string;
+                direction: 'in' | 'out';
+                amount: string;
+                reason: string;
+                approvedBy: string;
+                approvedByName: string;
+                createdAt: string;
+                createdBy: string;
+                createdByName: string;
+            } | null;
+            createdAt: string;
+            updatedAt: string | null;
+        } | null;
+        breakdown: {
+            openingAmount: string;
+            cashSalesIn: string;
+            otherIn: string;
+            totalIn: string;
+            totalOut: string;
+            expectedAmount: string;
+        } | null;
+        cashBoxes: Array<{
+            id: string;
+            name: string;
+            currency: 'PEN' | 'USD';
+            balance: string;
+            isActive: boolean;
+        }>;
+        canApproveAdjustment: boolean;
+        asOf: string;
+    };
+};
+
+export type GetCurrentCashSessionResponse = GetCurrentCashSessionResponses[keyof GetCurrentCashSessionResponses];
+
+export type ListCashSessionsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        accountId?: string;
+        status?: 'open' | 'closed';
+        limit?: number;
+        cursor?: string;
+    };
+    url: '/api/v1/cash-sessions';
+};
+
+export type ListCashSessionsErrors = {
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type ListCashSessionsError = ListCashSessionsErrors[keyof ListCashSessionsErrors];
+
+export type ListCashSessionsResponses = {
+    /**
+     * Listado de sesiones de caja
+     */
+    200: {
+        items: Array<{
+            id: string;
+            organizationId: string;
+            accountId: string;
+            accountName: string;
+            currency: 'PEN' | 'USD';
+            status: 'open' | 'closed';
+            openedAt: string;
+            openedBy: string;
+            openedByName: string;
+            openingAmount: string;
+            closedAt: string | null;
+            closedBy: string | null;
+            closedByName: string | null;
+            expectedAmount: string | null;
+            countedAmount: string | null;
+            differenceAmount: string | null;
+            denominationCounts: {
+                billetes: {
+                    10: number;
+                    20: number;
+                    50: number;
+                    100: number;
+                    200: number;
+                };
+                monedas: {
+                    1: number;
+                    2: number;
+                    5: number;
+                    0.5: number;
+                    0.2: number;
+                    0.1: number;
+                };
+            } | null;
+            closingNote: string | null;
+            adjustment: {
+                id: string;
+                organizationId: string;
+                cashSessionId: string;
+                direction: 'in' | 'out';
+                amount: string;
+                reason: string;
+                approvedBy: string;
+                approvedByName: string;
+                createdAt: string;
+                createdBy: string;
+                createdByName: string;
+            } | null;
+            createdAt: string;
+            updatedAt: string | null;
+        }>;
+        nextCursor: string | null;
+    };
+};
+
+export type ListCashSessionsResponse = ListCashSessionsResponses[keyof ListCashSessionsResponses];
+
+export type OpenCashSessionData = {
+    body: {
+        accountId: string;
+        openingAmount?: string;
+    };
+    headers: {
+        'idempotency-key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/cash-sessions/open';
+};
+
+export type OpenCashSessionErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Caja no encontrada
+     */
+    404: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type OpenCashSessionError = OpenCashSessionErrors[keyof OpenCashSessionErrors];
+
+export type OpenCashSessionResponses = {
+    /**
+     * Caja abierta correctamente
+     */
+    201: {
+        id: string;
+        organizationId: string;
+        accountId: string;
+        accountName: string;
+        currency: 'PEN' | 'USD';
+        status: 'open' | 'closed';
+        openedAt: string;
+        openedBy: string;
+        openedByName: string;
+        openingAmount: string;
+        closedAt: string | null;
+        closedBy: string | null;
+        closedByName: string | null;
+        expectedAmount: string | null;
+        countedAmount: string | null;
+        differenceAmount: string | null;
+        denominationCounts: {
+            billetes: {
+                10: number;
+                20: number;
+                50: number;
+                100: number;
+                200: number;
+            };
+            monedas: {
+                1: number;
+                2: number;
+                5: number;
+                0.5: number;
+                0.2: number;
+                0.1: number;
+            };
+        } | null;
+        closingNote: string | null;
+        adjustment: {
+            id: string;
+            organizationId: string;
+            cashSessionId: string;
+            direction: 'in' | 'out';
+            amount: string;
+            reason: string;
+            approvedBy: string;
+            approvedByName: string;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        } | null;
+        createdAt: string;
+        updatedAt: string | null;
+    };
+};
+
+export type OpenCashSessionResponse = OpenCashSessionResponses[keyof OpenCashSessionResponses];
+
+export type CloseCashSessionData = {
+    body: {
+        denominationCounts: {
+            billetes: {
+                10?: number;
+                20?: number;
+                50?: number;
+                100?: number;
+                200?: number;
+            };
+            monedas: {
+                1?: number;
+                2?: number;
+                5?: number;
+                0.5?: number;
+                0.2?: number;
+                0.1?: number;
+            };
+        };
+        registerAdjustment?: boolean;
+        adjustmentReason?: string | null;
+        closingNote?: string | null;
+    };
+    headers: {
+        'idempotency-key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/cash-sessions/{id}/close';
+};
+
+export type CloseCashSessionErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sesión de caja no encontrada
+     */
+    404: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type CloseCashSessionError = CloseCashSessionErrors[keyof CloseCashSessionErrors];
+
+export type CloseCashSessionResponses = {
+    /**
+     * Caja cerrada correctamente
+     */
+    200: {
+        session: {
+            id: string;
+            organizationId: string;
+            accountId: string;
+            accountName: string;
+            currency: 'PEN' | 'USD';
+            status: 'open' | 'closed';
+            openedAt: string;
+            openedBy: string;
+            openedByName: string;
+            openingAmount: string;
+            closedAt: string | null;
+            closedBy: string | null;
+            closedByName: string | null;
+            expectedAmount: string | null;
+            countedAmount: string | null;
+            differenceAmount: string | null;
+            denominationCounts: {
+                billetes: {
+                    10: number;
+                    20: number;
+                    50: number;
+                    100: number;
+                    200: number;
+                };
+                monedas: {
+                    1: number;
+                    2: number;
+                    5: number;
+                    0.5: number;
+                    0.2: number;
+                    0.1: number;
+                };
+            } | null;
+            closingNote: string | null;
+            adjustment: {
+                id: string;
+                organizationId: string;
+                cashSessionId: string;
+                direction: 'in' | 'out';
+                amount: string;
+                reason: string;
+                approvedBy: string;
+                approvedByName: string;
+                createdAt: string;
+                createdBy: string;
+                createdByName: string;
+            } | null;
+            createdAt: string;
+            updatedAt: string | null;
+        };
+        breakdown: {
+            openingAmount: string;
+            cashSalesIn: string;
+            otherIn: string;
+            totalIn: string;
+            totalOut: string;
+            expectedAmount: string;
+        };
+        adjustmentLedgerEntry: {
+            id: string;
+            organizationId: string;
+            accountId: string;
+            accountName: string;
+            accountKind: 'cash_box' | 'bank' | 'wallet' | 'card';
+            direction: 'in' | 'out';
+            amount: string;
+            currency: 'PEN' | 'USD';
+            occurredAt: string;
+            businessDate: string;
+            sourceType: 'payment' | 'cash_session' | 'adjustment' | 'manual';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        } | null;
+        closingLedgerEntry: {
+            id: string;
+            organizationId: string;
+            accountId: string;
+            accountName: string;
+            accountKind: 'cash_box' | 'bank' | 'wallet' | 'card';
+            direction: 'in' | 'out';
+            amount: string;
+            currency: 'PEN' | 'USD';
+            occurredAt: string;
+            businessDate: string;
+            sourceType: 'payment' | 'cash_session' | 'adjustment' | 'manual';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        } | null;
+    };
+};
+
+export type CloseCashSessionResponse = CloseCashSessionResponses[keyof CloseCashSessionResponses];

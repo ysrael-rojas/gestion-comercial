@@ -85,6 +85,20 @@
       "when": 1796246880511,
       "tag": "0011_slice05_rls_triggers_and_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796273589792,
+      "tag": "0012_slice06_cash_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796273608003,
+      "tag": "0013_slice06_rls_and_grants",
+      "breakpoints": true
     }
   ]
 }

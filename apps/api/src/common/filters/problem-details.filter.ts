@@ -21,6 +21,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let title = 'Error interno del servidor';
     let detail = 'Ocurrió un problema inesperado. Puedes volver a intentarlo.';
+    let openSessionId: string | undefined;
     let errors: ProblemDetails['errors'];
 
     if (exception instanceof HttpException) {
@@ -36,6 +37,9 @@ export class ProblemDetailsFilter implements ExceptionFilter {
           detail = record.message;
         } else if (Array.isArray(record.message)) {
           detail = record.message.join(', ');
+        }
+        if (typeof record.openSessionId === 'string') {
+          openSessionId = record.openSessionId;
         }
         if (typeof record.error === 'string') {
           title = record.error;
@@ -76,6 +80,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       status,
       detail,
       instance: request.originalUrl,
+      ...(openSessionId ? { openSessionId } : {}),
       ...(errors ? { errors } : {}),
     };
 

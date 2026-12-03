@@ -1,6 +1,11 @@
 'use client';
 
-import { ACCOUNT_KIND_LABELS, LEDGER_DIRECTION_LABELS, UI_COPY } from '@gestion-comercial/copy';
+import {
+  ACCOUNT_KIND_LABELS,
+  LEDGER_DIRECTION_LABELS,
+  LEDGER_SOURCE_LABELS,
+  UI_COPY,
+} from '@gestion-comercial/copy';
 import {
   Alert,
   Badge,
@@ -483,8 +488,10 @@ function MovementsContent({ me }: { me: MeResponse }) {
                           <span className="text-sm font-bold text-foreground">
                             {entry.accountName}
                           </span>
-                          {entry.sourceType === 'payment' ? (
-                            <Badge variant="info">Cobro de venta</Badge>
+                          {entry.sourceType !== 'manual' ? (
+                            <Badge variant={entry.sourceType === 'adjustment' ? 'warning' : 'info'}>
+                              {LEDGER_SOURCE_LABELS[entry.sourceType]}
+                            </Badge>
                           ) : null}
                         </div>
                         {entry.note ? (

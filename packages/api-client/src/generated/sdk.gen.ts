@@ -2,7 +2,7 @@
 
 import { client } from './client.gen.js';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.js';
-import type { CheckSaleNumberData, CheckSaleNumberErrors, CheckSaleNumberResponses, CloseVoucherSeriesData, CloseVoucherSeriesErrors, CloseVoucherSeriesResponses, CollectSaleData, CollectSaleErrors, CollectSaleResponses, CreateAccountData, CreateAccountErrors, CreateAccountResponses, CreateCounterpartyData, CreateCounterpartyErrors, CreateCounterpartyResponses, CreateLedgerEntryData, CreateLedgerEntryErrors, CreateLedgerEntryResponses, CreateLegalThresholdData, CreateLegalThresholdErrors, CreateLegalThresholdResponses, CreatePaymentData, CreatePaymentErrors, CreatePaymentResponses, CreateSaleData, CreateSaleErrors, CreateSaleResponses, CreateTaxRateData, CreateTaxRateErrors, CreateTaxRateResponses, CreateVoucherSeriesData, CreateVoucherSeriesErrors, CreateVoucherSeriesResponses, GetCounterpartyData, GetCounterpartyErrors, GetCounterpartyResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetOrganizationConfigData, GetOrganizationConfigErrors, GetOrganizationConfigResponses, GetPaymentMethodsConfigData, GetPaymentMethodsConfigErrors, GetPaymentMethodsConfigResponses, GetSaleData, GetSaleErrors, GetSaleFormContextData, GetSaleFormContextErrors, GetSaleFormContextResponses, GetSaleResponses, GetSellerTodayData, GetSellerTodayErrors, GetSellerTodayResponses, ListAccountsData, ListAccountsErrors, ListAccountsResponses, ListConfigAuditLogData, ListConfigAuditLogErrors, ListConfigAuditLogResponses, ListCounterpartiesData, ListCounterpartiesErrors, ListCounterpartiesResponses, ListLedgerEntriesData, ListLedgerEntriesErrors, ListLedgerEntriesResponses, ListLegalThresholdsData, ListLegalThresholdsErrors, ListLegalThresholdsResponses, ListPaymentsData, ListPaymentsErrors, ListPaymentsResponses, ListSalesData, ListSalesErrors, ListSalesResponses, ListTaxRatesData, ListTaxRatesErrors, ListTaxRatesResponses, ListVoucherSeriesData, ListVoucherSeriesErrors, ListVoucherSeriesResponses, ReversePaymentData, ReversePaymentErrors, ReversePaymentResponses, RevertConfigAuditLogData, RevertConfigAuditLogErrors, RevertConfigAuditLogResponses, UpdateAccountData, UpdateAccountErrors, UpdateAccountResponses, UpdateCounterpartyData, UpdateCounterpartyErrors, UpdateCounterpartyResponses, UpdateOrganizationConfigData, UpdateOrganizationConfigErrors, UpdateOrganizationConfigResponses, UpdatePaymentMethodsConfigData, UpdatePaymentMethodsConfigErrors, UpdatePaymentMethodsConfigResponses, UpdateVoucherSeriesData, UpdateVoucherSeriesErrors, UpdateVoucherSeriesResponses, VoidGapSaleData, VoidGapSaleErrors, VoidGapSaleResponses, VoidSaleData, VoidSaleErrors, VoidSaleResponses } from './types.gen.js';
+import type { CheckSaleNumberData, CheckSaleNumberErrors, CheckSaleNumberResponses, CloseCashSessionData, CloseCashSessionErrors, CloseCashSessionResponses, CloseVoucherSeriesData, CloseVoucherSeriesErrors, CloseVoucherSeriesResponses, CollectSaleData, CollectSaleErrors, CollectSaleResponses, CreateAccountData, CreateAccountErrors, CreateAccountResponses, CreateCounterpartyData, CreateCounterpartyErrors, CreateCounterpartyResponses, CreateLedgerEntryData, CreateLedgerEntryErrors, CreateLedgerEntryResponses, CreateLegalThresholdData, CreateLegalThresholdErrors, CreateLegalThresholdResponses, CreatePaymentData, CreatePaymentErrors, CreatePaymentResponses, CreateSaleData, CreateSaleErrors, CreateSaleResponses, CreateTaxRateData, CreateTaxRateErrors, CreateTaxRateResponses, CreateVoucherSeriesData, CreateVoucherSeriesErrors, CreateVoucherSeriesResponses, GetCounterpartyData, GetCounterpartyErrors, GetCounterpartyResponses, GetCurrentCashSessionData, GetCurrentCashSessionErrors, GetCurrentCashSessionResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetOrganizationConfigData, GetOrganizationConfigErrors, GetOrganizationConfigResponses, GetPaymentMethodsConfigData, GetPaymentMethodsConfigErrors, GetPaymentMethodsConfigResponses, GetSaleData, GetSaleErrors, GetSaleFormContextData, GetSaleFormContextErrors, GetSaleFormContextResponses, GetSaleResponses, GetSellerTodayData, GetSellerTodayErrors, GetSellerTodayResponses, ListAccountsData, ListAccountsErrors, ListAccountsResponses, ListCashSessionsData, ListCashSessionsErrors, ListCashSessionsResponses, ListConfigAuditLogData, ListConfigAuditLogErrors, ListConfigAuditLogResponses, ListCounterpartiesData, ListCounterpartiesErrors, ListCounterpartiesResponses, ListLedgerEntriesData, ListLedgerEntriesErrors, ListLedgerEntriesResponses, ListLegalThresholdsData, ListLegalThresholdsErrors, ListLegalThresholdsResponses, ListPaymentsData, ListPaymentsErrors, ListPaymentsResponses, ListSalesData, ListSalesErrors, ListSalesResponses, ListTaxRatesData, ListTaxRatesErrors, ListTaxRatesResponses, ListVoucherSeriesData, ListVoucherSeriesErrors, ListVoucherSeriesResponses, OpenCashSessionData, OpenCashSessionErrors, OpenCashSessionResponses, ReversePaymentData, ReversePaymentErrors, ReversePaymentResponses, RevertConfigAuditLogData, RevertConfigAuditLogErrors, RevertConfigAuditLogResponses, UpdateAccountData, UpdateAccountErrors, UpdateAccountResponses, UpdateCounterpartyData, UpdateCounterpartyErrors, UpdateCounterpartyResponses, UpdateOrganizationConfigData, UpdateOrganizationConfigErrors, UpdateOrganizationConfigResponses, UpdatePaymentMethodsConfigData, UpdatePaymentMethodsConfigErrors, UpdatePaymentMethodsConfigResponses, UpdateVoucherSeriesData, UpdateVoucherSeriesErrors, UpdateVoucherSeriesResponses, VoidGapSaleData, VoidGapSaleErrors, VoidGapSaleResponses, VoidSaleData, VoidSaleErrors, VoidSaleResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -565,4 +565,64 @@ export const getSellerToday = <ThrowOnError extends boolean = false>(options?: O
         }, { scheme: 'bearer', type: 'http' }],
     url: '/api/v1/seller/today',
     ...options
+});
+
+/**
+ * Obtiene la sesión de caja abierta actual con el desglose calculado en vivo
+ */
+export const getCurrentCashSession = <ThrowOnError extends boolean = false>(options?: Options<GetCurrentCashSessionData, ThrowOnError>): RequestResult<GetCurrentCashSessionResponses, GetCurrentCashSessionErrors, ThrowOnError> => (options?.client ?? client).get<GetCurrentCashSessionResponses, GetCurrentCashSessionErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/cash-sessions/current',
+    ...options
+});
+
+/**
+ * Lista el histórico de sesiones de caja paginado por cursor
+ */
+export const listCashSessions = <ThrowOnError extends boolean = false>(options?: Options<ListCashSessionsData, ThrowOnError>): RequestResult<ListCashSessionsResponses, ListCashSessionsErrors, ThrowOnError> => (options?.client ?? client).get<ListCashSessionsResponses, ListCashSessionsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/cash-sessions',
+    ...options
+});
+
+/**
+ * Abre una sesión de caja única e idempotente para una cuenta de caja
+ */
+export const openCashSession = <ThrowOnError extends boolean = false>(options: Options<OpenCashSessionData, ThrowOnError>): RequestResult<OpenCashSessionResponses, OpenCashSessionErrors, ThrowOnError> => (options.client ?? client).post<OpenCashSessionResponses, OpenCashSessionErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/cash-sessions/open',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Cierra la caja de forma atómica con conteo por denominaciones y ajuste opcional aprobado
+ */
+export const closeCashSession = <ThrowOnError extends boolean = false>(options: Options<CloseCashSessionData, ThrowOnError>): RequestResult<CloseCashSessionResponses, CloseCashSessionErrors, ThrowOnError> => (options.client ?? client).post<CloseCashSessionResponses, CloseCashSessionErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/cash-sessions/{id}/close',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });

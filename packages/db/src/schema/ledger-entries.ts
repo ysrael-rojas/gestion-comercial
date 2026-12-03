@@ -5,7 +5,6 @@ import {
   date,
   index,
   numeric,
-  pgEnum,
   pgTable,
   text,
   timestamp,
@@ -13,17 +12,13 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { accounts } from './accounts.js';
+import { cashAdjustments } from './cash-adjustments.js';
+import { cashSessions } from './cash-sessions.js';
+import { ledgerDirectionEnum, ledgerSourceTypeEnum } from './ledger-enums.js';
 import { organizations } from './organizations.js';
 import { payments } from './payments.js';
 
-export const ledgerDirectionEnum = pgEnum('ledger_direction', ['in', 'out']);
-
-export const ledgerSourceTypeEnum = pgEnum('ledger_source_type', [
-  'payment',
-  'cash_session',
-  'adjustment',
-  'manual',
-]);
+export { ledgerDirectionEnum, ledgerSourceTypeEnum } from './ledger-enums.js';
 
 // Append-only: sin updated_at ni updated_by.
 export const ledgerEntries = pgTable(
@@ -43,8 +38,8 @@ export const ledgerEntries = pgTable(
     businessDate: date('business_date', { mode: 'string' }).notNull(),
     sourceType: ledgerSourceTypeEnum('source_type').notNull(),
     sourcePaymentId: uuid('source_payment_id').references(() => payments.id),
-    sourceCashSessionId: uuid('source_cash_session_id'),
-    sourceAdjustmentId: uuid('source_adjustment_id'),
+    sourceCashSessionId: uuid('source_cash_session_id').references(() => cashSessions.id),
+    sourceAdjustmentId: uuid('source_adjustment_id').references(() => cashAdjustments.id),
     idempotencyKey: text('idempotency_key').notNull(),
     note: text('note'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

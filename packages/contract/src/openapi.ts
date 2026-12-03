@@ -10,6 +10,16 @@ import {
   ListLedgerEntriesResponseSchema,
   UpdateAccountBodySchema,
 } from './accounts.js';
+import {
+  CashSessionSchema,
+  CloseCashSessionBodySchema,
+  CloseCashSessionResponseSchema,
+  CurrentCashSessionQuerySchema,
+  CurrentCashSessionResponseSchema,
+  ListCashSessionsQuerySchema,
+  ListCashSessionsResponseSchema,
+  OpenCashSessionBodySchema,
+} from './cash-sessions.js';
 import { ProblemDetailsSchema } from './common.js';
 import {
   CloseVoucherSeriesBodySchema,
@@ -773,6 +783,93 @@ export function buildOpenApiDocument(): Record<string, unknown> {
             '200': jsonResponse('Resumen del día del vendedor', SellerTodayResponseSchema),
             '401': commonErrorResponses['401'],
             '403': commonErrorResponses['403'],
+          },
+        },
+      },
+      '/api/v1/cash-sessions/current': {
+        get: {
+          operationId: 'getCurrentCashSession',
+          tags: ['Caja'],
+          summary: 'Obtiene la sesión de caja abierta actual con el desglose calculado en vivo',
+          security: secured,
+          requestParams: {
+            query: CurrentCashSessionQuerySchema,
+          },
+          responses: {
+            '200': jsonResponse(
+              'Sesión abierta actual o estado sin caja abierta',
+              CurrentCashSessionResponseSchema,
+            ),
+            '401': commonErrorResponses['401'],
+            '403': commonErrorResponses['403'],
+          },
+        },
+      },
+      '/api/v1/cash-sessions': {
+        get: {
+          operationId: 'listCashSessions',
+          tags: ['Caja'],
+          summary: 'Lista el histórico de sesiones de caja paginado por cursor',
+          security: secured,
+          requestParams: { query: ListCashSessionsQuerySchema },
+          responses: {
+            '200': jsonResponse('Listado de sesiones de caja', ListCashSessionsResponseSchema),
+            '401': commonErrorResponses['401'],
+            '403': commonErrorResponses['403'],
+          },
+        },
+      },
+      '/api/v1/cash-sessions/open': {
+        post: {
+          operationId: 'openCashSession',
+          tags: ['Caja'],
+          summary: 'Abre una sesión de caja única e idempotente para una cuenta de caja',
+          security: secured,
+          requestParams: {
+            header: z.object({
+              'idempotency-key': z.string().trim().min(1),
+            }),
+          },
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: OpenCashSessionBodySchema,
+              },
+            },
+          },
+          responses: {
+            '201': jsonResponse('Caja abierta correctamente', CashSessionSchema),
+            '404': problemResponse('Caja no encontrada'),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/cash-sessions/{id}/close': {
+        post: {
+          operationId: 'closeCashSession',
+          tags: ['Caja'],
+          summary:
+            'Cierra la caja de forma atómica con conteo por denominaciones y ajuste opcional aprobado',
+          security: secured,
+          requestParams: {
+            path: uuidPathParam,
+            header: z.object({
+              'idempotency-key': z.string().trim().min(1),
+            }),
+          },
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: CloseCashSessionBodySchema,
+              },
+            },
+          },
+          responses: {
+            '200': jsonResponse('Caja cerrada correctamente', CloseCashSessionResponseSchema),
+            '404': problemResponse('Sesión de caja no encontrada'),
+            ...commonErrorResponses,
           },
         },
       },

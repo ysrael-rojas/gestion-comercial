@@ -53,7 +53,14 @@ export function defineAbilityFor(ctx: AbilityContext): AppAbility {
         ['CashSession', 'Payment', 'PaymentObligation', 'Counterparty', 'Sale'],
       );
       can(['read', 'create'], 'HistoricalSale');
-      can('read', ['Account', 'LedgerEntry', 'Purchase', 'Report', 'PaymentMethodConfig']);
+      can('read', [
+        'Account',
+        'LedgerEntry',
+        'Purchase',
+        'Report',
+        'PaymentMethodConfig',
+        'CashAdjustment',
+      ]);
       can('create', 'LedgerEntry');
       cannot('void', 'all');
       cannot('reverse', 'all');
