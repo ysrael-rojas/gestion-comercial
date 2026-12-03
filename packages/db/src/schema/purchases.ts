@@ -1,0 +1,113 @@
+import { sql } from 'drizzle-orm';
+import {
+  bigint,
+  boolean,
+  char,
+  check,
+  date,
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
+import { counterparties } from './counterparties.js';
+import { organizations, voucherTypeEnum } from './organizations.js';
+import { documentOriginEnum, documentStatusEnum, sunatStatusEnum } from './sales.js';
+
+export const purchases = pgTable(
+  'purchases',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id),
+    internalNumber: bigint('internal_number', { mode: 'number' }).notNull(),
+    supplierId: uuid('supplier_id')
+      .notNull()
+      .references(() => counterparties.id),
+    voucherType: voucherTypeEnum('voucher_type').notNull(),
+    series: char('series', { length: 4 }).notNull(),
+    correlativo: integer('correlativo').notNull(),
+    issueDate: date('issue_date', { mode: 'string' }).notNull(),
+    currency: char('currency', { length: 3 }).notNull().default('PEN'),
+    exchangeRate: numeric('exchange_rate', { precision: 16, scale: 4 }),
+    subtotal: numeric('subtotal', { precision: 16, scale: 2 }).notNull(),
+    discountAmount: numeric('discount_amount', { precision: 16, scale: 2 })
+      .notNull()
+      .default('0.00'),
+    igvRate: numeric('igv_rate', { precision: 5, scale: 4 }).notNull().default('0.1800'),
+    igvAmount: numeric('igv_amount', { precision: 16, scale: 2 }).notNull(),
+    otherTaxesAmount: numeric('other_taxes_amount', { precision: 16, scale: 2 })
+      .notNull()
+      .default('0.00'),
+    total: numeric('total', { precision: 16, scale: 2 }).notNull(),
+    isCreditFiscal: boolean('is_credit_fiscal').notNull().default(false),
+    status: documentStatusEnum('status').notNull().default('confirmed'),
+    notes: text('notes'),
+
+    // Reservados para Slice 13
+    detraccionAmount: numeric('detraccion_amount', { precision: 16, scale: 2 })
+      .notNull()
+      .default('0.00'),
+    detraccionRate: numeric('detraccion_rate', { precision: 5, scale: 4 }),
+    detraccionBankAccount: text('detraccion_bank_account'),
+    retencionAmount: numeric('retencion_amount', { precision: 16, scale: 2 })
+      .notNull()
+      .default('0.00'),
+    percepcionAmount: numeric('percepcion_amount', { precision: 16, scale: 2 })
+      .notNull()
+      .default('0.00'),
+
+    origin: documentOriginEnum('origin').notNull().default('external'),
+    sunatStatus: sunatStatusEnum('sunat_status').notNull().default('accepted'),
+    cdrUrl: text('cdr_url'),
+    cpeHash: varchar('cpe_hash', { length: 64 }),
+    xmlUrl: text('xml_url'),
+    oseProvider: text('ose_provider'),
+    sunatResponse: jsonb('sunat_response').$type<Record<string, unknown> | null>(),
+
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdBy: uuid('created_by').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }),
+    updatedBy: uuid('updated_by'),
+  },
+  (table) => [
+    unique('purchases_org_internal_number_unique').on(table.organizationId, table.internalNumber),
+    unique('purchases_org_supplier_voucher_unique').on(
+      table.organizationId,
+      table.supplierId,
+      table.voucherType,
+      table.series,
+      table.correlativo,
+    ),
+    index('purchases_org_issue_date_idx').on(table.organizationId, table.issueDate.desc()),
+    index('purchases_org_supplier_idx').on(table.organizationId, table.supplierId),
+    check(
+      'purchases_total_consistent',
+      sql`${table.subtotal} - ${table.discountAmount} + ${table.igvAmount} + ${table.otherTaxesAmount} = ${table.total}`,
+    ),
+    check('purchases_currency_check', sql`${table.currency} IN ('PEN', 'USD')`),
+    check(
+      'purchases_currency_exchange_rate_check',
+      sql`${table.currency} = 'PEN' OR ${table.exchangeRate} IS NOT NULL`,
+    ),
+    check(
+      'purchases_exchange_rate_positive_check',
+      sql`${table.exchangeRate} IS NULL OR ${table.exchangeRate} > 0`,
+    ),
+    check(
+      'purchases_amounts_non_negative_check',
+      sql`${table.subtotal} >= 0 AND ${table.discountAmount} >= 0 AND ${table.igvAmount} >= 0 AND ${table.otherTaxesAmount} >= 0 AND ${table.total} >= 0 AND ${table.detraccionAmount} >= 0 AND ${table.retencionAmount} >= 0 AND ${table.percepcionAmount} >= 0`,
+    ),
+    check('purchases_correlativo_positive_check', sql`${table.correlativo} >= 1`),
+  ],
+);
+
+export type PurchaseRow = typeof purchases.$inferSelect;
+export type NewPurchaseRow = typeof purchases.$inferInsert;

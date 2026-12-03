@@ -1,4 +1,6 @@
 import {
+  type CheckPurchaseNumberData,
+  type CheckPurchaseNumberResponse,
   type CheckSaleNumberData,
   type CheckSaleNumberResponse,
   type CloseCashSessionData,
@@ -12,10 +14,13 @@ import {
   type CreateLegalThresholdData,
   type CreatePaymentData,
   type CreatePaymentResponse,
+  type CreatePurchaseData,
+  type CreatePurchaseResponse,
   type CreateSaleData,
   type CreateSaleResponse,
   type CreateTaxRateData,
   type CreateVoucherSeriesData,
+  checkPurchaseNumber,
   checkSaleNumber,
   client,
   closeCashSession,
@@ -26,6 +31,7 @@ import {
   createLedgerEntry,
   createLegalThreshold,
   createPayment,
+  createPurchase,
   createSale,
   createTaxRate,
   createVoucherSeries,
@@ -35,6 +41,8 @@ import {
   type GetMeResponse,
   type GetOrganizationConfigResponse,
   type GetPaymentMethodsConfigResponse,
+  type GetPurchaseFormContextResponse,
+  type GetPurchaseResponse,
   type GetSaleFormContextResponse,
   type GetSaleResponse,
   type GetSellerTodayResponse,
@@ -44,6 +52,8 @@ import {
   getMe,
   getOrganizationConfig,
   getPaymentMethodsConfig,
+  getPurchase,
+  getPurchaseFormContext,
   getSale,
   getSaleFormContext,
   getSellerToday,
@@ -54,7 +64,9 @@ import {
   type ListLedgerEntriesResponse,
   type ListLegalThresholdsResponse,
   type ListPaymentsResponse,
+  type ListPurchasesResponse,
   type ListSalesResponse,
+  type ListSupplierPurchaseSeriesResponse,
   type ListVoucherSeriesResponse,
   listAccounts,
   listCashSessions,
@@ -63,12 +75,17 @@ import {
   listLedgerEntries,
   listLegalThresholds,
   listPayments,
+  listPurchases,
   listSales,
+  listSupplierPurchaseSeries,
   listTaxRates,
   listVoucherSeries,
   type OpenCashSessionData,
   type OpenCashSessionResponse,
   openCashSession,
+  type PayPurchaseData,
+  type PayPurchaseResponse,
+  payPurchase,
   type ReversePaymentResponse,
   reversePayment,
   revertConfigAuditLog,
@@ -83,7 +100,9 @@ import {
   updatePaymentMethodsConfig,
   updateVoucherSeries,
   type VoidGapSaleData,
+  type VoidPurchaseResponse,
   voidGapSale,
+  voidPurchase,
   voidSale,
 } from '@gestion-comercial/api-client';
 
@@ -114,6 +133,14 @@ export type CashSessionBreakdown = NonNullable<GetCurrentCashSessionResponse['br
 export type CashBoxSummary = GetCurrentCashSessionResponse['cashBoxes'][number];
 export type CloseCashSessionResult = CloseCashSessionResponse;
 export type ListCashSessionsResult = ListCashSessionsResponse;
+export type Purchase = ListPurchasesResponse['items'][number];
+export type PurchaseDetail = GetPurchaseResponse;
+export type PurchaseFormContext = GetPurchaseFormContextResponse;
+export type SupplierPurchaseSeriesItem = ListSupplierPurchaseSeriesResponse['items'][number];
+export type CheckPurchaseNumberResult = CheckPurchaseNumberResponse;
+export type CreatePurchaseResult = CreatePurchaseResponse;
+export type PayPurchaseResult = PayPurchaseResponse;
+export type VoidPurchaseResult = VoidPurchaseResponse;
 export type ProblemDetails = GetMeErrors[401];
 
 client.setConfig({
@@ -403,6 +430,8 @@ export async function collectSaleItem(
 
 export async function fetchPayments(params?: {
   saleId?: string;
+  purchaseId?: string;
+  direction?: 'in' | 'out';
   status?: 'settled' | 'reversed';
   limit?: number;
   cursor?: string;
@@ -412,6 +441,8 @@ export async function fetchPayments(params?: {
       client,
       query: {
         saleId: params?.saleId,
+        purchaseId: params?.purchaseId,
+        direction: params?.direction,
         status: params?.status,
         limit: params?.limit ?? 25,
         cursor: params?.cursor,
@@ -512,6 +543,98 @@ export async function closeCashSessionItem(
         'idempotency-key': idempotencyKey,
       },
       body,
+    }),
+  );
+}
+
+export async function fetchPurchaseFormContext(): Promise<PurchaseFormContext> {
+  return unwrap(await getPurchaseFormContext({ client }));
+}
+
+export async function fetchSupplierPurchaseSeries(
+  supplierId: string,
+  voucherType?: '01' | '03' | '07' | '08' | '12',
+): Promise<ListSupplierPurchaseSeriesResponse> {
+  return unwrap(
+    await listSupplierPurchaseSeries({
+      client,
+      path: { id: supplierId },
+      query: voucherType ? { voucherType } : undefined,
+    }),
+  );
+}
+
+export async function checkPurchaseNumberStatus(
+  query: CheckPurchaseNumberData['query'],
+): Promise<CheckPurchaseNumberResult> {
+  return unwrap(await checkPurchaseNumber({ client, query }));
+}
+
+export async function fetchPurchases(params?: {
+  from?: string;
+  to?: string;
+  supplierId?: string;
+  status?: 'draft' | 'confirmed' | 'voided';
+  q?: string;
+  limit?: number;
+  cursor?: string;
+}): Promise<ListPurchasesResponse> {
+  return unwrap(
+    await listPurchases({
+      client,
+      query: {
+        from: params?.from || undefined,
+        to: params?.to || undefined,
+        supplierId: params?.supplierId || undefined,
+        status: params?.status || undefined,
+        q: params?.q?.trim() || undefined,
+        limit: params?.limit ?? 25,
+        cursor: params?.cursor,
+      },
+    }),
+  );
+}
+
+export async function fetchPurchase(id: string): Promise<PurchaseDetail> {
+  return unwrap(await getPurchase({ client, path: { id } }));
+}
+
+export async function createPurchaseItem(
+  body: CreatePurchaseData['body'],
+  idempotencyKey?: string,
+): Promise<CreatePurchaseResult> {
+  return unwrap(
+    await createPurchase({
+      client,
+      headers: idempotencyKey ? { 'idempotency-key': idempotencyKey } : undefined,
+      body,
+    }),
+  );
+}
+
+export async function payPurchaseItem(
+  id: string,
+  idempotencyKey: string,
+  body: PayPurchaseData['body'],
+): Promise<PayPurchaseResult> {
+  return unwrap(
+    await payPurchase({
+      client,
+      path: { id },
+      headers: {
+        'idempotency-key': idempotencyKey,
+      },
+      body,
+    }),
+  );
+}
+
+export async function voidPurchaseItem(id: string, reason?: string): Promise<VoidPurchaseResult> {
+  return unwrap(
+    await voidPurchase({
+      client,
+      path: { id },
+      body: reason?.trim() ? { reason: reason.trim() } : {},
     }),
   );
 }

@@ -91,6 +91,25 @@ export const SELLER_PAYMENT_STATUS_LABELS = {
   voided: 'Anulada',
 } as const;
 
+export const PURCHASE_PAYMENT_STATUS_LABELS = {
+  paid: 'Pagada',
+  partial: 'Parcial',
+  pending: 'Por pagar',
+  voided: 'Anulada',
+} as const;
+
+export const OUTGOING_PAYMENT_STATUS_LABELS = {
+  settled: 'Pagado',
+  reversed: 'Revertido',
+} as const;
+
+export const LEDGER_PAYMENT_CONTEXT_LABELS = {
+  saleCollection: 'Cobro de venta',
+  purchasePayment: 'Pago de compra',
+  collectionReversal: 'Reversión de cobro',
+  paymentReversal: 'Reversión de pago',
+} as const;
+
 export const PAYMENT_METHOD_LABELS = {
   '008': 'Efectivo',
   yape: 'Yape',
@@ -140,6 +159,7 @@ export const UI_COPY = {
     home: 'Inicio',
     collect: 'Cobrar',
     sales: 'Ventas',
+    purchases: 'Compras',
     customers: 'Clientes',
     suppliers: 'Proveedores',
     movements: 'Movimientos',
@@ -194,6 +214,10 @@ export const UI_COPY = {
     salesCardDescription:
       'Registra tus ventas ingresando solo el total o carga comprobantes históricos.',
     salesCardButton: 'Ir a Ventas',
+    purchasesCardTitle: 'Compras',
+    purchasesCardDescription:
+      'Carga facturas o boletas de tus proveedores, evita duplicados y registra el pago.',
+    purchasesCardButton: 'Ir a Compras',
     collectCardTitle: 'Cobrar una venta',
     collectCardDescription: 'Cobra rápido en 3 toques con Yape, efectivo, Plin, tarjeta o banco.',
     collectCardButton: 'Cobrar ahora',
@@ -722,5 +746,118 @@ export const UI_COPY = {
     adjustmentRegisteredBadge: 'Diferencia registrada',
     adjustmentLeftBadge: 'Pendiente de revisar',
     approvedByPrefix: 'Aprobado por',
+  },
+  purchases: {
+    listTitle: 'Compras',
+    listSubtitle:
+      'Carga facturas o boletas de tus proveedores, marca si descuentan IGV y registra el pago.',
+    newButton: 'Nueva compra',
+    accessDeniedTitle: 'No tienes acceso a Compras',
+    accessDeniedDescription:
+      'Tu perfil actual no incluye permisos para ver ni registrar compras de proveedores.',
+    createAccessDeniedTitle: 'No puedes registrar compras con este perfil',
+    createAccessDeniedDescription:
+      'Tu perfil actual es de solo lectura. Puedes consultar las compras registradas, pero solo el Administrador o Cajero pueden cargar nuevas.',
+    readOnlyBanner:
+      'Tienes acceso de solo lectura. Puedes revisar las compras y sus pagos, pero no registrar ni anular compras.',
+    searchLabel: 'Buscar compra',
+    searchPlaceholder: 'Busca por proveedor, RUC, serie o número (ej. F001-45)',
+    supplierFilterLabel: 'Proveedor',
+    allSuppliersOption: 'Todos los proveedores',
+    statusFilterLabel: 'Estado',
+    allStatusesOption: 'Todos',
+    fromDateLabel: 'Desde',
+    toDateLabel: 'Hasta',
+    clearFiltersButton: 'Limpiar filtros',
+    emptyTitle: 'Todavía no registraste ninguna compra',
+    emptyDescription:
+      'Carga tu primera factura o boleta de proveedor para controlar tus gastos, tu IGV y tus pagos.',
+    emptyAction: 'Registrar mi primera compra',
+    noResultsPrefix: 'Ninguna compra coincide con',
+    loadMoreButton: 'Cargar más compras',
+    backToListButton: 'Volver a Compras',
+    newTitle: 'Nueva compra',
+    newSubtitle:
+      'Ingresa el proveedor, la serie y número del documento y el total que pagaste o vas a pagar.',
+    supplierLabel: 'Proveedor',
+    supplierPlaceholder: 'Busca por razón social, nombre o RUC',
+    voucherTypeLabel: 'Tipo de comprobante',
+    seriesLabel: 'Serie (4 caracteres)',
+    seriesPlaceholder: 'Ej. F001 o E001',
+    seriesHint: 'Puedes escribir cualquier serie de 4 caracteres del documento del proveedor.',
+    previousSeriesLabel: 'Series usadas antes con este proveedor:',
+    numberLabel: 'Número',
+    numberPlaceholder: 'Ej. 45',
+    issueDateLabel: 'Fecha de emisión',
+    currencyLabel: 'Moneda',
+    exchangeRateLabel: 'Tipo de cambio (S/ por US$ 1)',
+    exchangeRatePlaceholder: 'Ej. 3.7500',
+    penEquivalentPrefix: 'Equivale a',
+    totalLabel: 'Total',
+    includesIgvLabel: '¿Incluye IGV?',
+    showBreakdownLabel: 'Ver desglose',
+    hideBreakdownLabel: 'Ocultar desglose',
+    subtotalLabel: 'Subtotal sin IGV',
+    igvLabel: 'IGV',
+    creditFiscalLabel: 'Factura válida para descontar IGV',
+    creditFiscalHint:
+      'Márcalo cuando el documento cumple los requisitos para descontar el IGV de tus ventas.',
+    creditFiscalYesBadge: 'Sirve para descontar IGV',
+    creditFiscalNoBadge: 'No descuenta IGV',
+    notesLabel: 'Nota o descripción (opcional)',
+    notesPlaceholder: 'Ej. Compra de mercadería semanal',
+    paymentSectionTitle: '¿Ya pagaste esta compra?',
+    payNowOption: 'Pagar ahora',
+    payLaterOption: 'Dejar por pagar',
+    paymentMethodLabel: '¿Cómo pagaste?',
+    accountLabel: '¿Desde qué cuenta sale el dinero?',
+    referenceLabel: 'Número de operación',
+    referencePlaceholder: 'Ej. 123456',
+    referenceRequiredHint: 'Ingresa el número de operación para continuar.',
+    bankingLawPrefix: 'Para montos desde',
+    bankingLawSuffix: 'el pago debe salir por banco, Yape, Plin o tarjeta.',
+    whyLinkLabel: '¿Por qué?',
+    bankingLawDialogTitle: '¿Por qué no puedes pagar en efectivo este monto?',
+    bankingLawDialogBody:
+      'En el Perú, la ley exige usar un medio del sistema financiero (Yape, Plin, tarjeta, transferencia o depósito) cuando la compra llega o supera el tope vigente.',
+    closeDialogButton: 'Entendido',
+    noCompatibleAccountHint:
+      'Falta crear o activar una cuenta compatible en Cajas y bancos para esta forma de pago.',
+    cashierBankHint:
+      'Por tu perfil de Cajero, puedes pagar desde cajas físicas. Para pagar desde banco pídele al Administrador.',
+    submitButton: 'Guardar compra',
+    submitWithPaymentButton: 'Guardar y registrar pago',
+    submittingButton: 'Guardando compra...',
+    networkPaymentError:
+      'La compra y el pago no se guardaron. Puedes reintentar tranquilo: no se va a registrar dos veces.',
+    payDialogNetworkError:
+      'El pago no se guardó. Puedes reintentar tranquilo: no se va a pagar dos veces.',
+    createSuccess: 'Listo, registramos la compra.',
+    createWithPaymentSuccess: 'Listo, registramos la compra y el pago de salida.',
+    detailTitlePrefix: 'Compra',
+    paymentsSectionTitle: 'Pagos realizados',
+    paymentsEmpty: 'Esta compra todavía no tiene pagos registrados.',
+    payNowButton: 'Registrar pago',
+    paidTotalLabel: 'Total pagado',
+    pendingBalanceLabel: 'Pendiente por pagar',
+    paymentAmountLabel: 'Monto a pagar',
+    confirmPayButton: 'Confirmar pago',
+    payingButton: 'Guardando pago...',
+    paySuccess: 'Listo, registramos el pago de la compra y descontamos el saldo de la cuenta.',
+    reversePaymentButton: 'Revertir pago',
+    reverseDialogTitle: 'Revertir pago de compra',
+    reverseDialogDescription:
+      'El pago quedará marcado como Revertido y se devolverá el importe a la cuenta sin borrar el historial.',
+    reverseSuccess: 'Listo, revertimos el pago y actualizamos el saldo de la cuenta.',
+    voidButton: 'Anular compra',
+    voidDialogTitle: 'Anular compra',
+    voidDialogDescription:
+      'La compra quedará marcada como Anulada. Si ya tenía pagos realizados, se revertirán automáticamente devolviendo el dinero a cada cuenta.',
+    voidReasonLabel: 'Motivo de anulación (opcional)',
+    voidReasonPlaceholder: 'Ej. Factura cargada por error o reemplazada por el proveedor',
+    voidConfirmButton: 'Confirmar anulación',
+    voidingButton: 'Anulando...',
+    voidSuccess: 'Listo, anulamos la compra.',
+    registeredByPrefix: 'Registrado por',
   },
 } as const;

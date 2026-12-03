@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { check, date, index, numeric, pgEnum, pgTable, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { organizations } from './organizations.js';
+import { purchases } from './purchases.js';
 import { sales } from './sales.js';
 
 export const obligationKindEnum = pgEnum('obligation_kind', ['receivable', 'payable']);
@@ -16,7 +17,7 @@ export const paymentObligations = pgTable(
       .references(() => organizations.id),
     kind: obligationKindEnum('kind').notNull(),
     saleId: uuid('sale_id').references(() => sales.id),
-    purchaseId: uuid('purchase_id'),
+    purchaseId: uuid('purchase_id').references(() => purchases.id),
     dueDate: date('due_date', { mode: 'string' }).notNull(),
     expectedAmount: numeric('expected_amount', { precision: 16, scale: 2 }).notNull(),
     status: obligationStatusEnum('status').notNull().default('pending'),
@@ -25,6 +26,7 @@ export const paymentObligations = pgTable(
   },
   (table) => [
     index('payment_obligations_org_sale_idx').on(table.organizationId, table.saleId),
+    index('payment_obligations_org_purchase_idx').on(table.organizationId, table.purchaseId),
     index('payment_obligations_org_status_due_idx').on(
       table.organizationId,
       table.status,

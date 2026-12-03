@@ -63,6 +63,22 @@ import {
   UpdatePaymentMethodsConfigBodySchema,
 } from './payments.js';
 import {
+  CheckPurchaseNumberQuerySchema,
+  CheckPurchaseNumberResponseSchema,
+  CreatePurchaseBodySchema,
+  CreatePurchaseResponseSchema,
+  ListPurchasesQuerySchema,
+  ListPurchasesResponseSchema,
+  PayPurchaseBodySchema,
+  PayPurchaseResponseSchema,
+  PurchaseDetailSchema,
+  PurchaseFormContextResponseSchema,
+  SupplierPurchaseSeriesQuerySchema,
+  SupplierPurchaseSeriesResponseSchema,
+  VoidPurchaseBodySchema,
+  VoidPurchaseResponseSchema,
+} from './purchases.js';
+import {
   CheckSaleNumberQuerySchema,
   CheckSaleNumberResponseSchema,
   CreateSaleBodySchema,
@@ -869,6 +885,160 @@ export function buildOpenApiDocument(): Record<string, unknown> {
           responses: {
             '200': jsonResponse('Caja cerrada correctamente', CloseCashSessionResponseSchema),
             '404': problemResponse('Sesión de caja no encontrada'),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/purchases/form-context': {
+        get: {
+          operationId: 'getPurchaseFormContext',
+          tags: ['Compras'],
+          summary: 'Obtener tasa IGV vigente, fecha del negocio y permisos para registrar compras',
+          security: secured,
+          responses: {
+            '200': jsonResponse(
+              'Contexto del formulario de compra',
+              PurchaseFormContextResponseSchema,
+            ),
+            '401': commonErrorResponses['401'],
+            '403': commonErrorResponses['403'],
+          },
+        },
+      },
+      '/api/v1/purchases/check-number': {
+        get: {
+          operationId: 'checkPurchaseNumber',
+          tags: ['Compras'],
+          summary:
+            'Pre-validar serie y número de compra por proveedor detectando duplicados o saltos en la secuencia',
+          security: secured,
+          requestParams: { query: CheckPurchaseNumberQuerySchema },
+          responses: {
+            '200': jsonResponse(
+              'Resultado de pre-validación de comprobante de compra',
+              CheckPurchaseNumberResponseSchema,
+            ),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/suppliers/{id}/purchase-series': {
+        get: {
+          operationId: 'listSupplierPurchaseSeries',
+          tags: ['Compras'],
+          summary: 'Listar series ya registradas anteriormente para un proveedor (autocompletado)',
+          security: secured,
+          requestParams: {
+            path: uuidPathParam,
+            query: SupplierPurchaseSeriesQuerySchema,
+          },
+          responses: {
+            '200': jsonResponse(
+              'Series usadas previamente por este proveedor',
+              SupplierPurchaseSeriesResponseSchema,
+            ),
+            '404': problemResponse('Proveedor no encontrado'),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/purchases': {
+        get: {
+          operationId: 'listPurchases',
+          tags: ['Compras'],
+          summary: 'Listar compras paginadas por cursor con filtros de fecha, proveedor y estado',
+          security: secured,
+          requestParams: { query: ListPurchasesQuerySchema },
+          responses: {
+            '200': jsonResponse('Listado de compras', ListPurchasesResponseSchema),
+            '401': commonErrorResponses['401'],
+            '403': commonErrorResponses['403'],
+          },
+        },
+        post: {
+          operationId: 'createPurchase',
+          tags: ['Compras'],
+          summary:
+            'Registrar una compra de proveedor (validando unicidad por proveedor, IGV y pago inmediato opcional idempotente)',
+          security: secured,
+          requestParams: {
+            header: z.object({
+              'idempotency-key': z.string().trim().min(1).optional(),
+            }),
+          },
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: CreatePurchaseBodySchema,
+              },
+            },
+          },
+          responses: {
+            '201': jsonResponse('Compra registrada', CreatePurchaseResponseSchema),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/purchases/{id}': {
+        get: {
+          operationId: 'getPurchase',
+          tags: ['Compras'],
+          summary: 'Obtener el detalle de una compra y su estado de pago',
+          security: secured,
+          requestParams: { path: uuidPathParam },
+          responses: {
+            '200': jsonResponse('Detalle de compra', PurchaseDetailSchema),
+            '404': problemResponse('Compra no encontrada'),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/purchases/{id}/pay': {
+        post: {
+          operationId: 'payPurchase',
+          tags: ['Compras'],
+          summary: 'Registrar un pago de salida idempotente para una compra',
+          security: secured,
+          requestParams: {
+            path: uuidPathParam,
+            header: z.object({
+              'idempotency-key': z.string().trim().min(1),
+            }),
+          },
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: PayPurchaseBodySchema,
+              },
+            },
+          },
+          responses: {
+            '201': jsonResponse('Pago de compra registrado', PayPurchaseResponseSchema),
+            '404': problemResponse('Compra no encontrada'),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/purchases/{id}/void': {
+        post: {
+          operationId: 'voidPurchase',
+          tags: ['Compras'],
+          summary: 'Anular una compra y revertir sus pagos activos en el historial de movimientos',
+          security: secured,
+          requestParams: { path: uuidPathParam },
+          requestBody: {
+            required: false,
+            content: {
+              'application/json': {
+                schema: VoidPurchaseBodySchema,
+              },
+            },
+          },
+          responses: {
+            '200': jsonResponse('Compra anulada', VoidPurchaseResponseSchema),
+            '404': problemResponse('Compra no encontrada'),
             ...commonErrorResponses,
           },
         },

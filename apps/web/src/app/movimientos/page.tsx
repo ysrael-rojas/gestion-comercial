@@ -3,6 +3,7 @@
 import {
   ACCOUNT_KIND_LABELS,
   LEDGER_DIRECTION_LABELS,
+  LEDGER_PAYMENT_CONTEXT_LABELS,
   LEDGER_SOURCE_LABELS,
   UI_COPY,
 } from '@gestion-comercial/copy';
@@ -55,6 +56,24 @@ const ACCOUNT_KIND_ICONS: Record<AccountWithBalance['kind'], typeof Wallet> = {
   wallet: Smartphone,
   card: CreditCard,
 };
+
+function resolveEntrySourceLabel(entry: LedgerEntry): string {
+  if (entry.sourceType !== 'payment') {
+    return LEDGER_SOURCE_LABELS[entry.sourceType];
+  }
+  if (
+    entry.note?.startsWith('Reversión de pago') ||
+    entry.note?.startsWith('Reversión por anulación de compra')
+  ) {
+    return LEDGER_PAYMENT_CONTEXT_LABELS.paymentReversal;
+  }
+  if (entry.note?.startsWith('Reversión de cobro')) {
+    return LEDGER_PAYMENT_CONTEXT_LABELS.collectionReversal;
+  }
+  return entry.direction === 'out'
+    ? LEDGER_PAYMENT_CONTEXT_LABELS.purchasePayment
+    : LEDGER_PAYMENT_CONTEXT_LABELS.saleCollection;
+}
 
 function formatLimaTimeHHMM(isoTimestamp: string): string {
   const date = new Date(isoTimestamp);
@@ -490,7 +509,7 @@ function MovementsContent({ me }: { me: MeResponse }) {
                           </span>
                           {entry.sourceType !== 'manual' ? (
                             <Badge variant={entry.sourceType === 'adjustment' ? 'warning' : 'info'}>
-                              {LEDGER_SOURCE_LABELS[entry.sourceType]}
+                              {resolveEntrySourceLabel(entry)}
                             </Badge>
                           ) : null}
                         </div>

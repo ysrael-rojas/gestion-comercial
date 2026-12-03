@@ -12,6 +12,7 @@ export * from './payment-allocations.js';
 export * from './payment-method-configs.js';
 export * from './payment-obligations.js';
 export * from './payments.js';
+export * from './purchases.js';
 export * from './sales.js';
 export * from './tax-rates.js';
 export * from './voucher-series.js';

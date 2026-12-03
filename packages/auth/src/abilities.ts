@@ -28,6 +28,7 @@ export type AppSubject =
   | 'HistoricalSale'
   | 'Purchase'
   | 'Payment'
+  | 'OutgoingPayment'
   | 'PaymentObligation'
   | 'Report'
   | 'User';
@@ -52,15 +53,8 @@ export function defineAbilityFor(ctx: AbilityContext): AppAbility {
         ['read', 'create', 'update'],
         ['CashSession', 'Payment', 'PaymentObligation', 'Counterparty', 'Sale'],
       );
-      can(['read', 'create'], 'HistoricalSale');
-      can('read', [
-        'Account',
-        'LedgerEntry',
-        'Purchase',
-        'Report',
-        'PaymentMethodConfig',
-        'CashAdjustment',
-      ]);
+      can(['read', 'create'], ['HistoricalSale', 'Purchase', 'OutgoingPayment']);
+      can('read', ['Account', 'LedgerEntry', 'Report', 'PaymentMethodConfig', 'CashAdjustment']);
       can('create', 'LedgerEntry');
       cannot('void', 'all');
       cannot('reverse', 'all');

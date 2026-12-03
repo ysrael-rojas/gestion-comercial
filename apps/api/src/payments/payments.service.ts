@@ -698,8 +698,10 @@ export class PaymentsService {
         .limit(1);
 
       if (!existingPayment) {
-        throw new NotFoundException('No encontramos el cobro indicado.');
+        throw new NotFoundException('No encontramos el pago o cobro indicado.');
       }
+
+      const isOutgoing = existingPayment.direction === 'out';
 
       const [existingReversalLedger] = await tx
         .select()
@@ -715,7 +717,7 @@ export class PaymentsService {
       if (existingReversalLedger) {
         if (existingReversalLedger.sourcePaymentId !== existingPayment.id) {
           throw new ConflictException(
-            'La clave de idempotencia ya fue usada para revertir otro cobro.',
+            'La clave de idempotencia ya fue usada para revertir otro pago.',
           );
         }
         return this.buildReverseResponse(
@@ -727,7 +729,11 @@ export class PaymentsService {
       }
 
       if (existingPayment.status === 'reversed') {
-        throw new ConflictException('Este cobro ya fue revertido anteriormente.');
+        throw new ConflictException(
+          isOutgoing
+            ? 'Este pago ya fue revertido anteriormente.'
+            : 'Este cobro ya fue revertido anteriormente.',
+        );
       }
 
       const [reversedPayment] = await tx
@@ -790,7 +796,8 @@ export class PaymentsService {
       }
 
       const reasonText = body.reason?.trim();
-      const noteText = reasonText ? `Reversión de cobro: ${reasonText}` : 'Reversión de cobro';
+      const baseNote = isOutgoing ? 'Reversión de pago' : 'Reversión de cobro';
+      const noteText = reasonText ? `${baseNote}: ${reasonText}` : baseNote;
 
       const occurredAt = new Date();
       const [counterLedger] = await tx
@@ -829,10 +836,20 @@ export class PaymentsService {
       const conditions = [eq(payments.organizationId, tenant.organizationId)];
 
       if (tenant.role === 'seller') {
+        if (query.purchaseId || query.direction === 'out') {
+          throw new ForbiddenException('Tu perfil no tiene permiso para ver pagos de compras.');
+        }
         conditions.push(eq(payments.createdBy, tenant.userId));
+        conditions.push(eq(payments.direction, 'in'));
       }
       if (query.saleId) {
         conditions.push(eq(payments.saleId, query.saleId));
+      }
+      if (query.purchaseId) {
+        conditions.push(eq(payments.purchaseId, query.purchaseId));
+      }
+      if (query.direction) {
+        conditions.push(eq(payments.direction, query.direction));
       }
       if (query.status) {
         conditions.push(eq(payments.status, query.status));
@@ -1601,7 +1618,7 @@ export class PaymentsService {
   }
 }
 
-function requireIdempotencyKey(raw: string | undefined): string {
+export function requireIdempotencyKey(raw: string | undefined): string {
   const trimmed = raw?.trim();
   if (!trimmed) {
     throw new BadRequestException('El encabezado Idempotency-Key es obligatorio.');
@@ -1645,7 +1662,10 @@ function assertCreatePaymentReplayMatches(
   }
 }
 
-function mapObligationRow(row: PaymentObligationRow, settledAmount: string): PaymentObligation {
+export function mapObligationRow(
+  row: PaymentObligationRow,
+  settledAmount: string,
+): PaymentObligation {
   const expected = Money.fromString(row.expectedAmount);
   const settled = Money.fromString(settledAmount);
   const remaining = expected.sub(settled);
@@ -1666,7 +1686,7 @@ function mapObligationRow(row: PaymentObligationRow, settledAmount: string): Pay
   };
 }
 
-function mapPaymentRow(
+export function mapPaymentRow(
   row: PaymentRow,
   accountName: string,
   methodLabel: string,
@@ -1696,7 +1716,7 @@ function mapPaymentRow(
   };
 }
 
-function mapAllocationRow(row: PaymentAllocationRow): PaymentAllocation {
+export function mapAllocationRow(row: PaymentAllocationRow): PaymentAllocation {
   return {
     id: row.id,
     organizationId: row.organizationId,

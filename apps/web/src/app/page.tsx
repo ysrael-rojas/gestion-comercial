@@ -9,6 +9,7 @@ import {
   Banknote,
   ReceiptText,
   Settings,
+  ShoppingBag,
   Truck,
   Users,
   Wallet,
@@ -19,6 +20,7 @@ import {
   canAccessCash,
   canAccessConfig,
   canAccessMovements,
+  canAccessPurchases,
   canCollectSales,
 } from '../components/app-shell';
 import { SellerHomeView } from '../components/seller/seller-home-view';
@@ -105,6 +107,31 @@ function HomeContent({ me }: { me: MeResponse }) {
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </Card>
+
+        {canAccessPurchases(me.role) ? (
+          <Card className="flex flex-col justify-between gap-4">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex size-9 items-center justify-center rounded-lg bg-amber-50 text-amber-800">
+                  <ShoppingBag className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <h2 className="text-lg font-bold text-foreground">
+                  {UI_COPY.home.purchasesCardTitle}
+                </h2>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {UI_COPY.home.purchasesCardDescription}
+              </p>
+            </div>
+            <Link
+              href="/compras"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-base font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <span>{UI_COPY.home.purchasesCardButton}</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </Card>
+        ) : null}
 
         <Card className="flex flex-col justify-between gap-4">
           <div className="space-y-2">

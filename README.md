@@ -34,7 +34,7 @@ La entrega sigue un plan **vertical por slices**: primero se construye y valida 
 | 04  | Registrar una venta            | [`04-registrar-una-venta.md`](docs/slices/04-registrar-una-venta.md)               | 01, 03     | Completada |
 | 05  | Cobrar una venta               | [`05-cobrar-una-venta.md`](docs/slices/05-cobrar-una-venta.md)                     | 02, 04     | Completada |
 | 06  | Cerrar caja                    | [`06-cerrar-caja.md`](docs/slices/06-cerrar-caja.md)                               | 05         | Completada |
-| 07  | Registrar una compra y pagarla | [`07-registrar-compra-y-pagarla.md`](docs/slices/07-registrar-compra-y-pagarla.md) | 03, 05     | Pendiente  |
+| 07  | Registrar una compra y pagarla | [`07-registrar-compra-y-pagarla.md`](docs/slices/07-registrar-compra-y-pagarla.md) | 03, 05     | Completada |
 | 08  | Resumen del día                | [`08-resumen-del-dia.md`](docs/slices/08-resumen-del-dia.md)                       | 05, 06     | Pendiente  |
 | 09  | Fiado                          | [`09-fiado.md`](docs/slices/09-fiado.md)                                           | 05, 07     | Pendiente  |
 | 10  | Reportes                       | [`10-reportes.md`](docs/slices/10-reportes.md)                                     | 08, 09     | Pendiente  |

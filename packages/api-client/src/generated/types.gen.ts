@@ -3378,6 +3378,8 @@ export type ListPaymentsData = {
     path?: never;
     query?: {
         saleId?: string;
+        purchaseId?: string;
+        direction?: 'in' | 'out';
         status?: 'settled' | 'reversed';
         limit?: number;
         cursor?: string;
@@ -4445,3 +4447,1142 @@ export type CloseCashSessionResponses = {
 };
 
 export type CloseCashSessionResponse = CloseCashSessionResponses[keyof CloseCashSessionResponses];
+
+export type GetPurchaseFormContextData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/purchases/form-context';
+};
+
+export type GetPurchaseFormContextErrors = {
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type GetPurchaseFormContextError = GetPurchaseFormContextErrors[keyof GetPurchaseFormContextErrors];
+
+export type GetPurchaseFormContextResponses = {
+    /**
+     * Contexto del formulario de compra
+     */
+    200: {
+        today: string;
+        activeIgvRate: string;
+        canCreate: boolean;
+        canVoid: boolean;
+    };
+};
+
+export type GetPurchaseFormContextResponse = GetPurchaseFormContextResponses[keyof GetPurchaseFormContextResponses];
+
+export type CheckPurchaseNumberData = {
+    body?: never;
+    path?: never;
+    query: {
+        supplierId: string;
+        voucherType: '12' | '01' | '03' | '07' | '08';
+        series: string;
+        correlativo: number;
+    };
+    url: '/api/v1/purchases/check-number';
+};
+
+export type CheckPurchaseNumberErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type CheckPurchaseNumberError = CheckPurchaseNumberErrors[keyof CheckPurchaseNumberErrors];
+
+export type CheckPurchaseNumberResponses = {
+    /**
+     * Resultado de pre-validación de comprobante de compra
+     */
+    200: {
+        voucherNumber: string;
+        isDuplicate: boolean;
+        duplicatePurchase: {
+            id: string;
+            voucherNumber: string;
+            issueDate: string;
+            status: 'draft' | 'confirmed' | 'voided';
+            total: string;
+            currency: 'PEN' | 'USD';
+        } | null;
+        blockingError: string | null;
+        warnings: Array<{
+            code: 'gap';
+            message: string;
+            missingCorrelativos?: Array<number>;
+            missingVoucherIds?: Array<string>;
+        }>;
+    };
+};
+
+export type CheckPurchaseNumberResponse = CheckPurchaseNumberResponses[keyof CheckPurchaseNumberResponses];
+
+export type ListSupplierPurchaseSeriesData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        voucherType?: '12' | '01' | '03' | '07' | '08';
+    };
+    url: '/api/v1/suppliers/{id}/purchase-series';
+};
+
+export type ListSupplierPurchaseSeriesErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Proveedor no encontrado
+     */
+    404: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type ListSupplierPurchaseSeriesError = ListSupplierPurchaseSeriesErrors[keyof ListSupplierPurchaseSeriesErrors];
+
+export type ListSupplierPurchaseSeriesResponses = {
+    /**
+     * Series usadas previamente por este proveedor
+     */
+    200: {
+        supplierId: string;
+        items: Array<{
+            series: string;
+            voucherType: '12' | '01' | '03' | '07' | '08';
+            lastCorrelativo: number;
+            usageCount: number;
+            lastIssueDate: string;
+        }>;
+    };
+};
+
+export type ListSupplierPurchaseSeriesResponse = ListSupplierPurchaseSeriesResponses[keyof ListSupplierPurchaseSeriesResponses];
+
+export type ListPurchasesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        from?: string;
+        to?: string;
+        supplierId?: string;
+        status?: 'draft' | 'confirmed' | 'voided';
+        q?: string;
+        limit?: number;
+        cursor?: string;
+    };
+    url: '/api/v1/purchases';
+};
+
+export type ListPurchasesErrors = {
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type ListPurchasesError = ListPurchasesErrors[keyof ListPurchasesErrors];
+
+export type ListPurchasesResponses = {
+    /**
+     * Listado de compras
+     */
+    200: {
+        items: Array<{
+            id: string;
+            organizationId: string;
+            supplierId: string;
+            supplier: {
+                id: string;
+                documentType: '0' | '1' | '4' | '6' | '7';
+                documentNumber: string;
+                legalName: string;
+                tradeName: string | null;
+            };
+            voucherType: '12' | '01' | '03' | '07' | '08';
+            series: string;
+            correlativo: number;
+            voucherNumber: string;
+            issueDate: string;
+            currency: 'PEN' | 'USD';
+            exchangeRate: string | null;
+            subtotal: string;
+            discountAmount: string;
+            igvRate: string;
+            igvAmount: string;
+            otherTaxesAmount: string;
+            total: string;
+            totalPen: string;
+            isCreditFiscal: boolean;
+            status: 'draft' | 'confirmed' | 'voided';
+            notes: string | null;
+            origin: 'this_system' | 'external';
+            sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
+            paymentStatus: 'paid' | 'partial' | 'pending' | 'voided';
+            paidAmount: string;
+            remainingAmount: string;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+            updatedAt: string | null;
+            updatedBy: string | null;
+        }>;
+        nextCursor: string | null;
+    };
+};
+
+export type ListPurchasesResponse = ListPurchasesResponses[keyof ListPurchasesResponses];
+
+export type CreatePurchaseData = {
+    body: {
+        supplierId: string;
+        voucherType?: '12' | '01' | '03' | '07' | '08';
+        series: string;
+        correlativo: number;
+        issueDate?: string;
+        currency?: 'PEN' | 'USD';
+        exchangeRate?: string | null;
+        amount: string;
+        includesIgv?: boolean;
+        isCreditFiscal?: boolean;
+        sunatStatus?: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
+        notes?: string | null;
+        payment?: {
+            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+            amount?: string;
+            referenceNumber?: string | null;
+            accountId?: string;
+            paymentDate?: string;
+            note?: string | null;
+        } | null;
+    };
+    headers?: {
+        'idempotency-key'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/purchases';
+};
+
+export type CreatePurchaseErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type CreatePurchaseError = CreatePurchaseErrors[keyof CreatePurchaseErrors];
+
+export type CreatePurchaseResponses = {
+    /**
+     * Compra registrada
+     */
+    201: {
+        purchase: {
+            id: string;
+            organizationId: string;
+            supplierId: string;
+            supplier: {
+                id: string;
+                documentType: '0' | '1' | '4' | '6' | '7';
+                documentNumber: string;
+                legalName: string;
+                tradeName: string | null;
+            };
+            voucherType: '12' | '01' | '03' | '07' | '08';
+            series: string;
+            correlativo: number;
+            voucherNumber: string;
+            issueDate: string;
+            currency: 'PEN' | 'USD';
+            exchangeRate: string | null;
+            subtotal: string;
+            discountAmount: string;
+            igvRate: string;
+            igvAmount: string;
+            otherTaxesAmount: string;
+            total: string;
+            totalPen: string;
+            isCreditFiscal: boolean;
+            status: 'draft' | 'confirmed' | 'voided';
+            notes: string | null;
+            origin: 'this_system' | 'external';
+            sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
+            paymentStatus: 'paid' | 'partial' | 'pending' | 'voided';
+            paidAmount: string;
+            remainingAmount: string;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+            updatedAt: string | null;
+            updatedBy: string | null;
+        };
+        obligation: {
+            id: string;
+            organizationId: string;
+            kind: 'receivable' | 'payable';
+            saleId: string | null;
+            purchaseId: string | null;
+            dueDate: string;
+            expectedAmount: string;
+            settledAmount: string;
+            remainingAmount: string;
+            status: 'pending' | 'partial' | 'settled';
+            createdAt: string;
+            createdBy: string;
+        };
+        payment: {
+            id: string;
+            organizationId: string;
+            direction: 'in' | 'out';
+            kind: 'sale' | 'purchase';
+            saleId: string | null;
+            purchaseId: string | null;
+            accountId: string;
+            accountName: string;
+            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+            methodLabel: string;
+            referenceNumber: string | null;
+            amount: string;
+            currency: 'PEN' | 'USD';
+            exchangeRate: string | null;
+            paymentDate: string;
+            status: 'settled' | 'reversed';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        } | null;
+        allocation: {
+            id: string;
+            organizationId: string;
+            paymentId: string;
+            obligationId: string;
+            allocatedAmount: string;
+            createdAt: string;
+        } | null;
+        ledgerEntry: {
+            id: string;
+            organizationId: string;
+            accountId: string;
+            accountName: string;
+            accountKind: 'cash_box' | 'bank' | 'wallet' | 'card';
+            direction: 'in' | 'out';
+            amount: string;
+            currency: 'PEN' | 'USD';
+            occurredAt: string;
+            businessDate: string;
+            sourceType: 'payment' | 'cash_session' | 'adjustment' | 'manual';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        } | null;
+        warnings: Array<{
+            code: 'gap';
+            message: string;
+            missingCorrelativos?: Array<number>;
+            missingVoucherIds?: Array<string>;
+        }>;
+    };
+};
+
+export type CreatePurchaseResponse = CreatePurchaseResponses[keyof CreatePurchaseResponses];
+
+export type GetPurchaseData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/purchases/{id}';
+};
+
+export type GetPurchaseErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Compra no encontrada
+     */
+    404: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type GetPurchaseError = GetPurchaseErrors[keyof GetPurchaseErrors];
+
+export type GetPurchaseResponses = {
+    /**
+     * Detalle de compra
+     */
+    200: {
+        id: string;
+        organizationId: string;
+        supplierId: string;
+        supplier: {
+            id: string;
+            documentType: '0' | '1' | '4' | '6' | '7';
+            documentNumber: string;
+            legalName: string;
+            tradeName: string | null;
+        };
+        voucherType: '12' | '01' | '03' | '07' | '08';
+        series: string;
+        correlativo: number;
+        voucherNumber: string;
+        issueDate: string;
+        currency: 'PEN' | 'USD';
+        exchangeRate: string | null;
+        subtotal: string;
+        discountAmount: string;
+        igvRate: string;
+        igvAmount: string;
+        otherTaxesAmount: string;
+        total: string;
+        totalPen: string;
+        isCreditFiscal: boolean;
+        status: 'draft' | 'confirmed' | 'voided';
+        notes: string | null;
+        origin: 'this_system' | 'external';
+        sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
+        paymentStatus: 'paid' | 'partial' | 'pending' | 'voided';
+        paidAmount: string;
+        remainingAmount: string;
+        createdAt: string;
+        createdBy: string;
+        createdByName: string;
+        updatedAt: string | null;
+        updatedBy: string | null;
+        obligation: {
+            id: string;
+            organizationId: string;
+            kind: 'receivable' | 'payable';
+            saleId: string | null;
+            purchaseId: string | null;
+            dueDate: string;
+            expectedAmount: string;
+            settledAmount: string;
+            remainingAmount: string;
+            status: 'pending' | 'partial' | 'settled';
+            createdAt: string;
+            createdBy: string;
+        } | null;
+        payments: Array<{
+            id: string;
+            organizationId: string;
+            direction: 'in' | 'out';
+            kind: 'sale' | 'purchase';
+            saleId: string | null;
+            purchaseId: string | null;
+            accountId: string;
+            accountName: string;
+            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+            methodLabel: string;
+            referenceNumber: string | null;
+            amount: string;
+            currency: 'PEN' | 'USD';
+            exchangeRate: string | null;
+            paymentDate: string;
+            status: 'settled' | 'reversed';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        }>;
+    };
+};
+
+export type GetPurchaseResponse = GetPurchaseResponses[keyof GetPurchaseResponses];
+
+export type PayPurchaseData = {
+    body: {
+        method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+        amount?: string;
+        referenceNumber?: string | null;
+        accountId?: string;
+        paymentDate?: string;
+        note?: string | null;
+    };
+    headers: {
+        'idempotency-key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/purchases/{id}/pay';
+};
+
+export type PayPurchaseErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Compra no encontrada
+     */
+    404: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type PayPurchaseError = PayPurchaseErrors[keyof PayPurchaseErrors];
+
+export type PayPurchaseResponses = {
+    /**
+     * Pago de compra registrado
+     */
+    201: {
+        purchase: {
+            id: string;
+            organizationId: string;
+            supplierId: string;
+            supplier: {
+                id: string;
+                documentType: '0' | '1' | '4' | '6' | '7';
+                documentNumber: string;
+                legalName: string;
+                tradeName: string | null;
+            };
+            voucherType: '12' | '01' | '03' | '07' | '08';
+            series: string;
+            correlativo: number;
+            voucherNumber: string;
+            issueDate: string;
+            currency: 'PEN' | 'USD';
+            exchangeRate: string | null;
+            subtotal: string;
+            discountAmount: string;
+            igvRate: string;
+            igvAmount: string;
+            otherTaxesAmount: string;
+            total: string;
+            totalPen: string;
+            isCreditFiscal: boolean;
+            status: 'draft' | 'confirmed' | 'voided';
+            notes: string | null;
+            origin: 'this_system' | 'external';
+            sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
+            paymentStatus: 'paid' | 'partial' | 'pending' | 'voided';
+            paidAmount: string;
+            remainingAmount: string;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+            updatedAt: string | null;
+            updatedBy: string | null;
+        };
+        payment: {
+            id: string;
+            organizationId: string;
+            direction: 'in' | 'out';
+            kind: 'sale' | 'purchase';
+            saleId: string | null;
+            purchaseId: string | null;
+            accountId: string;
+            accountName: string;
+            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+            methodLabel: string;
+            referenceNumber: string | null;
+            amount: string;
+            currency: 'PEN' | 'USD';
+            exchangeRate: string | null;
+            paymentDate: string;
+            status: 'settled' | 'reversed';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        };
+        obligation: {
+            id: string;
+            organizationId: string;
+            kind: 'receivable' | 'payable';
+            saleId: string | null;
+            purchaseId: string | null;
+            dueDate: string;
+            expectedAmount: string;
+            settledAmount: string;
+            remainingAmount: string;
+            status: 'pending' | 'partial' | 'settled';
+            createdAt: string;
+            createdBy: string;
+        };
+        allocation: {
+            id: string;
+            organizationId: string;
+            paymentId: string;
+            obligationId: string;
+            allocatedAmount: string;
+            createdAt: string;
+        };
+        ledgerEntry: {
+            id: string;
+            organizationId: string;
+            accountId: string;
+            accountName: string;
+            accountKind: 'cash_box' | 'bank' | 'wallet' | 'card';
+            direction: 'in' | 'out';
+            amount: string;
+            currency: 'PEN' | 'USD';
+            occurredAt: string;
+            businessDate: string;
+            sourceType: 'payment' | 'cash_session' | 'adjustment' | 'manual';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        };
+    };
+};
+
+export type PayPurchaseResponse = PayPurchaseResponses[keyof PayPurchaseResponses];
+
+export type VoidPurchaseData = {
+    body?: {
+        reason?: string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/purchases/{id}/void';
+};
+
+export type VoidPurchaseErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Compra no encontrada
+     */
+    404: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type VoidPurchaseError = VoidPurchaseErrors[keyof VoidPurchaseErrors];
+
+export type VoidPurchaseResponses = {
+    /**
+     * Compra anulada
+     */
+    200: {
+        purchase: {
+            id: string;
+            organizationId: string;
+            supplierId: string;
+            supplier: {
+                id: string;
+                documentType: '0' | '1' | '4' | '6' | '7';
+                documentNumber: string;
+                legalName: string;
+                tradeName: string | null;
+            };
+            voucherType: '12' | '01' | '03' | '07' | '08';
+            series: string;
+            correlativo: number;
+            voucherNumber: string;
+            issueDate: string;
+            currency: 'PEN' | 'USD';
+            exchangeRate: string | null;
+            subtotal: string;
+            discountAmount: string;
+            igvRate: string;
+            igvAmount: string;
+            otherTaxesAmount: string;
+            total: string;
+            totalPen: string;
+            isCreditFiscal: boolean;
+            status: 'draft' | 'confirmed' | 'voided';
+            notes: string | null;
+            origin: 'this_system' | 'external';
+            sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
+            paymentStatus: 'paid' | 'partial' | 'pending' | 'voided';
+            paidAmount: string;
+            remainingAmount: string;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+            updatedAt: string | null;
+            updatedBy: string | null;
+            obligation: {
+                id: string;
+                organizationId: string;
+                kind: 'receivable' | 'payable';
+                saleId: string | null;
+                purchaseId: string | null;
+                dueDate: string;
+                expectedAmount: string;
+                settledAmount: string;
+                remainingAmount: string;
+                status: 'pending' | 'partial' | 'settled';
+                createdAt: string;
+                createdBy: string;
+            } | null;
+            payments: Array<{
+                id: string;
+                organizationId: string;
+                direction: 'in' | 'out';
+                kind: 'sale' | 'purchase';
+                saleId: string | null;
+                purchaseId: string | null;
+                accountId: string;
+                accountName: string;
+                method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+                methodLabel: string;
+                referenceNumber: string | null;
+                amount: string;
+                currency: 'PEN' | 'USD';
+                exchangeRate: string | null;
+                paymentDate: string;
+                status: 'settled' | 'reversed';
+                note: string | null;
+                createdAt: string;
+                createdBy: string;
+                createdByName: string;
+            }>;
+        };
+        reversedPaymentCount: number;
+    };
+};
+
+export type VoidPurchaseResponse = VoidPurchaseResponses[keyof VoidPurchaseResponses];

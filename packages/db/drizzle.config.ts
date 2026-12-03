@@ -16,6 +16,7 @@ export default defineConfig({
     './src/schema/ledger-entries.ts',
     './src/schema/counterparties.ts',
     './src/schema/sales.ts',
+    './src/schema/purchases.ts',
     './src/schema/payment-method-configs.ts',
     './src/schema/payment-obligations.ts',
     './src/schema/payments.ts',

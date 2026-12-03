@@ -15,6 +15,7 @@ import {
 import { accounts } from './accounts.js';
 import { organizations } from './organizations.js';
 import { paymentMethodEnum } from './payment-method-configs.js';
+import { purchases } from './purchases.js';
 import { sales } from './sales.js';
 
 export const paymentDirectionEnum = pgEnum('payment_direction', ['in', 'out']);
@@ -34,7 +35,7 @@ export const payments = pgTable(
     direction: paymentDirectionEnum('direction').notNull(),
     kind: paymentKindEnum('kind').notNull(),
     saleId: uuid('sale_id').references(() => sales.id),
-    purchaseId: uuid('purchase_id'),
+    purchaseId: uuid('purchase_id').references(() => purchases.id),
     accountId: uuid('account_id')
       .notNull()
       .references(() => accounts.id),
@@ -54,6 +55,7 @@ export const payments = pgTable(
     unique('payments_org_idempotency_unique').on(table.organizationId, table.idempotencyKey),
     index('payments_org_date_idx').on(table.organizationId, table.paymentDate.desc()),
     index('payments_org_sale_idx').on(table.organizationId, table.saleId),
+    index('payments_org_purchase_idx').on(table.organizationId, table.purchaseId),
     index('payments_org_creator_date_idx').on(
       table.organizationId,
       table.createdBy,
