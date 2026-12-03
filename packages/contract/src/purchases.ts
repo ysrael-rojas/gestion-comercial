@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { CurrencySchema, LedgerEntrySchema, PositiveMoneyStringSchema } from './accounts.js';
 import { MoneyStringSchema } from './common.js';
 import { IsoDateSchema, VoucherTypeSchema } from './config.js';
+import { InstallmentInputSchema } from './obligations.js';
 import {
   PaymentAllocationSchema,
   PaymentMethodSchema,
@@ -193,6 +194,11 @@ export const CreatePurchaseBodySchema = z
     sunatStatus: SunatStatusSchema.optional(),
     notes: OptionalTrimmedNotesSchema,
     payment: PurchaseImmediatePaymentInputSchema.nullable().optional(),
+    installments: z
+      .array(InstallmentInputSchema)
+      .min(1, 'Agrega al menos una cuota.')
+      .max(60, 'Puedes programar como máximo 60 cuotas.')
+      .optional(),
   })
   .superRefine((data, ctx) => {
     try {
@@ -217,6 +223,14 @@ export const CreatePurchaseBodySchema = z
         code: z.ZodIssueCode.custom,
         path: ['exchangeRate'],
         message: 'Ingresa el tipo de cambio para compras en dólares.',
+      });
+    }
+
+    if (data.payment && data.installments) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['installments'],
+        message: 'No puedes registrar un pago inmediato y cuotas a la vez.',
       });
     }
   });

@@ -37,6 +37,7 @@ import {
   withOrganization,
 } from '@gestion-comercial/db';
 import {
+  assertInstallmentsSumEqualsTotal,
   businessDate,
   convertToPen,
   DEFAULT_IGV_RATE,
@@ -457,21 +458,42 @@ export class PurchasesService {
           throw new Error('Failed to insert purchase row');
         }
 
-        const dueDate = addDaysToIsoDate(issueDate, supplier.paymentTermsDays);
-        const [createdObligation] = await tx
+        const defaultDueDate = addDaysToIsoDate(issueDate, supplier.paymentTermsDays);
+        const installmentSchedule = body.installments
+          ? (() => {
+              try {
+                assertInstallmentsSumEqualsTotal(derived.total, body.installments);
+              } catch (err) {
+                throw new BadRequestException(
+                  err instanceof Error
+                    ? err.message
+                    : 'La suma de las cuotas debe coincidir con el total de la compra.',
+                );
+              }
+              return body.installments.map((item) => ({
+                dueDate: item.dueDate,
+                expectedAmount: Money.fromString(item.amount).toFixed(),
+              }));
+            })()
+          : [{ dueDate: defaultDueDate, expectedAmount: derived.total }];
+
+        const insertedObligations = await tx
           .insert(paymentObligations)
-          .values({
-            organizationId: tenant.organizationId,
-            kind: 'payable',
-            saleId: null,
-            purchaseId: createdPurchase.id,
-            dueDate,
-            expectedAmount: derived.total,
-            status: 'pending',
-            createdBy: tenant.userId,
-          })
+          .values(
+            installmentSchedule.map((item) => ({
+              organizationId: tenant.organizationId,
+              kind: 'payable' as const,
+              saleId: null,
+              purchaseId: createdPurchase.id,
+              dueDate: item.dueDate,
+              expectedAmount: item.expectedAmount,
+              status: 'pending' as const,
+              createdBy: tenant.userId,
+            })),
+          )
           .returning();
 
+        const createdObligation = insertedObligations[0];
         if (!createdObligation) {
           throw new Error('Failed to insert purchase payment obligation');
         }
@@ -598,7 +620,7 @@ export class PurchasesService {
           throw new NotFoundException('No encontramos el proveedor de esta compra.');
         }
 
-        let [obligationRow] = await tx
+        const candidateObligations = await tx
           .select()
           .from(paymentObligations)
           .where(
@@ -607,8 +629,11 @@ export class PurchasesService {
               eq(paymentObligations.purchaseId, purchaseRow.id),
             ),
           )
-          .for('update')
-          .limit(1);
+          .orderBy(asc(paymentObligations.dueDate), asc(paymentObligations.id))
+          .for('update');
+
+        let obligationRow =
+          candidateObligations.find((item) => item.status !== 'settled') ?? candidateObligations[0];
 
         if (!obligationRow) {
           const dueDate = addDaysToIsoDate(purchaseRow.issueDate, supplier.paymentTermsDays);

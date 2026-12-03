@@ -10,6 +10,8 @@ import {
   type CollectSaleResponse,
   type CreateAccountData,
   type CreateCounterpartyData,
+  type CreateCreditSaleData,
+  type CreateCreditSaleResponse,
   type CreateLedgerEntryData,
   type CreateLegalThresholdData,
   type CreatePaymentData,
@@ -28,6 +30,7 @@ import {
   collectSale,
   createAccount,
   createCounterparty,
+  createCreditSale,
   createLedgerEntry,
   createLegalThreshold,
   createPayment,
@@ -67,6 +70,8 @@ import {
   type ListDashboardMovementsResponse,
   type ListLedgerEntriesResponse,
   type ListLegalThresholdsResponse,
+  type ListObligationsData,
+  type ListObligationsResponse,
   type ListPaymentsResponse,
   type ListPurchasesResponse,
   type ListSalesResponse,
@@ -79,6 +84,7 @@ import {
   listDashboardMovements,
   listLedgerEntries,
   listLegalThresholds,
+  listObligations,
   listPayments,
   listPurchases,
   listSales,
@@ -88,8 +94,11 @@ import {
   type OpenCashSessionData,
   type OpenCashSessionResponse,
   openCashSession,
+  type PayObligationData,
+  type PayObligationResponse,
   type PayPurchaseData,
   type PayPurchaseResponse,
+  payObligation,
   payPurchase,
   type ReversePaymentResponse,
   reversePayment,
@@ -659,6 +668,51 @@ export async function fetchDashboardMovements(
     await listDashboardMovements({
       client,
       query,
+    }),
+  );
+}
+
+export type CreditSaleResult = CreateCreditSaleResponse;
+export type ObligationListResponse = ListObligationsResponse;
+export type ObligationListItem = ListObligationsResponse['items'][number];
+export type ObligationPaymentSummary = ObligationListItem['allocations'][number];
+export type PayObligationResult = PayObligationResponse;
+
+export async function createCreditSaleItem(
+  body: CreateCreditSaleData['body'],
+): Promise<CreditSaleResult> {
+  return unwrap(
+    await createCreditSale({
+      client,
+      body,
+    }),
+  );
+}
+
+export async function fetchObligations(
+  query: ListObligationsData['query'],
+): Promise<ObligationListResponse> {
+  return unwrap(
+    await listObligations({
+      client,
+      query,
+    }),
+  );
+}
+
+export async function payObligationItem(
+  id: string,
+  idempotencyKey: string,
+  body: PayObligationData['body'],
+): Promise<PayObligationResult> {
+  return unwrap(
+    await payObligation({
+      client,
+      path: { id },
+      headers: {
+        'idempotency-key': idempotencyKey,
+      },
+      body,
     }),
   );
 }

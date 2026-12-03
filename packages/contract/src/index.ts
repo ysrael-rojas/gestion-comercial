@@ -146,6 +146,30 @@ export {
 } from './dashboard.js';
 export { type HealthResponse, HealthResponseSchema } from './health.js';
 export { AppRoleSchema, type MeResponse, MeResponseSchema } from './me.js';
+export {
+  type CreateCreditSaleBody,
+  CreateCreditSaleBodySchema,
+  type CreateCreditSaleResponse,
+  CreateCreditSaleResponseSchema,
+  type InstallmentInput,
+  InstallmentInputSchema,
+  type ListObligationsQuery,
+  ListObligationsQuerySchema,
+  type ListObligationsResponse,
+  ListObligationsResponseSchema,
+  type ListObligationsSummary,
+  ListObligationsSummarySchema,
+  type ObligationListItem,
+  ObligationListItemSchema,
+  type ObligationPaymentPart,
+  ObligationPaymentPartSchema,
+  type ObligationPaymentSummary,
+  ObligationPaymentSummarySchema,
+  type PayObligationBody,
+  PayObligationBodySchema,
+  type PayObligationResponse,
+  PayObligationResponseSchema,
+} from './obligations.js';
 export { buildOpenApiDocument } from './openapi.js';
 export {
   type ActiveLegalThresholdSummary,

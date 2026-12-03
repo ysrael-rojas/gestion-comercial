@@ -2,9 +2,12 @@
 
 import { DOCUMENT_TYPE_LABELS, UI_COPY, VOUCHER_TYPE_LABELS } from '@gestion-comercial/copy';
 import {
+  buildInstallmentSchedule,
+  businessDate,
   type CounterpartyDocumentType,
   evaluateBankingLaw,
   evaluateUnidentifiedBoleta,
+  type InstallmentScheduleItem,
   isValidCounterpartyDocument,
   type LegalThresholdRuleInput,
   Money,
@@ -28,6 +31,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
+  CalendarClock,
   CheckCircle2,
   Plus,
   ReceiptText,
@@ -42,7 +46,9 @@ import {
   ApiError,
   type CollectSaleResult,
   type Counterparty,
+  type CreditSaleResult,
   collectSaleItem,
+  createCreditSaleItem,
   fetchPaymentMethodsConfig,
   type MeResponse,
   type PaymentMethodConfigItem,
@@ -104,6 +110,12 @@ export function CollectSaleFlow({ me }: { me: MeResponse }) {
   const [validationError, setValidationError] = useState<string | null>(null);
   const [networkError, setNetworkError] = useState<string | null>(null);
   const [completedResult, setCompletedResult] = useState<CollectSaleResult | null>(null);
+  const [completedCreditResult, setCompletedCreditResult] = useState<CreditSaleResult | null>(null);
+  const [showCreditSchedule, setShowCreditSchedule] = useState(false);
+  const [creditCount, setCreditCount] = useState(2);
+  const [creditFirstDueDate, setCreditFirstDueDate] = useState(() => businessDate());
+  const [creditIntervalDays, setCreditIntervalDays] = useState(15);
+  const [creditRows, setCreditRows] = useState<InstallmentScheduleItem[]>([]);
 
   const configQuery = useQuery({
     queryKey: ['config', 'payment-methods'],
@@ -112,10 +124,10 @@ export function CollectSaleFlow({ me }: { me: MeResponse }) {
   });
 
   useEffect(() => {
-    if (!isReadOnly && configQuery.data && !completedResult) {
+    if (!isReadOnly && configQuery.data && !completedResult && !completedCreditResult) {
       amountInputRef.current?.focus();
     }
-  }, [isReadOnly, configQuery.data, completedResult]);
+  }, [isReadOnly, configQuery.data, completedResult, completedCreditResult]);
 
   useEffect(() => {
     if (selectedMethodForRef) {
@@ -233,6 +245,129 @@ export function CollectSaleFlow({ me }: { me: MeResponse }) {
       }
     },
   });
+
+  const creditMutation = useMutation({
+    mutationFn: () =>
+      createCreditSaleItem({
+        amount: parsedPositiveAmount ?? amountInput.trim(),
+        currency: 'PEN',
+        includesIgv: true,
+        counterpartyId: selectedCustomer?.id ?? null,
+        customer: !selectedCustomer && inlineCustomer ? inlineCustomer : null,
+        installments: creditRows.map((row) => ({
+          dueDate: row.dueDate,
+          amount: Money.fromString(row.amount.trim()).toFixed(),
+        })),
+      }),
+    onSuccess: async (result) => {
+      setValidationError(null);
+      setNetworkError(null);
+      setCompletedCreditResult(result);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['obligations'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+        queryClient.invalidateQueries({ queryKey: ['seller', 'today'] }),
+        queryClient.invalidateQueries({ queryKey: ['sales'] }),
+        queryClient.invalidateQueries({ queryKey: ['config', 'voucher-series'] }),
+      ]);
+    },
+    onError: (err) => {
+      if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
+        setNetworkError(null);
+        setValidationError(err.message);
+      } else {
+        setValidationError(null);
+        setNetworkError(copy.networkErrorMessage);
+      }
+    },
+  });
+
+  function rebuildCreditSchedule(
+    total: string,
+    count: number,
+    firstDue: string,
+    intervalDays: number,
+  ) {
+    try {
+      const next = buildInstallmentSchedule({
+        total,
+        count,
+        firstDueDate: firstDue,
+        intervalDays,
+      });
+      setCreditRows(next);
+      setValidationError(null);
+    } catch (err) {
+      setValidationError(
+        err instanceof Error ? err.message : 'No pudimos calcular el cronograma de cuotas.',
+      );
+    }
+  }
+
+  function handleOpenFiado() {
+    setValidationError(null);
+    setNetworkError(null);
+    setSelectedMethodForRef(null);
+
+    if (!parsedPositiveAmount) {
+      setValidationError('Ingresa un total mayor a cero.');
+      amountInputRef.current?.focus();
+      return;
+    }
+
+    if (!hasCustomerSelected) {
+      setValidationError(UI_COPY.credit.requiresCustomerHint);
+      return;
+    }
+
+    setShowCreditSchedule(true);
+    rebuildCreditSchedule(
+      parsedPositiveAmount,
+      creditCount,
+      creditFirstDueDate,
+      creditIntervalDays,
+    );
+  }
+
+  function handleSubmitFiado(event: React.FormEvent) {
+    event.preventDefault();
+    setValidationError(null);
+    setNetworkError(null);
+
+    if (!parsedPositiveAmount || !hasCustomerSelected) {
+      return;
+    }
+
+    let sum = Money.zero();
+    for (let i = 0; i < creditRows.length; i += 1) {
+      const row = creditRows[i];
+      if (!row) continue;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(row.dueDate)) {
+        setValidationError(`La cuota #${i + 1} no tiene una fecha válida.`);
+        return;
+      }
+      try {
+        const m = Money.fromString(row.amount.trim());
+        if (!m.isPositive()) {
+          setValidationError(`El monto de la cuota #${i + 1} debe ser mayor a cero.`);
+          return;
+        }
+        sum = sum.add(m);
+      } catch {
+        setValidationError(`El monto de la cuota #${i + 1} no es válido.`);
+        return;
+      }
+    }
+
+    if (!sum.equals(Money.fromString(parsedPositiveAmount))) {
+      setValidationError(
+        `${UI_COPY.credit.sumMismatchPrefix} (${formatPen(parsedPositiveAmount)}).`,
+      );
+      return;
+    }
+
+    creditMutation.mutate();
+  }
 
   function isMethodAvailable(item: PaymentMethodConfigItem): boolean {
     if (!item.hasCompatibleAccount) return false;
@@ -359,6 +494,10 @@ export function CollectSaleFlow({ me }: { me: MeResponse }) {
 
   function handleResetForNewSale() {
     setCompletedResult(null);
+    setCompletedCreditResult(null);
+    setShowCreditSchedule(false);
+    setCreditRows([]);
+    setCreditCount(2);
     setAmountInput('');
     setSelectedCustomer(null);
     setInlineCustomer(null);
@@ -459,6 +598,71 @@ export function CollectSaleFlow({ me }: { me: MeResponse }) {
         ) : (
           <p className="text-sm text-muted-foreground">{copy.askAdminMessage}</p>
         )}
+      </Card>
+    );
+  }
+
+  if (completedCreditResult) {
+    const viewVoucherLabel =
+      completedCreditResult.sale.voucherType === '01'
+        ? copy.viewFacturaButton
+        : copy.viewBoletaButton;
+
+    return (
+      <Card
+        data-testid="collect-credit-success-card"
+        className="mx-auto max-w-xl space-y-6 border-emerald-300 bg-card p-6"
+      >
+        <div className="flex items-start gap-3">
+          <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+            <CalendarClock className="h-7 w-7" aria-hidden="true" />
+          </span>
+          <div className="space-y-1">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
+              {UI_COPY.credit.successTitlePrefix}{' '}
+              <span className="font-mono tabular-nums">
+                {formatPen(completedCreditResult.sale.total)}
+              </span>
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              {VOUCHER_TYPE_LABELS[completedCreditResult.sale.voucherType]}{' '}
+              <span className="font-mono font-semibold text-foreground tabular-nums">
+                {completedCreditResult.sale.voucherNumber}
+              </span>{' '}
+              · {completedCreditResult.obligations.length}{' '}
+              {completedCreditResult.obligations.length === 1 ? 'cuota' : 'cuotas'} ·{' '}
+              {UI_COPY.credit.successSubtitleSuffix}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Link
+            href="/por-cobrar"
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-primary bg-primary px-4 py-3 text-center text-sm font-semibold text-primary-foreground shadow-xs hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{UI_COPY.credit.goToReceivablesButton}</span>
+          </Link>
+
+          <Link
+            href={`/ventas/${completedCreditResult.sale.id}`}
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-center text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <ReceiptText className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{viewVoucherLabel}</span>
+          </Link>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleResetForNewSale}
+            className="min-h-12 rounded-xl text-sm font-semibold"
+          >
+            <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{copy.newSaleButton}</span>
+          </Button>
+        </div>
       </Card>
     );
   }
@@ -589,6 +793,7 @@ export function CollectSaleFlow({ me }: { me: MeResponse }) {
                     onClick={() => {
                       setSelectedCustomer(null);
                       setInlineCustomer(null);
+                      setShowCreditSchedule(false);
                       setCustomerPanelMode('closed');
                     }}
                   >
@@ -796,7 +1001,246 @@ export function CollectSaleFlow({ me }: { me: MeResponse }) {
                   </button>
                 );
               })}
+
+              {/* Botón Fiado (013): habilitado cuando hay cliente identificado */}
+              <button
+                type="button"
+                data-testid="collect-method-013"
+                disabled={
+                  !hasCustomerSelected || collectMutation.isPending || creditMutation.isPending
+                }
+                onClick={handleOpenFiado}
+                className={`flex min-h-14 min-w-11 flex-col items-center justify-center gap-1.5 rounded-xl border px-3 py-3 text-center text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                  !hasCustomerSelected || collectMutation.isPending || creditMutation.isPending
+                    ? 'cursor-not-allowed border-border bg-muted text-muted-foreground opacity-60'
+                    : showCreditSchedule
+                      ? 'cursor-pointer border-primary bg-primary text-primary-foreground shadow-sm'
+                      : 'cursor-pointer border-border bg-card text-foreground shadow-xs hover:border-primary hover:bg-primary/5'
+                }`}
+              >
+                <PaymentMethodIcon method="013" className="h-5 w-5 shrink-0" />
+                <span>{UI_COPY.credit.buttonLabel}</span>
+              </button>
             </div>
+
+            {!hasCustomerSelected ? (
+              <div
+                data-testid="fiado-unidentified-hint"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-800"
+              >
+                <span>{UI_COPY.credit.requiresCustomerHint}</span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setCustomerPanelMode('search')}
+                  className="min-h-11 shrink-0"
+                >
+                  <span>{UI_COPY.credit.selectCustomerAction}</span>
+                </Button>
+              </div>
+            ) : null}
+
+            {/* Cronograma de cuotas al Fiado */}
+            {showCreditSchedule && hasCustomerSelected && parsedPositiveAmount ? (
+              <form
+                onSubmit={handleSubmitFiado}
+                data-testid="fiado-schedule-panel"
+                className="space-y-4 rounded-xl border border-primary/40 bg-primary/5 p-4"
+              >
+                <div className="space-y-1">
+                  <p className="text-base font-bold text-slate-900">
+                    {UI_COPY.credit.scheduleTitle}
+                  </p>
+                  <p className="text-xs text-slate-700">{UI_COPY.credit.scheduleSubtitle}</p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="credit-installments-count">
+                    {UI_COPY.credit.installmentsCountLabel}
+                  </Label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {[1, 2, 3, 4].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        data-testid={`credit-preset-${preset}`}
+                        onClick={() => {
+                          setCreditCount(preset);
+                          rebuildCreditSchedule(
+                            parsedPositiveAmount,
+                            preset,
+                            creditFirstDueDate,
+                            creditIntervalDays,
+                          );
+                        }}
+                        className={`min-h-11 min-w-11 cursor-pointer rounded-lg border px-3 py-2 text-sm font-semibold ${
+                          creditCount === preset
+                            ? 'border-primary bg-primary text-primary-foreground'
+                            : 'border-border bg-card text-foreground hover:bg-muted'
+                        }`}
+                      >
+                        {preset} {preset === 1 ? 'cuota' : 'cuotas'}
+                      </button>
+                    ))}
+                    <Input
+                      id="credit-installments-count"
+                      type="number"
+                      min={1}
+                      max={60}
+                      value={creditCount}
+                      onChange={(e) => {
+                        const n = Math.max(1, Math.min(60, Number(e.target.value) || 1));
+                        setCreditCount(n);
+                        rebuildCreditSchedule(
+                          parsedPositiveAmount,
+                          n,
+                          creditFirstDueDate,
+                          creditIntervalDays,
+                        );
+                      }}
+                      className="h-11 w-20 text-center font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="credit-first-due-date">
+                      {UI_COPY.credit.firstDueDateLabel}
+                    </Label>
+                    <Input
+                      id="credit-first-due-date"
+                      type="date"
+                      value={creditFirstDueDate}
+                      onChange={(e) => {
+                        const nextDate = e.target.value;
+                        setCreditFirstDueDate(nextDate);
+                        if (/^\d{4}-\d{2}-\d{2}$/.test(nextDate)) {
+                          rebuildCreditSchedule(
+                            parsedPositiveAmount,
+                            creditCount,
+                            nextDate,
+                            creditIntervalDays,
+                          );
+                        }
+                      }}
+                      className="min-h-11"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor="credit-interval-days">{UI_COPY.credit.intervalDaysLabel}</Label>
+                    <Input
+                      id="credit-interval-days"
+                      type="number"
+                      min={0}
+                      max={365}
+                      value={creditIntervalDays}
+                      onChange={(e) => {
+                        const nextInterval = Math.max(
+                          0,
+                          Math.min(365, Number(e.target.value) || 0),
+                        );
+                        setCreditIntervalDays(nextInterval);
+                        rebuildCreditSchedule(
+                          parsedPositiveAmount,
+                          creditCount,
+                          creditFirstDueDate,
+                          nextInterval,
+                        );
+                      }}
+                      className="min-h-11 font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  {creditRows.map((row, idx) => (
+                    <div
+                      key={row.installmentNumber}
+                      className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-white p-2.5 sm:grid-cols-12 sm:items-center"
+                      data-testid={`credit-installment-row-${idx}`}
+                    >
+                      <span className="text-sm font-bold text-slate-900 sm:col-span-3">
+                        {UI_COPY.credit.installmentPrefix} {row.installmentNumber}
+                      </span>
+                      <div className="sm:col-span-5">
+                        <Input
+                          type="date"
+                          aria-label={`${UI_COPY.credit.installmentPrefix} ${row.installmentNumber} ${UI_COPY.credit.dueDateColumnLabel}`}
+                          value={row.dueDate}
+                          onChange={(e) =>
+                            setCreditRows((prev) =>
+                              prev.map((item, rowIdx) =>
+                                rowIdx === idx ? { ...item, dueDate: e.target.value } : item,
+                              ),
+                            )
+                          }
+                          className="min-h-11"
+                        />
+                      </div>
+                      <div className="sm:col-span-4">
+                        <Input
+                          inputMode="decimal"
+                          aria-label={`${UI_COPY.credit.installmentPrefix} ${row.installmentNumber} ${UI_COPY.credit.amountColumnLabel}`}
+                          value={row.amount}
+                          onChange={(e) =>
+                            setCreditRows((prev) =>
+                              prev.map((item, rowIdx) =>
+                                rowIdx === idx ? { ...item, amount: e.target.value } : item,
+                              ),
+                            )
+                          }
+                          className="min-h-11 text-right font-mono tabular-nums"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span className="font-semibold text-slate-700">
+                    {UI_COPY.credit.noCashNotice}
+                  </span>
+                  <span className="font-mono font-bold text-slate-900 tabular-nums">
+                    {UI_COPY.credit.installmentsSumLabel}:{' '}
+                    {formatPen(
+                      creditRows
+                        .reduce((acc, row) => {
+                          try {
+                            const m = Money.fromString(row.amount.trim());
+                            return m.isPositive() ? acc.add(m) : acc;
+                          } catch {
+                            return acc;
+                          }
+                        }, Money.zero())
+                        .toFixed(),
+                    )}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setShowCreditSchedule(false)}
+                    className="min-h-11"
+                  >
+                    {UI_COPY.credit.cancelButton}
+                  </Button>
+                  <Button
+                    type="submit"
+                    data-testid="credit-confirm-button"
+                    disabled={creditMutation.isPending}
+                    className="min-h-12 text-base font-bold"
+                  >
+                    {creditMutation.isPending
+                      ? UI_COPY.credit.submittingButton
+                      : UI_COPY.credit.confirmButton}
+                  </Button>
+                </div>
+              </form>
+            ) : null}
 
             {/* Prevención accesible de bancarización (fuera del botón deshabilitado para foco teclado) */}
             {bankingEval.requiresBankingMethod ? (

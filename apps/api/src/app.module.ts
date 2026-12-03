@@ -12,6 +12,7 @@ import { DatabaseService } from './db/database.service.js';
 import { HealthController } from './health/health.controller.js';
 import { LedgerModule } from './ledger/ledger.module.js';
 import { MeController } from './me/me.controller.js';
+import { ObligationsModule } from './obligations/obligations.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { PurchasesModule } from './purchases/purchases.module.js';
 import { SalesModule } from './sales/sales.module.js';
@@ -28,6 +29,7 @@ import { SalesModule } from './sales/sales.module.js';
     SalesModule,
     PurchasesModule,
     PaymentsModule,
+    ObligationsModule,
     CashSessionsModule,
     AuthModule.forRootAsync({
       inject: [DatabaseService],

@@ -28,6 +28,15 @@ export {
   type PenCoinDenomination,
 } from './cash/denominations.js';
 export {
+  assertInstallmentsSumEqualsTotal,
+  type BuildInstallmentScheduleInput,
+  buildInstallmentSchedule,
+  type InstallmentScheduleItem,
+  MAX_INSTALLMENT_COUNT,
+  MIN_INSTALLMENT_COUNT,
+  splitIntoInstallments,
+} from './installments.js';
+export {
   assertValidMoneyString,
   MONEY_ROUNDING_HALF_EVEN,
   MONEY_ROUNDING_HALF_UP,

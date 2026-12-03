@@ -4839,6 +4839,10 @@ export type CreatePurchaseData = {
             paymentDate?: string;
             note?: string | null;
         } | null;
+        installments?: Array<{
+            dueDate: string;
+            amount: string;
+        }>;
     };
     headers?: {
         'idempotency-key'?: string;
@@ -5751,3 +5755,458 @@ export type ListDashboardMovementsResponses = {
 };
 
 export type ListDashboardMovementsResponse = ListDashboardMovementsResponses[keyof ListDashboardMovementsResponses];
+
+export type CreateCreditSaleData = {
+    body: {
+        amount: string;
+        currency?: 'PEN' | 'USD';
+        exchangeRate?: string | null;
+        includesIgv?: boolean;
+        counterpartyId?: string | null;
+        customer?: {
+            documentType: '0' | '1' | '4' | '6' | '7';
+            documentNumber: string;
+            legalName: string;
+            tradeName?: string | null;
+            phone?: string | null;
+        } | null;
+        voucherType?: '01' | '03';
+        note?: string | null;
+        installments: Array<{
+            dueDate: string;
+            amount: string;
+        }>;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/sales/credit';
+};
+
+export type CreateCreditSaleErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type CreateCreditSaleError = CreateCreditSaleErrors[keyof CreateCreditSaleErrors];
+
+export type CreateCreditSaleResponses = {
+    /**
+     * Venta al Fiado registrada
+     */
+    201: {
+        sale: {
+            id: string;
+            organizationId: string;
+            voucherType: '12' | '01' | '03' | '07' | '08';
+            series: string | null;
+            correlativo: number | null;
+            voucherNumber: string | null;
+            issueDate: string;
+            counterpartyId: string | null;
+            counterparty: {
+                id: string;
+                documentType: '0' | '1' | '4' | '6' | '7';
+                documentNumber: string;
+                legalName: string;
+                tradeName: string | null;
+            } | null;
+            currency: 'PEN' | 'USD';
+            exchangeRate: string | null;
+            subtotal: string;
+            discountAmount: string;
+            igvRate: string;
+            igvAmount: string;
+            otherTaxesAmount: string;
+            total: string;
+            totalPen: string;
+            status: 'draft' | 'confirmed' | 'voided';
+            notes: string | null;
+            origin: 'this_system' | 'external';
+            sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+            updatedAt: string | null;
+            updatedBy: string | null;
+        };
+        obligations: Array<{
+            id: string;
+            organizationId: string;
+            kind: 'receivable' | 'payable';
+            saleId: string | null;
+            purchaseId: string | null;
+            dueDate: string;
+            expectedAmount: string;
+            settledAmount: string;
+            remainingAmount: string;
+            status: 'pending' | 'partial' | 'settled';
+            createdAt: string;
+            createdBy: string;
+        }>;
+    };
+};
+
+export type CreateCreditSaleResponse = CreateCreditSaleResponses[keyof CreateCreditSaleResponses];
+
+export type ListObligationsData = {
+    body?: never;
+    path?: never;
+    query: {
+        cursor?: string;
+        limit?: number;
+        kind: 'receivable' | 'payable';
+        status?: 'pending' | 'partial' | 'settled';
+        overdueOnly?: boolean | 'true' | 'false';
+        counterpartyId?: string;
+        q?: string;
+    };
+    url: '/api/v1/obligations';
+};
+
+export type ListObligationsErrors = {
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type ListObligationsError = ListObligationsErrors[keyof ListObligationsErrors];
+
+export type ListObligationsResponses = {
+    /**
+     * Listado de cuotas pendientes o pagadas
+     */
+    200: {
+        asOf: string;
+        businessDate: string;
+        summary: {
+            pendingTotalPen: string;
+            pendingCount: number;
+            overdueTotalPen: string;
+            overdueCount: number;
+        };
+        items: Array<{
+            id: string;
+            kind: 'receivable' | 'payable';
+            status: 'pending' | 'partial' | 'settled';
+            dueDate: string;
+            isOverdue: boolean;
+            daysOverdue: number;
+            expectedAmount: string;
+            paidAmount: string;
+            remainingAmount: string;
+            currency: 'PEN' | 'USD';
+            exchangeRate: string | null;
+            remainingPen: string;
+            installmentNumber: number;
+            totalInstallments: number;
+            documentId: string;
+            documentHref: string;
+            voucherType: '12' | '01' | '03' | '07' | '08';
+            voucherNumber: string;
+            issueDate: string;
+            documentTotal: string;
+            counterpartyId: string | null;
+            counterpartyName: string;
+            counterpartyDocument: string | null;
+            allocations: Array<{
+                id: string;
+                paymentId: string;
+                allocatedAmount: string;
+                paymentAmount: string;
+                method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+                methodLabel: string;
+                referenceNumber: string | null;
+                accountName: string;
+                paymentDate: string;
+                status: 'settled' | 'reversed';
+                createdAt: string;
+                createdByName: string;
+            }>;
+        }>;
+        nextCursor: string | null;
+    };
+};
+
+export type ListObligationsResponse = ListObligationsResponses[keyof ListObligationsResponses];
+
+export type PayObligationData = {
+    body: {
+        parts: Array<{
+            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+            amount: string;
+            referenceNumber?: string | null;
+            accountId?: string;
+            note?: string | null;
+        }>;
+        note?: string | null;
+    };
+    headers: {
+        'idempotency-key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/obligations/{id}/payments';
+};
+
+export type PayObligationErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Cuota no encontrada
+     */
+    404: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type PayObligationError = PayObligationErrors[keyof PayObligationErrors];
+
+export type PayObligationResponses = {
+    /**
+     * Abono registrado correctamente
+     */
+    201: {
+        obligation: {
+            id: string;
+            kind: 'receivable' | 'payable';
+            status: 'pending' | 'partial' | 'settled';
+            dueDate: string;
+            isOverdue: boolean;
+            daysOverdue: number;
+            expectedAmount: string;
+            paidAmount: string;
+            remainingAmount: string;
+            currency: 'PEN' | 'USD';
+            exchangeRate: string | null;
+            remainingPen: string;
+            installmentNumber: number;
+            totalInstallments: number;
+            documentId: string;
+            documentHref: string;
+            voucherType: '12' | '01' | '03' | '07' | '08';
+            voucherNumber: string;
+            issueDate: string;
+            documentTotal: string;
+            counterpartyId: string | null;
+            counterpartyName: string;
+            counterpartyDocument: string | null;
+            allocations: Array<{
+                id: string;
+                paymentId: string;
+                allocatedAmount: string;
+                paymentAmount: string;
+                method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+                methodLabel: string;
+                referenceNumber: string | null;
+                accountName: string;
+                paymentDate: string;
+                status: 'settled' | 'reversed';
+                createdAt: string;
+                createdByName: string;
+            }>;
+        };
+        payments: Array<{
+            id: string;
+            organizationId: string;
+            direction: 'in' | 'out';
+            kind: 'sale' | 'purchase';
+            saleId: string | null;
+            purchaseId: string | null;
+            accountId: string;
+            accountName: string;
+            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+            methodLabel: string;
+            referenceNumber: string | null;
+            amount: string;
+            currency: 'PEN' | 'USD';
+            exchangeRate: string | null;
+            paymentDate: string;
+            status: 'settled' | 'reversed';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        }>;
+        allocations: Array<{
+            id: string;
+            organizationId: string;
+            paymentId: string;
+            obligationId: string;
+            allocatedAmount: string;
+            createdAt: string;
+        }>;
+        ledgerEntries: Array<{
+            id: string;
+            organizationId: string;
+            accountId: string;
+            accountName: string;
+            accountKind: 'cash_box' | 'bank' | 'wallet' | 'card';
+            direction: 'in' | 'out';
+            amount: string;
+            currency: 'PEN' | 'USD';
+            occurredAt: string;
+            businessDate: string;
+            sourceType: 'payment' | 'cash_session' | 'adjustment' | 'manual';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        }>;
+    };
+};
+
+export type PayObligationResponse = PayObligationResponses[keyof PayObligationResponses];

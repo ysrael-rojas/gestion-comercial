@@ -7,6 +7,8 @@ import {
   ArrowLeftRight,
   Banknote,
   Building2,
+  CalendarClock,
+  CreditCard,
   Home,
   LogOut,
   ReceiptText,
@@ -44,6 +46,14 @@ export function canAccessPurchases(role: MeResponse['role']): boolean {
 
 export function canAccessDashboard(role: MeResponse['role']): boolean {
   return role === 'admin' || role === 'accountant';
+}
+
+export function canAccessReceivables(_role: MeResponse['role']): boolean {
+  return true;
+}
+
+export function canAccessPayables(role: MeResponse['role']): boolean {
+  return role === 'admin' || role === 'cashier' || role === 'accountant';
 }
 
 export function getDefaultHomeRoute(role: MeResponse['role']): string {
@@ -123,6 +133,7 @@ export function AppShell({ children }: AppShellProps) {
   const showConfigLink = canAccessConfig(me.role);
   const showMovementsLink = canAccessMovements(me.role);
   const showCollectLink = canCollectSales(me.role);
+  const showPayablesLink = canAccessPayables(me.role);
   const showPurchasesLink = canAccessPurchases(me.role);
   const showCashLink = canAccessCash(me.role);
   const showDashboardHome = canAccessDashboard(me.role);
@@ -130,6 +141,8 @@ export function AppShell({ children }: AppShellProps) {
   const homeLabel = showDashboardHome ? UI_COPY.nav.dashboard : UI_COPY.nav.home;
   const isHome = pathname === '/' || pathname === '/resumen';
   const isCollect = pathname.startsWith('/cobrar');
+  const isReceivables = pathname.startsWith('/por-cobrar');
+  const isPayables = pathname.startsWith('/por-pagar');
   const isCash = pathname.startsWith('/caja');
   const isSales = pathname.startsWith('/ventas');
   const isPurchases = pathname.startsWith('/compras');
@@ -201,6 +214,32 @@ export function AppShell({ children }: AppShellProps) {
                 >
                   <Banknote className="h-4 w-4" aria-hidden="true" />
                   <span>{UI_COPY.nav.collect}</span>
+                </Link>
+              ) : null}
+
+              <Link
+                href="/por-cobrar"
+                className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                  isReceivables
+                    ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                    : 'border-border bg-card text-foreground hover:bg-muted'
+                }`}
+              >
+                <CalendarClock className="h-4 w-4" aria-hidden="true" />
+                <span>{UI_COPY.nav.receivables}</span>
+              </Link>
+
+              {showPayablesLink ? (
+                <Link
+                  href="/por-pagar"
+                  className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                    isPayables
+                      ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                      : 'border-border bg-card text-foreground hover:bg-muted'
+                  }`}
+                >
+                  <CreditCard className="h-4 w-4" aria-hidden="true" />
+                  <span>{UI_COPY.nav.payables}</span>
                 </Link>
               ) : null}
 

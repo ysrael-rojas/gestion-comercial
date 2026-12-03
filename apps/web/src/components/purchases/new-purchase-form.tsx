@@ -2,6 +2,7 @@
 
 import { UI_COPY, VOUCHER_TYPE_LABELS } from '@gestion-comercial/copy';
 import {
+  buildInstallmentSchedule,
   convertToPen,
   DEFAULT_IGV_RATE,
   deriveSaleAmounts,
@@ -114,6 +115,7 @@ export function NewPurchaseForm({ me }: { me: MeResponse }) {
   const [notes, setNotes] = useState('');
 
   const [payMode, setPayMode] = useState<'now' | 'later'>('now');
+  const [installmentsCount, setInstallmentsCount] = useState(1);
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethodConfigItem | null>(null);
   const [selectedAccountId, setSelectedAccountId] = useState('');
   const [referenceNumber, setReferenceNumber] = useState('');
@@ -408,6 +410,22 @@ export function NewPurchaseForm({ me }: { me: MeResponse }) {
       }
     }
 
+    const firstDueBase = issueDate || ctx?.today || new Date().toISOString().slice(0, 10);
+    let installmentsPayload: Array<{ dueDate: string; amount: string }> | undefined;
+    if (payMode === 'later' && installmentsCount > 1 && derivedPreview) {
+      try {
+        installmentsPayload = buildInstallmentSchedule({
+          total: derivedPreview.total,
+          count: installmentsCount,
+          firstDueDate: firstDueBase,
+          intervalDays: 15,
+        }).map((item) => ({ dueDate: item.dueDate, amount: item.amount }));
+      } catch (err) {
+        setFormError(err instanceof Error ? err.message : 'No pudimos calcular las cuotas.');
+        return;
+      }
+    }
+
     createMutation.mutate({
       key: payMode === 'now' ? idempotencyKey : undefined,
       body: {
@@ -431,6 +449,7 @@ export function NewPurchaseForm({ me }: { me: MeResponse }) {
                 paymentDate: issueDate || undefined,
               }
             : null,
+        installments: installmentsPayload,
       },
     });
   }
@@ -911,7 +930,36 @@ export function NewPurchaseForm({ me }: { me: MeResponse }) {
                   <Alert tone="warning">{copy.noCompatibleAccountHint}</Alert>
                 )}
               </div>
-            ) : null}
+            ) : (
+              <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-3.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="purchase-installments-count">
+                    {UI_COPY.credit.installmentsCountLabel}
+                  </Label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {[1, 2, 3, 4].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setInstallmentsCount(preset)}
+                        className={`min-h-11 cursor-pointer rounded-lg border px-3 py-2 text-sm font-semibold ${
+                          installmentsCount === preset
+                            ? 'border-primary bg-primary text-primary-foreground'
+                            : 'border-border bg-card text-foreground hover:bg-muted'
+                        }`}
+                      >
+                        {preset} {preset === 1 ? 'cuota' : 'cuotas'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {installmentsCount === 1
+                    ? 'Se creará 1 cuota pendiente en Por pagar según los días de pago del proveedor.'
+                    : `Se crearán ${installmentsCount} cuotas cada 15 días en Por pagar sin mover caja hasta que registres cada pago.`}
+                </p>
+              </div>
+            )}
           </CardContent>
         </Card>
 

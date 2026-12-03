@@ -347,7 +347,7 @@ export function DailySummaryView({ me }: DailySummaryViewProps) {
               </div>
 
               <Link
-                href="/ventas"
+                href="/por-cobrar"
                 className="inline-flex min-h-11 w-full items-center justify-between rounded-lg border border-slate-300 bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <span>{UI_COPY.dashboard.receivablesAction}</span>
@@ -401,7 +401,7 @@ export function DailySummaryView({ me }: DailySummaryViewProps) {
               </div>
 
               <Link
-                href="/compras"
+                href="/por-pagar"
                 className="inline-flex min-h-11 w-full items-center justify-between rounded-lg border border-slate-300 bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <span>{UI_COPY.dashboard.payablesAction}</span>

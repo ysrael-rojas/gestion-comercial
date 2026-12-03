@@ -55,6 +55,14 @@ import {
 import { HealthResponseSchema } from './health.js';
 import { MeResponseSchema } from './me.js';
 import {
+  CreateCreditSaleBodySchema,
+  CreateCreditSaleResponseSchema,
+  ListObligationsQuerySchema,
+  ListObligationsResponseSchema,
+  PayObligationBodySchema,
+  PayObligationResponseSchema,
+} from './obligations.js';
+import {
   CollectSaleBodySchema,
   CollectSaleResponseSchema,
   CreatePaymentBodySchema,
@@ -1075,6 +1083,73 @@ export function buildOpenApiDocument(): Record<string, unknown> {
             ),
             '401': commonErrorResponses['401'],
             '403': commonErrorResponses['403'],
+          },
+        },
+      },
+      '/api/v1/sales/credit': {
+        post: {
+          operationId: 'createCreditSale',
+          tags: ['Fiado y Cuotas'],
+          summary:
+            'Registrar una venta al Fiado con 1 o N cuotas en payment_obligations sin generar ingreso aún',
+          security: secured,
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: CreateCreditSaleBodySchema,
+              },
+            },
+          },
+          responses: {
+            '201': jsonResponse('Venta al Fiado registrada', CreateCreditSaleResponseSchema),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/obligations': {
+        get: {
+          operationId: 'listObligations',
+          tags: ['Fiado y Cuotas'],
+          summary:
+            'Listar cuotas Por cobrar o Por pagar con vencimiento dinámico y desglose de abonos',
+          security: secured,
+          requestParams: { query: ListObligationsQuerySchema },
+          responses: {
+            '200': jsonResponse(
+              'Listado de cuotas pendientes o pagadas',
+              ListObligationsResponseSchema,
+            ),
+            '401': commonErrorResponses['401'],
+            '403': commonErrorResponses['403'],
+          },
+        },
+      },
+      '/api/v1/obligations/{id}/payments': {
+        post: {
+          operationId: 'payObligation',
+          tags: ['Fiado y Cuotas'],
+          summary:
+            'Registrar un cobro o pago parcial o dividido entre múltiples medios de pago para una cuota',
+          security: secured,
+          requestParams: {
+            path: uuidPathParam,
+            header: z.object({
+              'idempotency-key': z.string().trim().min(1),
+            }),
+          },
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: PayObligationBodySchema,
+              },
+            },
+          },
+          responses: {
+            '201': jsonResponse('Abono registrado correctamente', PayObligationResponseSchema),
+            '404': problemResponse('Cuota no encontrada'),
+            ...commonErrorResponses,
           },
         },
       },
