@@ -52,8 +52,20 @@ export class ProblemDetailsFilter implements ExceptionFilter {
           errors = record.errors as ProblemDetails['errors'];
         }
       }
+    } else if (isApiErrorLike(exception) && exception.statusCode === HttpStatus.UNAUTHORIZED) {
+      status = HttpStatus.UNAUTHORIZED;
+      title = 'No autenticado';
+      detail = 'Tu sesión terminó. Vuelve a iniciar sesión para continuar.';
+      const causeText = formatErrorCause(exception.cause);
+      this.logger.warn(
+        causeText ? `${exception.message} | cause: ${causeText}` : exception.message,
+      );
     } else if (exception instanceof Error) {
-      this.logger.error(exception.message, exception.stack);
+      const causeText = formatErrorCause(exception.cause);
+      const logMessage = causeText
+        ? `${exception.message} | cause: ${causeText}`
+        : exception.message;
+      this.logger.error(logMessage, exception.stack);
     } else {
       this.logger.error('Unknown non-Error exception thrown');
     }
@@ -68,5 +80,31 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     };
 
     response.status(status).setHeader('Content-Type', 'application/problem+json').json(problem);
+  }
+}
+
+function isApiErrorLike(error: unknown): error is Error & { statusCode: number } {
+  return (
+    error instanceof Error &&
+    error.name === 'APIError' &&
+    'statusCode' in error &&
+    typeof (error as { statusCode?: unknown }).statusCode === 'number'
+  );
+}
+
+function formatErrorCause(cause: unknown): string | undefined {
+  if (cause === undefined || cause === null) {
+    return undefined;
+  }
+  if (cause instanceof Error) {
+    return cause.stack ?? cause.message;
+  }
+  if (typeof cause === 'string') {
+    return cause;
+  }
+  try {
+    return JSON.stringify(cause);
+  } catch {
+    return String(cause);
   }
 }

@@ -10,7 +10,15 @@ export interface DbConnection {
 }
 
 export function createDb(connectionString: string): DbConnection {
-  const pool = new Pool({ connectionString });
+  const pool = new Pool({
+    connectionString,
+    connectionTimeoutMillis: 10_000,
+    idleTimeoutMillis: 30_000,
+    keepAlive: true,
+  });
+  pool.on('error', (err) => {
+    console.error('[db] Unexpected idle client error:', err.message);
+  });
   const db = drizzle(pool, { schema });
   return { pool, db };
 }
