@@ -30,7 +30,9 @@ async function loginAs(page: Page, email: string, password: string) {
   await page.getByLabel('Correo electrónico').fill(email);
   await page.getByLabel('Contraseña').fill(password);
   await page.getByRole('button', { name: 'Entrar al sistema' }).click();
-  await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
+  const expectedUrl =
+    email.startsWith('admin@') || email.startsWith('contador@') ? /\/resumen$/ : /\/$/;
+  await expect(page).toHaveURL(expectedUrl, { timeout: 15_000 });
 }
 
 test.describe('Slice 03 E2E: Clientes y proveedores', () => {
@@ -48,7 +50,7 @@ test.describe('Slice 03 E2E: Clientes y proveedores', () => {
     await loginAs(page, 'admin@elsol.pe', 'Admin1234!');
 
     // 1. Go to Clientes
-    await page.getByRole('link', { name: 'Ir a Clientes' }).click();
+    await page.getByRole('link', { name: 'Clientes', exact: true }).click();
     await expect(page).toHaveURL(/\/clientes$/, { timeout: 15_000 });
 
     // Live preventive RUC check-digit validation message

@@ -5,7 +5,9 @@ async function loginAs(page: Page, email: string, password: string) {
   await page.getByLabel('Correo electrónico').fill(email);
   await page.getByLabel('Contraseña').fill(password);
   await page.getByRole('button', { name: 'Entrar al sistema' }).click();
-  await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
+  const expectedUrl =
+    email.startsWith('admin@') || email.startsWith('contador@') ? /\/resumen$/ : /\/$/;
+  await expect(page).toHaveURL(expectedUrl, { timeout: 15_000 });
 }
 
 test.describe('Slice 05 E2E: Formas de pago, pantalla Vendedor, cobro en 3 toques, bancarización, fallo de red y reversión', () => {

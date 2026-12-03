@@ -31,6 +31,7 @@ export type AppSubject =
   | 'OutgoingPayment'
   | 'PaymentObligation'
   | 'Report'
+  | 'Dashboard'
   | 'User';
 
 export type AppAbility = MongoAbility<[AppAction, AppSubject]>;

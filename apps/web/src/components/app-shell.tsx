@@ -42,6 +42,14 @@ export function canAccessPurchases(role: MeResponse['role']): boolean {
   return role === 'admin' || role === 'cashier' || role === 'accountant';
 }
 
+export function canAccessDashboard(role: MeResponse['role']): boolean {
+  return role === 'admin' || role === 'accountant';
+}
+
+export function getDefaultHomeRoute(role: MeResponse['role']): string {
+  return canAccessDashboard(role) ? '/resumen' : '/';
+}
+
 interface AppShellProps {
   children: (me: MeResponse) => React.ReactNode;
 }
@@ -117,12 +125,15 @@ export function AppShell({ children }: AppShellProps) {
   const showCollectLink = canCollectSales(me.role);
   const showPurchasesLink = canAccessPurchases(me.role);
   const showCashLink = canAccessCash(me.role);
-  const isHome = pathname === '/';
+  const showDashboardHome = canAccessDashboard(me.role);
+  const homeHref = getDefaultHomeRoute(me.role);
+  const homeLabel = showDashboardHome ? UI_COPY.nav.dashboard : UI_COPY.nav.home;
+  const isHome = pathname === '/' || pathname === '/resumen';
   const isCollect = pathname.startsWith('/cobrar');
   const isCash = pathname.startsWith('/caja');
   const isSales = pathname.startsWith('/ventas');
   const isPurchases = pathname.startsWith('/compras');
-  const isSellerHomeMobileCompact = me.role === 'seller' && isHome;
+  const isSellerHomeMobileCompact = me.role === 'seller' && pathname === '/';
   const isCustomers = pathname.startsWith('/clientes');
   const isSuppliers = pathname.startsWith('/proveedores');
   const isMovements = pathname.startsWith('/movimientos');
@@ -134,7 +145,7 @@ export function AppShell({ children }: AppShellProps) {
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:py-3">
           <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-start sm:gap-3">
             <Link
-              href="/"
+              href={homeHref}
               className="inline-flex min-h-11 items-center gap-2.5 rounded-lg px-2 py-1 text-base font-bold tracking-tight text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring sm:text-lg"
             >
               <span className="inline-flex size-8 items-center justify-center rounded-md bg-primary/10 text-primary">
@@ -168,7 +179,7 @@ export function AppShell({ children }: AppShellProps) {
           >
             <nav aria-label="Navegación principal" className="flex flex-wrap items-center gap-2">
               <Link
-                href="/"
+                href={homeHref}
                 className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
                   isHome
                     ? 'border-primary bg-primary text-primary-foreground shadow-xs'
@@ -176,7 +187,7 @@ export function AppShell({ children }: AppShellProps) {
                 }`}
               >
                 <Home className="h-4 w-4" aria-hidden="true" />
-                <span>{UI_COPY.nav.home}</span>
+                <span>{homeLabel}</span>
               </Link>
 
               {showCollectLink ? (

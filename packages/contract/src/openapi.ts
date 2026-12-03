@@ -47,6 +47,11 @@ import {
   ListCounterpartiesResponseSchema,
   UpdateCounterpartyBodySchema,
 } from './counterparties.js';
+import {
+  DashboardTodayResponseSchema,
+  ListDashboardMovementsQuerySchema,
+  ListDashboardMovementsResponseSchema,
+} from './dashboard.js';
 import { HealthResponseSchema } from './health.js';
 import { MeResponseSchema } from './me.js';
 import {
@@ -1040,6 +1045,36 @@ export function buildOpenApiDocument(): Record<string, unknown> {
             '200': jsonResponse('Compra anulada', VoidPurchaseResponseSchema),
             '404': problemResponse('Compra no encontrada'),
             ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/dashboard/today': {
+        get: {
+          operationId: 'getDashboardToday',
+          tags: ['Resumen'],
+          summary: 'Obtener las 5 tarjetas accionables del Resumen del día con hora de corte',
+          security: secured,
+          responses: {
+            '200': jsonResponse('Resumen del día', DashboardTodayResponseSchema),
+            '401': commonErrorResponses['401'],
+            '403': commonErrorResponses['403'],
+          },
+        },
+      },
+      '/api/v1/dashboard/movements': {
+        get: {
+          operationId: 'listDashboardMovements',
+          tags: ['Resumen'],
+          summary: 'Listar el feed plano de movimientos recientes en lenguaje humano',
+          security: secured,
+          requestParams: { query: ListDashboardMovementsQuerySchema },
+          responses: {
+            '200': jsonResponse(
+              'Movimientos recientes del Resumen del día',
+              ListDashboardMovementsResponseSchema,
+            ),
+            '401': commonErrorResponses['401'],
+            '403': commonErrorResponses['403'],
           },
         },
       },

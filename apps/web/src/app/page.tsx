@@ -15,10 +15,13 @@ import {
   Wallet,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 import {
   AppShell,
   canAccessCash,
   canAccessConfig,
+  canAccessDashboard,
   canAccessMovements,
   canAccessPurchases,
   canCollectSales,
@@ -248,10 +251,32 @@ function HomeContent({ me }: { me: MeResponse }) {
   );
 }
 
+function DashboardRedirect() {
+  const router = useRouter();
+
+  useEffect(() => {
+    router.replace('/resumen');
+  }, [router]);
+
+  return (
+    <div className="flex min-h-[40vh] items-center justify-center text-sm font-medium text-slate-700">
+      {UI_COPY.home.loadingProfile}
+    </div>
+  );
+}
+
 export default function HomePage() {
   return (
     <AppShell>
-      {(me) => (me.role === 'seller' ? <SellerHomeView me={me} /> : <HomeContent me={me} />)}
+      {(me) =>
+        me.role === 'seller' ? (
+          <SellerHomeView me={me} />
+        ) : canAccessDashboard(me.role) ? (
+          <DashboardRedirect />
+        ) : (
+          <HomeContent me={me} />
+        )
+      }
     </AppShell>
   );
 }

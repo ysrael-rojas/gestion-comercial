@@ -5,7 +5,9 @@ async function loginAs(page: Page, email: string, password: string) {
   await page.getByLabel('Correo electrónico').fill(email);
   await page.getByLabel('Contraseña').fill(password);
   await page.getByRole('button', { name: 'Entrar al sistema' }).click();
-  await expect(page).toHaveURL(/\/$/);
+  const expectedUrl =
+    email.startsWith('admin@') || email.startsWith('contador@') ? /\/resumen$/ : /\/$/;
+  await expect(page).toHaveURL(expectedUrl, { timeout: 15_000 });
 }
 
 function makeUniqueTag(): string {
@@ -23,7 +25,7 @@ test.describe('Slice 02 E2E: Cajas, bancos y movimientos', () => {
 
     await loginAs(page, 'admin@elsol.pe', 'Admin1234!');
 
-    await page.getByRole('link', { name: 'Ir a Configuración' }).click();
+    await page.getByRole('link', { name: 'Configuración', exact: true }).click();
     await expect(page).toHaveURL(/\/configuracion$/);
 
     await page.getByRole('link', { name: 'Cajas y bancos' }).click();
@@ -97,7 +99,7 @@ test.describe('Slice 02 E2E: Cajas, bancos y movimientos', () => {
     await loginAs(page, 'cajero@elsol.pe', 'Cajero1234!');
 
     await expect(page.getByRole('link', { name: 'Configuración' })).toHaveCount(0);
-    await page.getByRole('link', { name: 'Ir a Movimientos' }).click();
+    await page.getByRole('link', { name: 'Movimientos', exact: true }).click();
     await expect(page).toHaveURL(/\/movimientos$/);
     await expect(
       page.getByText(
@@ -111,7 +113,7 @@ test.describe('Slice 02 E2E: Cajas, bancos y movimientos', () => {
     await page.getByRole('button', { name: 'Cerrar sesión' }).click();
     await loginAs(page, 'contador@elsol.pe', 'Contador1234!');
 
-    await page.getByRole('link', { name: 'Ir a Movimientos' }).click();
+    await page.getByRole('link', { name: 'Movimientos', exact: true }).click();
     await expect(page).toHaveURL(/\/movimientos$/);
     await expect(
       page.getByText('Tienes acceso de solo lectura. Puedes consultar saldos y movimientos'),

@@ -6,6 +6,7 @@ import { createBetterAuth } from './auth/better-auth.config.js';
 import { CashSessionsModule } from './cash-sessions/cash-sessions.module.js';
 import { ConfigModule } from './config/config.module.js';
 import { CounterpartiesModule } from './counterparties/counterparties.module.js';
+import { DashboardModule } from './dashboard/dashboard.module.js';
 import { DatabaseModule } from './db/database.module.js';
 import { DatabaseService } from './db/database.service.js';
 import { HealthController } from './health/health.controller.js';
@@ -23,6 +24,7 @@ import { SalesModule } from './sales/sales.module.js';
     AccountsModule,
     LedgerModule,
     CounterpartiesModule,
+    DashboardModule,
     SalesModule,
     PurchasesModule,
     PaymentsModule,

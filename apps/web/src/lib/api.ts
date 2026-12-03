@@ -37,6 +37,7 @@ import {
   createVoucherSeries,
   type GetCounterpartyResponse,
   type GetCurrentCashSessionResponse,
+  type GetDashboardTodayResponse,
   type GetMeErrors,
   type GetMeResponse,
   type GetOrganizationConfigResponse,
@@ -48,6 +49,7 @@ import {
   type GetSellerTodayResponse,
   getCounterparty,
   getCurrentCashSession,
+  getDashboardToday,
   getHealth,
   getMe,
   getOrganizationConfig,
@@ -61,6 +63,8 @@ import {
   type ListCashSessionsResponse,
   type ListConfigAuditLogResponse,
   type ListCounterpartiesResponse,
+  type ListDashboardMovementsData,
+  type ListDashboardMovementsResponse,
   type ListLedgerEntriesResponse,
   type ListLegalThresholdsResponse,
   type ListPaymentsResponse,
@@ -72,6 +76,7 @@ import {
   listCashSessions,
   listConfigAuditLog,
   listCounterparties,
+  listDashboardMovements,
   listLedgerEntries,
   listLegalThresholds,
   listPayments,
@@ -635,6 +640,25 @@ export async function voidPurchaseItem(id: string, reason?: string): Promise<Voi
       client,
       path: { id },
       body: reason?.trim() ? { reason: reason.trim() } : {},
+    }),
+  );
+}
+
+export type DashboardToday = GetDashboardTodayResponse;
+export type DashboardMovementItem = ListDashboardMovementsResponse['items'][number];
+export type DashboardMovementList = ListDashboardMovementsResponse;
+
+export async function fetchDashboardToday(): Promise<DashboardToday> {
+  return unwrap(await getDashboardToday({ client }));
+}
+
+export async function fetchDashboardMovements(
+  query?: ListDashboardMovementsData['query'],
+): Promise<DashboardMovementList> {
+  return unwrap(
+    await listDashboardMovements({
+      client,
+      query,
     }),
   );
 }

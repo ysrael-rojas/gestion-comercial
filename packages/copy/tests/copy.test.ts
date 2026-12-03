@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { findForbiddenTerms } from '../src/forbidden-terms.js';
 import {
   ACCOUNT_KIND_LABELS,
+  DASHBOARD_MOVEMENT_ACTION_LABELS,
   DOCUMENT_ORIGIN_LABELS,
   DOCUMENT_STATUS_LABELS,
   DOCUMENT_TYPE_LABELS,
@@ -40,6 +41,7 @@ describe('packages/copy glossary & Peru Spanish guardrails', () => {
   it('contains zero forbidden accounting jargon or rioplatense voseo in user-facing copy', () => {
     const entries = collectStrings({
       ACCOUNT_KIND_LABELS,
+      DASHBOARD_MOVEMENT_ACTION_LABELS,
       DOCUMENT_ORIGIN_LABELS,
       DOCUMENT_STATUS_LABELS,
       DOCUMENT_TYPE_LABELS,

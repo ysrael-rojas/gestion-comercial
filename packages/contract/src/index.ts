@@ -118,6 +118,32 @@ export {
   type UpdateCounterpartyBody,
   UpdateCounterpartyBodySchema,
 } from './counterparties.js';
+export {
+  type DashboardBankItem,
+  DashboardBankItemSchema,
+  type DashboardBanksCard,
+  DashboardBanksCardSchema,
+  type DashboardCashCard,
+  DashboardCashCardSchema,
+  type DashboardCashStatus,
+  DashboardCashStatusSchema,
+  type DashboardMovementAction,
+  DashboardMovementActionSchema,
+  type DashboardMovementItem,
+  DashboardMovementItemSchema,
+  type DashboardPayablesCard,
+  DashboardPayablesCardSchema,
+  type DashboardReceivablesCard,
+  DashboardReceivablesCardSchema,
+  type DashboardSalesTodayCard,
+  DashboardSalesTodayCardSchema,
+  type DashboardTodayResponse,
+  DashboardTodayResponseSchema,
+  type ListDashboardMovementsQuery,
+  ListDashboardMovementsQuerySchema,
+  type ListDashboardMovementsResponse,
+  ListDashboardMovementsResponseSchema,
+} from './dashboard.js';
 export { type HealthResponse, HealthResponseSchema } from './health.js';
 export { AppRoleSchema, type MeResponse, MeResponseSchema } from './me.js';
 export { buildOpenApiDocument } from './openapi.js';

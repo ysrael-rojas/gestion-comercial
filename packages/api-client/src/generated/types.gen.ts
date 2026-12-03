@@ -5586,3 +5586,168 @@ export type VoidPurchaseResponses = {
 };
 
 export type VoidPurchaseResponse = VoidPurchaseResponses[keyof VoidPurchaseResponses];
+
+export type GetDashboardTodayData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/dashboard/today';
+};
+
+export type GetDashboardTodayErrors = {
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type GetDashboardTodayError = GetDashboardTodayErrors[keyof GetDashboardTodayErrors];
+
+export type GetDashboardTodayResponses = {
+    /**
+     * Resumen del día
+     */
+    200: {
+        asOf: string;
+        businessDate: string;
+        cash: {
+            hasCashBox: boolean;
+            status: 'no_cash_box' | 'open' | 'closed';
+            accountId: string | null;
+            accountName: string | null;
+            sessionId: string | null;
+            openedAt: string | null;
+            amountPen: string | null;
+        };
+        banks: {
+            hasAccounts: boolean;
+            totalPen: string | null;
+            totalUsd: string | null;
+            accounts: Array<{
+                id: string;
+                name: string;
+                kind: 'cash_box' | 'bank' | 'wallet' | 'card';
+                currency: 'PEN' | 'USD';
+                balance: string;
+            }>;
+        };
+        receivables: {
+            hasRecords: boolean;
+            totalPen: string | null;
+            pendingCount: number;
+            overdueCount: number;
+        };
+        payables: {
+            hasRecords: boolean;
+            totalPen: string | null;
+            pendingCount: number;
+            overdueCount: number;
+            dueTomorrowCount: number;
+        };
+        salesToday: {
+            hasRecords: boolean;
+            totalPen: string | null;
+            count: number;
+        };
+    };
+};
+
+export type GetDashboardTodayResponse = GetDashboardTodayResponses[keyof GetDashboardTodayResponses];
+
+export type ListDashboardMovementsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        cursor?: string;
+        limit?: number;
+        businessDate?: string;
+    };
+    url: '/api/v1/dashboard/movements';
+};
+
+export type ListDashboardMovementsErrors = {
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type ListDashboardMovementsError = ListDashboardMovementsErrors[keyof ListDashboardMovementsErrors];
+
+export type ListDashboardMovementsResponses = {
+    /**
+     * Movimientos recientes del Resumen del día
+     */
+    200: {
+        asOf: string;
+        items: Array<{
+            id: string;
+            occurredAt: string;
+            businessDate: string;
+            actorName: string;
+            direction: 'in' | 'out';
+            action: 'collected' | 'paid_out' | 'adjusted' | 'moved';
+            amount: string;
+            currency: 'PEN' | 'USD';
+            accountName: string;
+            methodLabel: string;
+            summary: string;
+            href: string;
+        }>;
+        nextCursor: string | null;
+    };
+};
+
+export type ListDashboardMovementsResponse = ListDashboardMovementsResponses[keyof ListDashboardMovementsResponses];

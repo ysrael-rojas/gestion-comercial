@@ -5,6 +5,8 @@ import { Alert, Button, Card, Input, Label } from '@gestion-comercial/ui-web';
 import { Building2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
+import { getDefaultHomeRoute } from '../../components/app-shell';
+import { fetchCurrentUser } from '../../lib/api';
 import { authClient } from '../../lib/auth-client';
 
 export default function LoginPage() {
@@ -35,7 +37,15 @@ export default function LoginPage() {
         return;
       }
 
-      router.replace('/');
+      let targetRoute = '/';
+      try {
+        const me = await fetchCurrentUser();
+        targetRoute = getDefaultHomeRoute(me.role);
+      } catch {
+        targetRoute = '/';
+      }
+
+      router.replace(targetRoute);
       router.refresh();
     } catch {
       setErrorMessage(UI_COPY.auth.connectionError);

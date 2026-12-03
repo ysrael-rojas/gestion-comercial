@@ -27,11 +27,11 @@ test.describe('Slice 00 walking skeleton auth flow', () => {
     await passwordInput.fill('Admin1234!');
     await passwordInput.press('Enter');
 
-    await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole('heading', { name: /Hola, Carlos Mendoza/i })).toBeVisible();
+    await expect(page).toHaveURL(/\/resumen$/);
+    await expect(page.getByRole('heading', { name: 'Resumen del día' })).toBeVisible();
     await expect(page.getByText('Bodega El Sol')).toBeVisible();
     await expect(page.getByText('Administrador')).toBeVisible();
-    await expect(page.getByText('Conectado y listo para trabajar')).toBeVisible();
+    await expect(page.getByTestId('dashboard-as-of')).toBeVisible();
 
     const hasHorizontalOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
