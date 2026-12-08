@@ -111,6 +111,13 @@ import {
   VoidGapSaleBodySchema,
   VoidSaleBodySchema,
 } from './sales.js';
+import { CompleteSetupResponseSchema, SetupStatusResponseSchema } from './setup.js';
+import {
+  CreateOrganizationUserBodySchema,
+  ListOrganizationUsersResponseSchema,
+  OrganizationUserSchema,
+  UpdateOrganizationUserBodySchema,
+} from './users.js';
 
 const problemResponse = (description: string) => ({
   description,
@@ -1247,6 +1254,93 @@ export function buildOpenApiDocument(): Record<string, unknown> {
               },
             },
             '404': problemResponse('Exportación no encontrada'),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/setup/status': {
+        get: {
+          operationId: 'getSetupStatus',
+          tags: ['Configuración'],
+          summary: 'Obtener el estado de los 5 pasos del asistente de primera vez',
+          security: secured,
+          responses: {
+            '200': jsonResponse(
+              'Estado actual del asistente de primera vez',
+              SetupStatusResponseSchema,
+            ),
+            '401': commonErrorResponses['401'],
+            '403': commonErrorResponses['403'],
+          },
+        },
+      },
+      '/api/v1/setup/complete': {
+        post: {
+          operationId: 'completeSetup',
+          tags: ['Configuración'],
+          summary:
+            'Validar requisitos mínimos y marcar la empresa como configurada (is_setup_complete = true)',
+          security: secured,
+          responses: {
+            '200': jsonResponse('Configuración inicial completada', CompleteSetupResponseSchema),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/config/users': {
+        get: {
+          operationId: 'listOrganizationUsers',
+          tags: ['Configuración'],
+          summary: 'Listar los usuarios y perfiles asignados en la empresa activa',
+          security: secured,
+          responses: {
+            '200': jsonResponse(
+              'Listado de usuarios y perfiles',
+              ListOrganizationUsersResponseSchema,
+            ),
+            '401': commonErrorResponses['401'],
+            '403': commonErrorResponses['403'],
+          },
+        },
+        post: {
+          operationId: 'createOrganizationUser',
+          tags: ['Configuración'],
+          summary: 'Crear un usuario y asignarlo a la empresa con uno de los 4 perfiles fijos',
+          security: secured,
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: CreateOrganizationUserBodySchema,
+              },
+            },
+          },
+          responses: {
+            '201': jsonResponse('Usuario creado en la empresa', OrganizationUserSchema),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/config/users/{id}': {
+        patch: {
+          operationId: 'updateOrganizationUser',
+          tags: ['Configuración'],
+          summary: 'Cambiar el perfil o activar/desactivar el acceso de un miembro de la empresa',
+          security: secured,
+          requestParams: {
+            path: uuidPathParam,
+          },
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: UpdateOrganizationUserBodySchema,
+              },
+            },
+          },
+          responses: {
+            '200': jsonResponse('Usuario actualizado correctamente', OrganizationUserSchema),
+            '404': problemResponse('Usuario no encontrado en la empresa'),
             ...commonErrorResponses,
           },
         },

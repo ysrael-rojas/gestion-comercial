@@ -1,3 +1,9 @@
+import {
+  type AppRole,
+  encodeMemberRole,
+  isAppRole,
+  parseMemberRole,
+} from '@gestion-comercial/auth';
 import type {
   ConfigAuditLogItem,
   ListAuditLogQuery,
@@ -6,8 +12,10 @@ import type {
 import {
   type ConfigAuditLogRow,
   configAuditLog,
+  member,
   type OrganizationTx,
   organizations,
+  session,
   user,
   voucherSeries,
   withOrganization,
@@ -33,7 +41,7 @@ export interface RecordAuditParams {
   changedBy: string;
 }
 
-const REVERTABLE_ENTITIES = new Set(['organization', 'voucher_series']);
+const REVERTABLE_ENTITIES = new Set(['organization', 'voucher_series', 'user_membership']);
 
 @Injectable()
 export class ConfigAuditLogService {
@@ -128,6 +136,7 @@ export class ConfigAuditLogService {
         canRevert:
           REVERTABLE_ENTITIES.has(row.entityType) &&
           row.action !== 'delete' &&
+          !(row.entityType === 'user_membership' && row.action === 'create') &&
           !revertedIds.has(row.id),
       }));
 
@@ -250,6 +259,99 @@ export class ConfigAuditLogService {
         }
 
         await tx.update(organizations).set(patch).where(eq(organizations.id, target.entityId));
+
+        revertChanges = {
+          before: currentSnapshot,
+          after: before,
+          revertedAuditId: target.id,
+        };
+      } else if (target.entityType === 'user_membership') {
+        if (target.action === 'create' || !before) {
+          throw new BadRequestException(
+            'No es posible deshacer la creación inicial de un usuario. Puedes desactivar su acceso.',
+          );
+        }
+
+        const [orgRow] = await tx
+          .select({ authOrganizationId: organizations.authOrganizationId })
+          .from(organizations)
+          .where(eq(organizations.id, organizationId))
+          .limit(1);
+
+        if (!orgRow) {
+          throw new NotFoundException('No encontramos la empresa asociada a este cambio.');
+        }
+
+        const [targetMember] = await tx
+          .select()
+          .from(member)
+          .where(
+            and(
+              eq(member.id, target.entityId),
+              eq(member.organizationId, orgRow.authOrganizationId),
+            ),
+          )
+          .limit(1);
+
+        if (!targetMember) {
+          throw new NotFoundException(
+            'El usuario asociado al cambio ya no existe en esta empresa.',
+          );
+        }
+
+        const currentParsed = parseMemberRole(targetMember.role);
+        let nextRole: AppRole = currentParsed.role;
+        let nextIsActive = currentParsed.isActive;
+        const currentSnapshot: Record<string, unknown> = {};
+
+        if ('role' in before && isAppRole(before.role)) {
+          currentSnapshot.role = currentParsed.role;
+          nextRole = before.role;
+        }
+        if ('isActive' in before && typeof before.isActive === 'boolean') {
+          currentSnapshot.isActive = currentParsed.isActive;
+          nextIsActive = before.isActive;
+        }
+
+        if (targetMember.userId === userId && (!nextIsActive || nextRole !== 'admin')) {
+          throw new BadRequestException(
+            'No puedes desactivar ni quitar el perfil de Administrador a tu propia cuenta.',
+          );
+        }
+
+        const wasActiveAdmin = currentParsed.isActive && currentParsed.role === 'admin';
+        const willRemainActiveAdmin = nextIsActive && nextRole === 'admin';
+        if (wasActiveAdmin && !willRemainActiveAdmin) {
+          const allMembers = await tx
+            .select({ id: member.id, role: member.role })
+            .from(member)
+            .where(eq(member.organizationId, orgRow.authOrganizationId));
+          const remainingAdmins = allMembers.filter((m) => {
+            if (m.id === targetMember.id) return false;
+            const parsed = parseMemberRole(m.role);
+            return parsed.isActive && parsed.role === 'admin';
+          });
+          if (remainingAdmins.length === 0) {
+            throw new BadRequestException(
+              'Debe quedar al menos un Administrador activo en la empresa.',
+            );
+          }
+        }
+
+        const encoded = encodeMemberRole(nextRole, nextIsActive, currentParsed.isOwner);
+        await tx
+          .update(member)
+          .set({ role: encoded })
+          .where(
+            and(
+              eq(member.id, targetMember.id),
+              eq(member.organizationId, orgRow.authOrganizationId),
+            ),
+          );
+
+        if (!nextIsActive) {
+          await tx.delete(session).where(eq(session.userId, targetMember.userId));
+        }
 
         revertChanges = {
           before: currentSnapshot,

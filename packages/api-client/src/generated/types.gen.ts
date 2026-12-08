@@ -97,6 +97,7 @@ export type GetMeResponses = {
         organizationId: string;
         organizationName: string;
         role: 'admin' | 'cashier' | 'seller' | 'accountant';
+        isSetupComplete: boolean;
     };
 };
 
@@ -6977,3 +6978,444 @@ export type DownloadReportJobResponses = {
 };
 
 export type DownloadReportJobResponse = DownloadReportJobResponses[keyof DownloadReportJobResponses];
+
+export type GetSetupStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/setup/status';
+};
+
+export type GetSetupStatusErrors = {
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type GetSetupStatusError = GetSetupStatusErrors[keyof GetSetupStatusErrors];
+
+export type GetSetupStatusResponses = {
+    /**
+     * Estado actual del asistente de primera vez
+     */
+    200: {
+        isSetupComplete: boolean;
+        canComplete: boolean;
+        missingRequirements: Array<string>;
+        steps: {
+            company: {
+                completed: boolean;
+                legalName: string;
+                ruc: string;
+                taxRegime: 'nrus' | 'rer' | 'mype_tributario' | 'general';
+            };
+            cashBox: {
+                completed: boolean;
+                activeCashBoxCount: number;
+            };
+            voucherSeries: {
+                completed: boolean;
+                activeSeriesCount: number;
+                hasBoletaSeries: boolean;
+                hasFacturaSeries: boolean;
+            };
+            paymentMethods: {
+                completed: boolean;
+                enabledCount: number;
+            };
+            team: {
+                completed: boolean;
+                activeMembersCount: number;
+                nonAdminMembersCount: number;
+            };
+        };
+    };
+};
+
+export type GetSetupStatusResponse = GetSetupStatusResponses[keyof GetSetupStatusResponses];
+
+export type CompleteSetupData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/setup/complete';
+};
+
+export type CompleteSetupErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type CompleteSetupError = CompleteSetupErrors[keyof CompleteSetupErrors];
+
+export type CompleteSetupResponses = {
+    /**
+     * Configuración inicial completada
+     */
+    200: {
+        isSetupComplete: true;
+        completedAt: string;
+    };
+};
+
+export type CompleteSetupResponse = CompleteSetupResponses[keyof CompleteSetupResponses];
+
+export type ListOrganizationUsersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/config/users';
+};
+
+export type ListOrganizationUsersErrors = {
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type ListOrganizationUsersError = ListOrganizationUsersErrors[keyof ListOrganizationUsersErrors];
+
+export type ListOrganizationUsersResponses = {
+    /**
+     * Listado de usuarios y perfiles
+     */
+    200: {
+        items: Array<{
+            id: string;
+            userId: string;
+            name: string;
+            email: string;
+            role: 'admin' | 'cashier' | 'seller' | 'accountant';
+            roleLabel: string;
+            isActive: boolean;
+            isOwner: boolean;
+            isCurrentUser: boolean;
+            createdAt: string;
+        }>;
+        canManage: boolean;
+    };
+};
+
+export type ListOrganizationUsersResponse = ListOrganizationUsersResponses[keyof ListOrganizationUsersResponses];
+
+export type CreateOrganizationUserData = {
+    body: {
+        name: string;
+        email: string;
+        password: string;
+        role: 'admin' | 'cashier' | 'seller' | 'accountant';
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/config/users';
+};
+
+export type CreateOrganizationUserErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type CreateOrganizationUserError = CreateOrganizationUserErrors[keyof CreateOrganizationUserErrors];
+
+export type CreateOrganizationUserResponses = {
+    /**
+     * Usuario creado en la empresa
+     */
+    201: {
+        id: string;
+        userId: string;
+        name: string;
+        email: string;
+        role: 'admin' | 'cashier' | 'seller' | 'accountant';
+        roleLabel: string;
+        isActive: boolean;
+        isOwner: boolean;
+        isCurrentUser: boolean;
+        createdAt: string;
+    };
+};
+
+export type CreateOrganizationUserResponse = CreateOrganizationUserResponses[keyof CreateOrganizationUserResponses];
+
+export type UpdateOrganizationUserData = {
+    body: {
+        role?: 'admin' | 'cashier' | 'seller' | 'accountant';
+        isActive?: boolean;
+        reason?: string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/config/users/{id}';
+};
+
+export type UpdateOrganizationUserErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Usuario no encontrado en la empresa
+     */
+    404: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type UpdateOrganizationUserError = UpdateOrganizationUserErrors[keyof UpdateOrganizationUserErrors];
+
+export type UpdateOrganizationUserResponses = {
+    /**
+     * Usuario actualizado correctamente
+     */
+    200: {
+        id: string;
+        userId: string;
+        name: string;
+        email: string;
+        role: 'admin' | 'cashier' | 'seller' | 'accountant';
+        roleLabel: string;
+        isActive: boolean;
+        isOwner: boolean;
+        isCurrentUser: boolean;
+        createdAt: string;
+    };
+};
+
+export type UpdateOrganizationUserResponse = UpdateOrganizationUserResponses[keyof UpdateOrganizationUserResponses];

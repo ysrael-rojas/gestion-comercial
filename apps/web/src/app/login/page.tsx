@@ -40,7 +40,7 @@ export default function LoginPage() {
       let targetRoute = '/';
       try {
         const me = await fetchCurrentUser();
-        targetRoute = getDefaultHomeRoute(me.role);
+        targetRoute = me.isSetupComplete ? getDefaultHomeRoute(me.role) : '/asistente';
       } catch {
         targetRoute = '/';
       }

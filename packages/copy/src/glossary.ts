@@ -34,6 +34,13 @@ export const ROLE_LABELS = {
   accountant: 'Contador',
 } as const;
 
+export const ROLE_DESCRIPTIONS = {
+  admin: 'Configura el negocio, aprueba ajustes y accede a toda la operación.',
+  cashier: 'Abre y cierra caja, cobra ventas y registra compras y pagos.',
+  seller: 'Registra ventas y cobra al cliente en mostrador o por Fiado.',
+  accountant: 'Consulta ventas, compras, movimientos, reportes y configuración en modo lectura.',
+} as const;
+
 export const TAX_REGIME_LABELS = {
   nrus: 'Nuevo RUS (NRUS)',
   rer: 'Régimen Especial (RER)',
@@ -202,8 +209,10 @@ export const UI_COPY = {
     company: 'Mi empresa',
     accounts: 'Cajas y bancos',
     paymentMethods: 'Formas de pago',
+    users: 'Usuarios y perfiles',
     vouchers: 'Comprobantes',
     taxes: 'Impuestos y límites',
+    wizard: 'Asistente de primera vez',
   },
   auth: {
     title: 'Inicia sesión',
@@ -274,6 +283,8 @@ export const UI_COPY = {
         'Crea tu caja física, cuentas bancarias con CCI y billeteras Yape o Plin.',
       paymentMethodsDescription:
         'Elige qué formas de pago aceptas, en qué orden aparecen al cobrar y cuáles piden número de operación.',
+      usersDescription:
+        'Da de alta a tu equipo con uno de los 4 perfiles y activa o desactiva su acceso.',
       vouchersDescription:
         'Configura tus series de facturas, boletas y notas, y decide desde qué número continuar.',
       taxesDescription:
@@ -298,6 +309,44 @@ export const UI_COPY = {
       saveButton: 'Guardar datos de mi empresa',
       savingButton: 'Guardando...',
       saveSuccess: 'Listo, guardamos los datos de tu empresa.',
+    },
+    users: {
+      title: 'Usuarios y perfiles',
+      subtitle:
+        'Crea las cuentas de tu equipo eligiendo un perfil claro. Todo cambio queda guardado en Cambios recientes.',
+      newUserTitle: 'Agregar persona al equipo',
+      newUserHint:
+        'Elige uno de los 4 perfiles disponibles. Nunca borramos su historial si luego desactivas su acceso.',
+      nameLabel: 'Nombre completo',
+      namePlaceholder: 'Ej. Luis Torres',
+      emailLabel: 'Correo electrónico',
+      emailPlaceholder: 'luis@tuempresa.pe',
+      passwordLabel: 'Contraseña inicial',
+      passwordPlaceholder: 'Mínimo 8 caracteres',
+      roleLabel: 'Perfil de acceso',
+      createButton: 'Agregar usuario',
+      creatingButton: 'Agregando usuario...',
+      createSuccess: 'Listo, agregamos el usuario y ya puede entrar con su correo y contraseña.',
+      listTitle: 'Equipo registrado',
+      listSubtitle: 'Personas que pertenecen a tu negocio y su estado actual de ingreso.',
+      activeBadge: 'Activo',
+      inactiveBadge: 'Desactivado',
+      currentUserBadge: 'Tú',
+      ownerBadge: 'Propietario',
+      changeRoleButton: 'Cambiar perfil',
+      deactivateButton: 'Desactivar acceso',
+      reactivateButton: 'Reactivar acceso',
+      roleDialogTitle: 'Cambiar perfil de acceso',
+      roleDialogDescription:
+        'El nuevo perfil se aplica de inmediato y queda registrado en Cambios recientes.',
+      reasonLabel: 'Motivo (opcional)',
+      reasonPlaceholder: 'Ej. Cambio de turno o funciones en tienda',
+      saveRoleButton: 'Guardar perfil',
+      savingRoleButton: 'Guardando...',
+      cancelButton: 'Cancelar',
+      updateSuccess: 'Listo, actualizamos el acceso del usuario.',
+      selfGuardHint:
+        'No puedes desactivar ni quitar el perfil de Administrador a tu propia cuenta.',
     },
     vouchers: {
       title: 'Comprobantes y series',
@@ -723,7 +772,7 @@ export const UI_COPY = {
     missingCashBoxTitle: 'Te falta crear una caja física',
     missingCashBoxDescription:
       'Antes de abrir caja necesitas tener al menos una caja activa en Cajas y bancos.',
-    goToAccountsButton: 'Ir a Cajas y bancos',
+    goToAccountsButton: 'Crear caja',
     askAdminCashBoxHint: 'Pídele al administrador crear una caja física antes de abrir el día.',
     openCardTitle: 'Abrir caja del día',
     openCardSubtitle: 'Indica con cuánto sencillo empieza la caja hoy.',
@@ -1118,6 +1167,69 @@ export const UI_COPY = {
         title: 'Estado de resultados simplificado',
         question: '¿Cuánto quedó entre tus ventas, tus compras y tus gastos?',
         category: 'Impuestos y resultados',
+      },
+    },
+  },
+  setupWizard: {
+    title: 'Asistente de primera vez',
+    subtitle:
+      'Completa estos 5 pasos una sola vez para dejar tu negocio listo para cobrar. Todo queda editable luego en Configuración.',
+    stepCounterPrefix: 'Paso',
+    stepCounterConnector: 'de',
+    completedBadge: 'Listo',
+    pendingBadge: 'Pendiente',
+    optionalBadge: 'Opcional ahora',
+    previousButton: 'Anterior',
+    nextButton: 'Siguiente paso',
+    finishButton: 'Finalizar configuración',
+    finishingButton: 'Finalizando...',
+    missingRequirementsTitle: 'Faltan pasos obligatorios para empezar a cobrar',
+    completeTitle: '✓ Listo.',
+    completeSubtitle:
+      'Tu negocio ya quedó configurado con caja, comprobantes y formas de pago listos para operar.',
+    goToCollectButton: 'Ir a cobrar',
+    goToConfigButton: 'Ir a Configuración',
+    alreadyCompleteTitle: 'Tu negocio ya está configurado',
+    alreadyCompleteDescription:
+      'Puedes empezar a cobrar de inmediato o ajustar cualquier dato cuando lo necesites desde Configuración.',
+    waitingTitle: 'Tu negocio todavía se está configurando',
+    waitingDescription:
+      'El Administrador debe completar el asistente inicial (empresa, caja, comprobantes y formas de pago) antes de empezar a operar.',
+    waitingRetryButton: 'Volver a comprobar',
+    voucherQuestionTitle: '¿Los numeras tú o vienen numerados de otro sistema?',
+    voucherQuestionHint:
+      'Si recién empiezas a emitir en este sistema elige «Los numero yo». Si ya tienes un talonario o vienes de otro sistema, elige la segunda opción e indica en qué número te quedaste.',
+    voucherOptionAuto: 'Los numero yo',
+    voucherOptionManual: 'Vienen numerados de otro sistema',
+    steps: {
+      company: {
+        shortTitle: 'Mi empresa',
+        title: 'Paso 1 — Mi empresa',
+        description: 'Verifica la razón social, el RUC y el régimen tributario de tu negocio.',
+      },
+      cashBox: {
+        shortTitle: 'Tu caja',
+        title: 'Paso 2 — Tu caja',
+        description:
+          'Crea al menos una caja activa y define su monto inicial para poder registrar cobros.',
+      },
+      voucherSeries: {
+        shortTitle: 'Tus comprobantes',
+        title: 'Paso 3 — Tus comprobantes',
+        description:
+          'Configura tu serie inicial de boletas o facturas e indica el último número usado.',
+      },
+      paymentMethods: {
+        shortTitle: 'Cómo cobras',
+        title: 'Paso 4 — Cómo cobras',
+        description:
+          'Activa los medios de pago que aceptas y ordénalos poniendo primero los que más usas.',
+      },
+      team: {
+        shortTitle: 'Quién entra',
+        title: 'Paso 5 — Quién entra',
+        description:
+          'Agrega a tu vendedor, cajero o contador con su perfil, o hazlo más adelante en Configuración.',
       },
     },
   },

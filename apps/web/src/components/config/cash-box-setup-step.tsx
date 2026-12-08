@@ -44,9 +44,10 @@ function formatCurrencyAmount(currency: CurrencyKey, amount: string): string {
 
 interface CashBoxSetupStepProps {
   readOnly?: boolean;
+  onChanged?: () => void;
 }
 
-export function CashBoxSetupStep({ readOnly = false }: CashBoxSetupStepProps) {
+export function CashBoxSetupStep({ readOnly = false, onChanged }: CashBoxSetupStepProps) {
   const queryClient = useQueryClient();
 
   const [kind, setKind] = useState<AccountKindKey>('cash_box');
@@ -82,8 +83,12 @@ export function CashBoxSetupStep({ readOnly = false }: CashBoxSetupStepProps) {
       setAccountNumber('');
       setCci('');
       setOpeningBalance('0.00');
-      await queryClient.invalidateQueries({ queryKey: ['accounts'] });
-      await queryClient.invalidateQueries({ queryKey: ['config'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['accounts'] }),
+        queryClient.invalidateQueries({ queryKey: ['config'] }),
+        queryClient.invalidateQueries({ queryKey: ['setup', 'status'] }),
+      ]);
+      onChanged?.();
     },
     onError: (err) => {
       setFormMessage({
@@ -100,8 +105,12 @@ export function CashBoxSetupStep({ readOnly = false }: CashBoxSetupStepProps) {
       setActionError(null);
       setEditingAccount(null);
       setFormMessage({ tone: 'success', text: UI_COPY.accounts.updateSuccess });
-      await queryClient.invalidateQueries({ queryKey: ['accounts'] });
-      await queryClient.invalidateQueries({ queryKey: ['config'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['accounts'] }),
+        queryClient.invalidateQueries({ queryKey: ['config'] }),
+        queryClient.invalidateQueries({ queryKey: ['setup', 'status'] }),
+      ]);
+      onChanged?.();
     },
     onError: (err) => {
       setActionError(err instanceof Error ? err.message : 'No pudimos actualizar la cuenta.');

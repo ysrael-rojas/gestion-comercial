@@ -18,6 +18,7 @@ export class MeController {
           id: organizations.id,
           legalName: organizations.legalName,
           tradeName: organizations.tradeName,
+          isSetupComplete: organizations.isSetupComplete,
         })
         .from(organizations)
         .where(eq(organizations.id, tenant.organizationId))
@@ -36,6 +37,7 @@ export class MeController {
       organizationId: org.id,
       organizationName: org.tradeName ?? org.legalName,
       role: tenant.role,
+      isSetupComplete: org.isSetupComplete,
     };
   }
 }

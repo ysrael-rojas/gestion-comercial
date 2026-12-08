@@ -75,6 +75,7 @@ async function ensureOrganizationAndMembership(
     tradeName: string;
     ruc: string;
     ownerUserId: string;
+    isSetupComplete?: boolean;
     extraMembers?: Array<{ userId: string; role: string }>;
   },
 ): Promise<{ id: string; authOrganizationId: string; legalName: string; ruc: string }> {
@@ -137,7 +138,7 @@ async function ensureOrganizationAndMembership(
         taxRegime: 'mype_tributario',
         establishmentCode: '0000',
         defaultVoucherType: '03',
-        isSetupComplete: false,
+        isSetupComplete: input.isSetupComplete ?? false,
         isActive: true,
         createdBy: input.ownerUserId,
       })
@@ -146,6 +147,15 @@ async function ensureOrganizationAndMembership(
       throw new Error(`Failed to insert business organization ${input.ruc}`);
     }
     bizOrg = insertedBiz;
+  } else if (input.isSetupComplete === true && !bizOrg.isSetupComplete) {
+    const [updatedBiz] = await db
+      .update(schema.organizations)
+      .set({ isSetupComplete: true, updatedAt: new Date(), updatedBy: input.ownerUserId })
+      .where(eq(schema.organizations.id, bizOrg.id))
+      .returning();
+    if (updatedBiz) {
+      bizOrg = updatedBiz;
+    }
   }
 
   return {
@@ -346,6 +356,7 @@ export async function seedDatabase(adminConnectionString: string): Promise<SeedR
       tradeName: 'Bodega El Sol',
       ruc: '20100070970',
       ownerUserId: adminA.id,
+      isSetupComplete: true,
       extraMembers: [
         { userId: sellerA.id, role: 'seller' },
         { userId: cashierA.id, role: 'cashier' },
@@ -359,6 +370,7 @@ export async function seedDatabase(adminConnectionString: string): Promise<SeedR
       tradeName: 'Comercial La Luna',
       ruc: '20100128056',
       ownerUserId: adminB.id,
+      isSetupComplete: false,
     });
 
     await ensureNationalTaxRates(db, adminA.id);

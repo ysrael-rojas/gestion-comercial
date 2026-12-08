@@ -9,6 +9,7 @@ import {
   FileText,
   Percent,
   ShieldAlert,
+  Users,
   Wallet,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -24,6 +25,7 @@ const CONFIG_TABS = [
   { href: '/configuracion/empresa', label: UI_COPY.nav.company, icon: Building },
   { href: '/configuracion/cuentas', label: UI_COPY.nav.accounts, icon: Wallet },
   { href: '/configuracion/formas-de-pago', label: UI_COPY.nav.paymentMethods, icon: CreditCard },
+  { href: '/configuracion/usuarios', label: UI_COPY.nav.users, icon: Users },
   { href: '/configuracion/comprobantes', label: UI_COPY.nav.vouchers, icon: FileText },
   { href: '/configuracion/impuestos', label: UI_COPY.nav.taxes, icon: Percent },
 ] as const;

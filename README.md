@@ -38,7 +38,7 @@ La entrega sigue un plan **vertical por slices**: primero se construye y valida 
 | 08  | Resumen del día                | [`08-resumen-del-dia.md`](docs/slices/08-resumen-del-dia.md)                       | 05, 06     | Completada |
 | 09  | Fiado                          | [`09-fiado.md`](docs/slices/09-fiado.md)                                           | 05, 07     | Completada |
 | 10  | Reportes                       | [`10-reportes.md`](docs/slices/10-reportes.md)                                     | 08, 09     | Completada |
-| 11  | Asistente de primera vez       | [`11-asistente-primera-vez.md`](docs/slices/11-asistente-primera-vez.md)           | 01, 02, 05 | Pendiente  |
+| 11  | Asistente de primera vez       | [`11-asistente-primera-vez.md`](docs/slices/11-asistente-primera-vez.md)           | 01, 02, 05 | Completada |
 
 _(Posterior a Slice 11: Salida a Producción Web → Slice 12 App Móvil → Slice 13 Emisión CPE SUNAT e ítems.)_
 

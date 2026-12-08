@@ -345,3 +345,21 @@ export {
   type VoidSaleBody,
   VoidSaleBodySchema,
 } from './sales.js';
+export {
+  type CompleteSetupResponse,
+  CompleteSetupResponseSchema,
+  type SetupStatusResponse,
+  SetupStatusResponseSchema,
+  type SetupStepStatus,
+  SetupStepStatusSchema,
+} from './setup.js';
+export {
+  type CreateOrganizationUserBody,
+  CreateOrganizationUserBodySchema,
+  type ListOrganizationUsersResponse,
+  ListOrganizationUsersResponseSchema,
+  type OrganizationUser,
+  OrganizationUserSchema,
+  type UpdateOrganizationUserBody,
+  UpdateOrganizationUserBodySchema,
+} from './users.js';

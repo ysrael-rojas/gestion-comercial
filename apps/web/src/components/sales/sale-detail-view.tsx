@@ -627,6 +627,19 @@ export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse 
 
             <div className="space-y-2">
               <Label>{UI_COPY.collect.methodQuestion}</Label>
+              {enabledPaymentMethods.every((m) => !m.hasCompatibleAccount) ? (
+                <Alert tone="warning" className="space-y-2">
+                  <p>{UI_COPY.collect.missingCashBoxMessage}</p>
+                  {me.role === 'admin' ? (
+                    <Link
+                      href="/configuracion/cuentas"
+                      className="inline-flex min-h-11 items-center rounded-lg border border-amber-800/40 bg-white px-3 py-1.5 text-sm font-semibold text-amber-950 hover:bg-amber-100"
+                    >
+                      {UI_COPY.collect.goToAccountsButton}
+                    </Link>
+                  ) : null}
+                </Alert>
+              ) : null}
               <div className="grid grid-cols-2 gap-2">
                 {enabledPaymentMethods.map((item) => {
                   const blockedByBanking =

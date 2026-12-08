@@ -1,6 +1,6 @@
 'use client';
 
-import { UI_COPY } from '@gestion-comercial/copy';
+import { ROLE_LABELS, UI_COPY } from '@gestion-comercial/copy';
 import {
   Alert,
   Badge,
@@ -24,6 +24,8 @@ const ENTITY_LABELS: Record<string, string> = {
   tax_rate: 'Tasa de IGV',
   legal_threshold: 'Tope legal',
   payment_method_configs: 'Formas de pago',
+  user_membership: 'Usuario y perfil',
+  setup: 'Asistente de primera vez',
 };
 
 const FIELD_LABELS: Record<string, string> = {
@@ -56,6 +58,8 @@ const FIELD_LABELS: Record<string, string> = {
   externalSystem: 'Sistema externo',
   rate: 'Tasa',
   amount: 'Monto',
+  role: 'Perfil',
+  isSetupComplete: 'Configuración inicial',
 };
 
 function formatChangeSummary(item: ConfigAuditLogItem): string[] {
@@ -78,13 +82,20 @@ function formatChangeSummary(item: ConfigAuditLogItem): string[] {
 
   return Object.entries(after).map(([key, afterVal]) => {
     const label = FIELD_LABELS[key] ?? key;
-    const afterText = formatPrimitive(afterVal);
+    const afterText = formatFieldValue(key, afterVal);
     if (before && key in before) {
-      const beforeText = formatPrimitive(before[key]);
+      const beforeText = formatFieldValue(key, before[key]);
       return `${label}: ${beforeText} → ${afterText}`;
     }
     return `${label}: ${afterText}`;
   });
+}
+
+function formatFieldValue(key: string, value: unknown): string {
+  if (key === 'role' && typeof value === 'string' && value in ROLE_LABELS) {
+    return ROLE_LABELS[value as keyof typeof ROLE_LABELS];
+  }
+  return formatPrimitive(value);
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {

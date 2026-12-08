@@ -45,13 +45,19 @@ const VOUCHER_TYPE_ORDER: VoucherTypeKey[] = ['01', '03', '07', '08', '12'];
 
 interface VoucherSeriesSetupStepProps {
   readOnly?: boolean;
+  wizardMode?: boolean;
+  onChanged?: () => void;
 }
 
-export function VoucherSeriesSetupStep({ readOnly = false }: VoucherSeriesSetupStepProps) {
+export function VoucherSeriesSetupStep({
+  readOnly = false,
+  wizardMode = false,
+  onChanged,
+}: VoucherSeriesSetupStepProps) {
   const queryClient = useQueryClient();
 
-  const [voucherType, setVoucherType] = useState<VoucherTypeKey>('01');
-  const [seriesCode, setSeriesCode] = useState('F001');
+  const [voucherType, setVoucherType] = useState<VoucherTypeKey>(wizardMode ? '03' : '01');
+  const [seriesCode, setSeriesCode] = useState(wizardMode ? 'B001' : 'F001');
   const [numberingMode, setNumberingMode] = useState<NumberingModeKey>('auto');
   const [lastUsedInput, setLastUsedInput] = useState('0');
   const [validFrom, setValidFrom] = useState(() => businessDate());
@@ -86,7 +92,11 @@ export function VoucherSeriesSetupStep({ readOnly = false }: VoucherSeriesSetupS
       });
       setExternalSystem('');
       setLastUsedInput('0');
-      await queryClient.invalidateQueries({ queryKey: ['config'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['config'] }),
+        queryClient.invalidateQueries({ queryKey: ['setup', 'status'] }),
+      ]);
+      onChanged?.();
     },
     onError: (err) => {
       setFormMessage({
@@ -103,7 +113,11 @@ export function VoucherSeriesSetupStep({ readOnly = false }: VoucherSeriesSetupS
       setActionError(null);
       setAdjustingSeries(null);
       setAdjustReason('');
-      await queryClient.invalidateQueries({ queryKey: ['config'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['config'] }),
+        queryClient.invalidateQueries({ queryKey: ['setup', 'status'] }),
+      ]);
+      onChanged?.();
     },
     onError: (err) => {
       setActionError(err instanceof Error ? err.message : 'No pudimos actualizar la serie.');
@@ -117,7 +131,11 @@ export function VoucherSeriesSetupStep({ readOnly = false }: VoucherSeriesSetupS
       setActionError(null);
       setClosingSeries(null);
       setCloseReason('');
-      await queryClient.invalidateQueries({ queryKey: ['config'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['config'] }),
+        queryClient.invalidateQueries({ queryKey: ['setup', 'status'] }),
+      ]);
+      onChanged?.();
     },
     onError: (err) => {
       setActionError(err instanceof Error ? err.message : 'No pudimos cerrar la serie.');
@@ -217,6 +235,58 @@ export function VoucherSeriesSetupStep({ readOnly = false }: VoucherSeriesSetupS
 
   return (
     <div className="space-y-6">
+      {!readOnly && wizardMode ? (
+        <Card className="space-y-4 border-primary/30 bg-primary/5">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-lg">{UI_COPY.setupWizard.voucherQuestionTitle}</CardTitle>
+            <CardDescription>{UI_COPY.setupWizard.voucherQuestionHint}</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              data-testid="wizard-voucher-mode-auto"
+              onClick={() => setNumberingMode('auto')}
+              className={`flex min-h-12 cursor-pointer flex-col items-start justify-center rounded-xl border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                numberingMode === 'auto'
+                  ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                  : 'border-border bg-card text-foreground hover:bg-muted'
+              }`}
+            >
+              <span className="text-base font-bold">{UI_COPY.setupWizard.voucherOptionAuto}</span>
+              <span
+                className={`text-xs ${
+                  numberingMode === 'auto' ? 'text-primary-foreground/90' : 'text-muted-foreground'
+                }`}
+              >
+                {NUMBERING_MODE_LABELS.auto}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="wizard-voucher-mode-manual"
+              onClick={() => setNumberingMode('manual')}
+              className={`flex min-h-12 cursor-pointer flex-col items-start justify-center rounded-xl border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                numberingMode === 'manual'
+                  ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                  : 'border-border bg-card text-foreground hover:bg-muted'
+              }`}
+            >
+              <span className="text-base font-bold">{UI_COPY.setupWizard.voucherOptionManual}</span>
+              <span
+                className={`text-xs ${
+                  numberingMode === 'manual'
+                    ? 'text-primary-foreground/90'
+                    : 'text-muted-foreground'
+                }`}
+              >
+                {NUMBERING_MODE_LABELS.manual}
+              </span>
+            </button>
+          </CardContent>
+        </Card>
+      ) : null}
+
       {!readOnly ? (
         <Card className="space-y-5">
           <CardHeader>

@@ -92,6 +92,14 @@ export function AppShell({ children }: AppShellProps) {
     }
   }, [meQuery.error, router]);
 
+  const me = meQuery.data;
+
+  useEffect(() => {
+    if (me && !me.isSetupComplete && me.role === 'admin' && !pathname.startsWith('/asistente')) {
+      router.replace('/asistente');
+    }
+  }, [me, pathname, router]);
+
   async function handleLogout() {
     setIsLoggingOut(true);
     try {
@@ -132,8 +140,21 @@ export function AppShell({ children }: AppShellProps) {
     );
   }
 
-  const me = meQuery.data;
   if (!me) return null;
+
+  const isWizardRoute = pathname.startsWith('/asistente');
+  const setupPending = !me.isSetupComplete;
+
+  if (setupPending && me.role === 'admin' && !isWizardRoute) {
+    return (
+      <main className="mx-auto flex min-h-screen w-full max-w-4xl flex-col justify-center px-4 py-8">
+        <Card className="space-y-3" aria-busy="true">
+          <div className="h-5 w-44 animate-pulse rounded bg-muted" />
+          <p className="text-base text-muted-foreground">{UI_COPY.home.loadingProfile}</p>
+        </Card>
+      </main>
+    );
+  }
 
   const showConfigLink = canAccessConfig(me.role);
   const showMovementsLink = canAccessMovements(me.role);
@@ -165,7 +186,7 @@ export function AppShell({ children }: AppShellProps) {
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:py-3">
           <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-start sm:gap-3">
             <Link
-              href={homeHref}
+              href={setupPending ? '/asistente' : homeHref}
               className="inline-flex min-h-11 items-center gap-2.5 rounded-lg px-2 py-1 text-base font-bold tracking-tight text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring sm:text-lg"
             >
               <span className="inline-flex size-8 items-center justify-center rounded-md bg-primary/10 text-primary">
@@ -173,13 +194,13 @@ export function AppShell({ children }: AppShellProps) {
               </span>
               <span>{UI_COPY.appName}</span>
             </Link>
-            {!isHome ? (
+            {!isHome || setupPending ? (
               <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 <span className="font-semibold text-foreground">{me.organizationName}</span>
                 <Badge variant="info">{ROLE_LABELS[me.role]}</Badge>
               </div>
             ) : null}
-            {isSellerHomeMobileCompact ? (
+            {isSellerHomeMobileCompact && !setupPending ? (
               <Button
                 variant="outline"
                 onClick={handleLogout}
@@ -194,168 +215,170 @@ export function AppShell({ children }: AppShellProps) {
 
           <div
             className={`flex-wrap items-center gap-2 sm:justify-end ${
-              isSellerHomeMobileCompact ? 'hidden sm:flex' : 'flex'
+              isSellerHomeMobileCompact && !setupPending ? 'hidden sm:flex' : 'flex'
             }`}
           >
-            <nav aria-label="Navegación principal" className="flex flex-wrap items-center gap-2">
-              <Link
-                href={homeHref}
-                className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
-                  isHome
-                    ? 'border-primary bg-primary text-primary-foreground shadow-xs'
-                    : 'border-border bg-card text-foreground hover:bg-muted'
-                }`}
-              >
-                <Home className="h-4 w-4" aria-hidden="true" />
-                <span>{homeLabel}</span>
-              </Link>
-
-              {showCollectLink ? (
+            {!setupPending ? (
+              <nav aria-label="Navegación principal" className="flex flex-wrap items-center gap-2">
                 <Link
-                  href="/cobrar"
+                  href={homeHref}
                   className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
-                    isCollect
+                    isHome
                       ? 'border-primary bg-primary text-primary-foreground shadow-xs'
                       : 'border-border bg-card text-foreground hover:bg-muted'
                   }`}
                 >
-                  <Banknote className="h-4 w-4" aria-hidden="true" />
-                  <span>{UI_COPY.nav.collect}</span>
+                  <Home className="h-4 w-4" aria-hidden="true" />
+                  <span>{homeLabel}</span>
                 </Link>
-              ) : null}
 
-              <Link
-                href="/por-cobrar"
-                className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
-                  isReceivables
-                    ? 'border-primary bg-primary text-primary-foreground shadow-xs'
-                    : 'border-border bg-card text-foreground hover:bg-muted'
-                }`}
-              >
-                <CalendarClock className="h-4 w-4" aria-hidden="true" />
-                <span>{UI_COPY.nav.receivables}</span>
-              </Link>
+                {showCollectLink ? (
+                  <Link
+                    href="/cobrar"
+                    className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                      isCollect
+                        ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                        : 'border-border bg-card text-foreground hover:bg-muted'
+                    }`}
+                  >
+                    <Banknote className="h-4 w-4" aria-hidden="true" />
+                    <span>{UI_COPY.nav.collect}</span>
+                  </Link>
+                ) : null}
 
-              {showPayablesLink ? (
                 <Link
-                  href="/por-pagar"
+                  href="/por-cobrar"
                   className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
-                    isPayables
+                    isReceivables
                       ? 'border-primary bg-primary text-primary-foreground shadow-xs'
                       : 'border-border bg-card text-foreground hover:bg-muted'
                   }`}
                 >
-                  <CreditCard className="h-4 w-4" aria-hidden="true" />
-                  <span>{UI_COPY.nav.payables}</span>
+                  <CalendarClock className="h-4 w-4" aria-hidden="true" />
+                  <span>{UI_COPY.nav.receivables}</span>
                 </Link>
-              ) : null}
 
-              <Link
-                href="/ventas"
-                className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
-                  isSales
-                    ? 'border-primary bg-primary text-primary-foreground shadow-xs'
-                    : 'border-border bg-card text-foreground hover:bg-muted'
-                }`}
-              >
-                <ReceiptText className="h-4 w-4" aria-hidden="true" />
-                <span>{UI_COPY.nav.sales}</span>
-              </Link>
+                {showPayablesLink ? (
+                  <Link
+                    href="/por-pagar"
+                    className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                      isPayables
+                        ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                        : 'border-border bg-card text-foreground hover:bg-muted'
+                    }`}
+                  >
+                    <CreditCard className="h-4 w-4" aria-hidden="true" />
+                    <span>{UI_COPY.nav.payables}</span>
+                  </Link>
+                ) : null}
 
-              {showPurchasesLink ? (
                 <Link
-                  href="/compras"
+                  href="/ventas"
                   className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
-                    isPurchases
+                    isSales
                       ? 'border-primary bg-primary text-primary-foreground shadow-xs'
                       : 'border-border bg-card text-foreground hover:bg-muted'
                   }`}
                 >
-                  <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-                  <span>{UI_COPY.nav.purchases}</span>
+                  <ReceiptText className="h-4 w-4" aria-hidden="true" />
+                  <span>{UI_COPY.nav.sales}</span>
                 </Link>
-              ) : null}
 
-              <Link
-                href="/clientes"
-                className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
-                  isCustomers
-                    ? 'border-primary bg-primary text-primary-foreground shadow-xs'
-                    : 'border-border bg-card text-foreground hover:bg-muted'
-                }`}
-              >
-                <Users className="h-4 w-4" aria-hidden="true" />
-                <span>{UI_COPY.nav.customers}</span>
-              </Link>
+                {showPurchasesLink ? (
+                  <Link
+                    href="/compras"
+                    className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                      isPurchases
+                        ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                        : 'border-border bg-card text-foreground hover:bg-muted'
+                    }`}
+                  >
+                    <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                    <span>{UI_COPY.nav.purchases}</span>
+                  </Link>
+                ) : null}
 
-              <Link
-                href="/proveedores"
-                className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
-                  isSuppliers
-                    ? 'border-primary bg-primary text-primary-foreground shadow-xs'
-                    : 'border-border bg-card text-foreground hover:bg-muted'
-                }`}
-              >
-                <Truck className="h-4 w-4" aria-hidden="true" />
-                <span>{UI_COPY.nav.suppliers}</span>
-              </Link>
-
-              {showMovementsLink ? (
                 <Link
-                  href="/movimientos"
+                  href="/clientes"
                   className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
-                    isMovements
+                    isCustomers
                       ? 'border-primary bg-primary text-primary-foreground shadow-xs'
                       : 'border-border bg-card text-foreground hover:bg-muted'
                   }`}
                 >
-                  <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
-                  <span>{UI_COPY.nav.movements}</span>
+                  <Users className="h-4 w-4" aria-hidden="true" />
+                  <span>{UI_COPY.nav.customers}</span>
                 </Link>
-              ) : null}
 
-              {showCashLink ? (
                 <Link
-                  href="/caja"
+                  href="/proveedores"
                   className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
-                    isCash
+                    isSuppliers
                       ? 'border-primary bg-primary text-primary-foreground shadow-xs'
                       : 'border-border bg-card text-foreground hover:bg-muted'
                   }`}
                 >
-                  <Wallet className="h-4 w-4" aria-hidden="true" />
-                  <span>{UI_COPY.nav.cashBox}</span>
+                  <Truck className="h-4 w-4" aria-hidden="true" />
+                  <span>{UI_COPY.nav.suppliers}</span>
                 </Link>
-              ) : null}
 
-              {showReportsLink ? (
-                <Link
-                  href="/reportes"
-                  className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
-                    isReports
-                      ? 'border-primary bg-primary text-primary-foreground shadow-xs'
-                      : 'border-border bg-card text-foreground hover:bg-muted'
-                  }`}
-                >
-                  <FileBarChart2 className="h-4 w-4" aria-hidden="true" />
-                  <span>{UI_COPY.nav.reports}</span>
-                </Link>
-              ) : null}
+                {showMovementsLink ? (
+                  <Link
+                    href="/movimientos"
+                    className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                      isMovements
+                        ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                        : 'border-border bg-card text-foreground hover:bg-muted'
+                    }`}
+                  >
+                    <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
+                    <span>{UI_COPY.nav.movements}</span>
+                  </Link>
+                ) : null}
 
-              {showConfigLink ? (
-                <Link
-                  href="/configuracion"
-                  className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
-                    isConfig
-                      ? 'border-primary bg-primary text-primary-foreground shadow-xs'
-                      : 'border-border bg-card text-foreground hover:bg-muted'
-                  }`}
-                >
-                  <Settings className="h-4 w-4" aria-hidden="true" />
-                  <span>{UI_COPY.nav.config}</span>
-                </Link>
-              ) : null}
-            </nav>
+                {showCashLink ? (
+                  <Link
+                    href="/caja"
+                    className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                      isCash
+                        ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                        : 'border-border bg-card text-foreground hover:bg-muted'
+                    }`}
+                  >
+                    <Wallet className="h-4 w-4" aria-hidden="true" />
+                    <span>{UI_COPY.nav.cashBox}</span>
+                  </Link>
+                ) : null}
+
+                {showReportsLink ? (
+                  <Link
+                    href="/reportes"
+                    className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                      isReports
+                        ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                        : 'border-border bg-card text-foreground hover:bg-muted'
+                    }`}
+                  >
+                    <FileBarChart2 className="h-4 w-4" aria-hidden="true" />
+                    <span>{UI_COPY.nav.reports}</span>
+                  </Link>
+                ) : null}
+
+                {showConfigLink ? (
+                  <Link
+                    href="/configuracion"
+                    className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                      isConfig
+                        ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                        : 'border-border bg-card text-foreground hover:bg-muted'
+                    }`}
+                  >
+                    <Settings className="h-4 w-4" aria-hidden="true" />
+                    <span>{UI_COPY.nav.config}</span>
+                  </Link>
+                ) : null}
+              </nav>
+            ) : null}
 
             <Button
               variant="outline"
@@ -370,7 +393,25 @@ export function AppShell({ children }: AppShellProps) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:py-8">{children(me)}</main>
+      <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:py-8">
+        {setupPending && me.role !== 'admin' ? (
+          <Card data-testid="setup-pending-waiting" className="mx-auto max-w-xl space-y-4 p-6">
+            <div className="space-y-2">
+              <h1 className="text-xl font-bold text-foreground">
+                {UI_COPY.setupWizard.waitingTitle}
+              </h1>
+              <p className="text-sm text-muted-foreground">
+                {UI_COPY.setupWizard.waitingDescription}
+              </p>
+            </div>
+            <Button type="button" variant="outline" onClick={() => meQuery.refetch()}>
+              <span>{UI_COPY.setupWizard.waitingRetryButton}</span>
+            </Button>
+          </Card>
+        ) : (
+          children(me)
+        )}
+      </main>
     </div>
   );
 }

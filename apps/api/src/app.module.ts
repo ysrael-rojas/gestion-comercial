@@ -17,6 +17,7 @@ import { PaymentsModule } from './payments/payments.module.js';
 import { PurchasesModule } from './purchases/purchases.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { SalesModule } from './sales/sales.module.js';
+import { SetupModule } from './setup/setup.module.js';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { SalesModule } from './sales/sales.module.js';
     ObligationsModule,
     CashSessionsModule,
     ReportsModule,
+    SetupModule,
     AuthModule.forRootAsync({
       inject: [DatabaseService],
       useFactory: (database: DatabaseService) => ({

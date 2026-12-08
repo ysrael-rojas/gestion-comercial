@@ -568,7 +568,7 @@ export function CollectSaleFlow({ me }: { me: MeResponse }) {
   if (!setup.hasActiveCashBox || !setup.hasActiveBoletaSeries) {
     const isAdmin = me.role === 'admin';
     return (
-      <Card className="mx-auto max-w-xl space-y-4">
+      <Card data-testid="collect-missing-setup" className="mx-auto max-w-xl space-y-4">
         <h1 className="text-xl font-bold text-foreground">{copy.missingSetupTitle}</h1>
         {!setup.hasActiveCashBox ? (
           <Alert tone="warning">{copy.missingCashBoxMessage}</Alert>
@@ -581,6 +581,7 @@ export function CollectSaleFlow({ me }: { me: MeResponse }) {
             {!setup.hasActiveCashBox ? (
               <Link
                 href="/configuracion/cuentas"
+                data-testid="missing-cash-box-cta"
                 className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-xs hover:bg-primary/90"
               >
                 <span>{copy.goToAccountsButton}</span>
@@ -589,6 +590,7 @@ export function CollectSaleFlow({ me }: { me: MeResponse }) {
             {!setup.hasActiveBoletaSeries ? (
               <Link
                 href="/configuracion/comprobantes"
+                data-testid="missing-series-cta"
                 className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground hover:bg-muted"
               >
                 <span>{copy.goToVouchersButton}</span>

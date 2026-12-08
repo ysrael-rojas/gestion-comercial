@@ -2,6 +2,7 @@ import {
   type AppAbility,
   type AppRole,
   defineAbilityFor,
+  isDisabledMemberRole,
   mapMemberRoleToAppRole,
   type RequestWithAbility,
 } from '@gestion-comercial/auth';
@@ -71,6 +72,12 @@ export class TenantContextService {
     const organizationId = await resolveOrganizationId(this.database.db, authOrgId);
     if (!organizationId) {
       throw new ForbiddenException('La empresa seleccionada no está activa.');
+    }
+
+    if (isDisabledMemberRole(memberRole)) {
+      throw new ForbiddenException(
+        'Tu acceso a esta empresa fue desactivado. Consulta con el administrador.',
+      );
     }
 
     const role = mapMemberRoleToAppRole(memberRole);

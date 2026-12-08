@@ -8,12 +8,14 @@ import {
   type CloseVoucherSeriesData,
   type CollectSaleData,
   type CollectSaleResponse,
+  type CompleteSetupResponse,
   type CreateAccountData,
   type CreateCounterpartyData,
   type CreateCreditSaleData,
   type CreateCreditSaleResponse,
   type CreateLedgerEntryData,
   type CreateLegalThresholdData,
+  type CreateOrganizationUserData,
   type CreatePaymentData,
   type CreatePaymentResponse,
   type CreatePurchaseData,
@@ -28,11 +30,13 @@ import {
   closeCashSession,
   closeVoucherSeries,
   collectSale,
+  completeSetup,
   createAccount,
   createCounterparty,
   createCreditSale,
   createLedgerEntry,
   createLegalThreshold,
+  createOrganizationUser,
   createPayment,
   createPurchase,
   createSale,
@@ -53,6 +57,7 @@ import {
   type GetSaleFormContextResponse,
   type GetSaleResponse,
   type GetSellerTodayResponse,
+  type GetSetupStatusResponse,
   getCounterparty,
   getCurrentCashSession,
   getDashboardToday,
@@ -67,6 +72,7 @@ import {
   getSale,
   getSaleFormContext,
   getSellerToday,
+  getSetupStatus,
   type ListAccountsResponse,
   type ListCashSessionsResponse,
   type ListConfigAuditLogResponse,
@@ -77,6 +83,7 @@ import {
   type ListLegalThresholdsResponse,
   type ListObligationsData,
   type ListObligationsResponse,
+  type ListOrganizationUsersResponse,
   type ListPaymentsResponse,
   type ListPurchasesResponse,
   type ListSalesResponse,
@@ -90,6 +97,7 @@ import {
   listLedgerEntries,
   listLegalThresholds,
   listObligations,
+  listOrganizationUsers,
   listPayments,
   listPurchases,
   listSales,
@@ -114,11 +122,13 @@ import {
   type UpdateAccountData,
   type UpdateCounterpartyData,
   type UpdateOrganizationConfigData,
+  type UpdateOrganizationUserData,
   type UpdatePaymentMethodsConfigData,
   type UpdateVoucherSeriesData,
   updateAccount,
   updateCounterparty,
   updateOrganizationConfig,
+  updateOrganizationUser,
   updatePaymentMethodsConfig,
   updateVoucherSeries,
   type VoidGapSaleData,
@@ -794,4 +804,34 @@ export async function downloadReportJobFile(
   const fileName = match?.[1] ?? fallbackFileName;
   const blob = await response.blob();
   return { blob, fileName };
+}
+
+export type SetupStatusResponse = GetSetupStatusResponse;
+export type CompleteSetupResult = CompleteSetupResponse;
+export type OrganizationUser = ListOrganizationUsersResponse['items'][number];
+export type ListOrganizationUsersResult = ListOrganizationUsersResponse;
+
+export async function fetchSetupStatus(): Promise<SetupStatusResponse> {
+  return unwrap(await getSetupStatus({ client }));
+}
+
+export async function completeSetupWizard(): Promise<CompleteSetupResult> {
+  return unwrap(await completeSetup({ client }));
+}
+
+export async function fetchOrganizationUsers(): Promise<ListOrganizationUsersResult> {
+  return unwrap(await listOrganizationUsers({ client }));
+}
+
+export async function createOrganizationUserItem(
+  body: CreateOrganizationUserData['body'],
+): Promise<OrganizationUser> {
+  return unwrap(await createOrganizationUser({ client, body }));
+}
+
+export async function updateOrganizationUserItem(
+  id: string,
+  body: UpdateOrganizationUserData['body'],
+): Promise<OrganizationUser> {
+  return unwrap(await updateOrganizationUser({ client, path: { id }, body }));
 }

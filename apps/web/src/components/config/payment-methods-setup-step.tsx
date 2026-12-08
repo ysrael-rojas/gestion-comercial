@@ -98,6 +98,7 @@ export function PaymentMethodsSetupStep({
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['config', 'payment-methods'] }),
         queryClient.invalidateQueries({ queryKey: ['config', 'audit-log'] }),
+        queryClient.invalidateQueries({ queryKey: ['setup', 'status'] }),
       ]);
       onSaved?.();
     },

@@ -2,7 +2,7 @@
 
 import { client } from './client.gen.js';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.js';
-import type { CheckPurchaseNumberData, CheckPurchaseNumberErrors, CheckPurchaseNumberResponses, CheckSaleNumberData, CheckSaleNumberErrors, CheckSaleNumberResponses, CloseCashSessionData, CloseCashSessionErrors, CloseCashSessionResponses, CloseVoucherSeriesData, CloseVoucherSeriesErrors, CloseVoucherSeriesResponses, CollectSaleData, CollectSaleErrors, CollectSaleResponses, CreateAccountData, CreateAccountErrors, CreateAccountResponses, CreateCounterpartyData, CreateCounterpartyErrors, CreateCounterpartyResponses, CreateCreditSaleData, CreateCreditSaleErrors, CreateCreditSaleResponses, CreateLedgerEntryData, CreateLedgerEntryErrors, CreateLedgerEntryResponses, CreateLegalThresholdData, CreateLegalThresholdErrors, CreateLegalThresholdResponses, CreatePaymentData, CreatePaymentErrors, CreatePaymentResponses, CreatePurchaseData, CreatePurchaseErrors, CreatePurchaseResponses, CreateSaleData, CreateSaleErrors, CreateSaleResponses, CreateTaxRateData, CreateTaxRateErrors, CreateTaxRateResponses, CreateVoucherSeriesData, CreateVoucherSeriesErrors, CreateVoucherSeriesResponses, DownloadReportJobData, DownloadReportJobErrors, DownloadReportJobResponses, GetCounterpartyData, GetCounterpartyErrors, GetCounterpartyResponses, GetCurrentCashSessionData, GetCurrentCashSessionErrors, GetCurrentCashSessionResponses, GetDashboardTodayData, GetDashboardTodayErrors, GetDashboardTodayResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetOrganizationConfigData, GetOrganizationConfigErrors, GetOrganizationConfigResponses, GetPaymentMethodsConfigData, GetPaymentMethodsConfigErrors, GetPaymentMethodsConfigResponses, GetPurchaseData, GetPurchaseErrors, GetPurchaseFormContextData, GetPurchaseFormContextErrors, GetPurchaseFormContextResponses, GetPurchaseResponses, GetReportData, GetReportErrors, GetReportJobStatusData, GetReportJobStatusErrors, GetReportJobStatusResponses, GetReportResponses, GetSaleData, GetSaleErrors, GetSaleFormContextData, GetSaleFormContextErrors, GetSaleFormContextResponses, GetSaleResponses, GetSellerTodayData, GetSellerTodayErrors, GetSellerTodayResponses, ListAccountsData, ListAccountsErrors, ListAccountsResponses, ListCashSessionsData, ListCashSessionsErrors, ListCashSessionsResponses, ListConfigAuditLogData, ListConfigAuditLogErrors, ListConfigAuditLogResponses, ListCounterpartiesData, ListCounterpartiesErrors, ListCounterpartiesResponses, ListDashboardMovementsData, ListDashboardMovementsErrors, ListDashboardMovementsResponses, ListLedgerEntriesData, ListLedgerEntriesErrors, ListLedgerEntriesResponses, ListLegalThresholdsData, ListLegalThresholdsErrors, ListLegalThresholdsResponses, ListObligationsData, ListObligationsErrors, ListObligationsResponses, ListPaymentsData, ListPaymentsErrors, ListPaymentsResponses, ListPurchasesData, ListPurchasesErrors, ListPurchasesResponses, ListSalesData, ListSalesErrors, ListSalesResponses, ListSupplierPurchaseSeriesData, ListSupplierPurchaseSeriesErrors, ListSupplierPurchaseSeriesResponses, ListTaxRatesData, ListTaxRatesErrors, ListTaxRatesResponses, ListVoucherSeriesData, ListVoucherSeriesErrors, ListVoucherSeriesResponses, OpenCashSessionData, OpenCashSessionErrors, OpenCashSessionResponses, PayObligationData, PayObligationErrors, PayObligationResponses, PayPurchaseData, PayPurchaseErrors, PayPurchaseResponses, ReversePaymentData, ReversePaymentErrors, ReversePaymentResponses, RevertConfigAuditLogData, RevertConfigAuditLogErrors, RevertConfigAuditLogResponses, StartReportExportData, StartReportExportErrors, StartReportExportResponses, UpdateAccountData, UpdateAccountErrors, UpdateAccountResponses, UpdateCounterpartyData, UpdateCounterpartyErrors, UpdateCounterpartyResponses, UpdateOrganizationConfigData, UpdateOrganizationConfigErrors, UpdateOrganizationConfigResponses, UpdatePaymentMethodsConfigData, UpdatePaymentMethodsConfigErrors, UpdatePaymentMethodsConfigResponses, UpdateVoucherSeriesData, UpdateVoucherSeriesErrors, UpdateVoucherSeriesResponses, VoidGapSaleData, VoidGapSaleErrors, VoidGapSaleResponses, VoidPurchaseData, VoidPurchaseErrors, VoidPurchaseResponses, VoidSaleData, VoidSaleErrors, VoidSaleResponses } from './types.gen.js';
+import type { CheckPurchaseNumberData, CheckPurchaseNumberErrors, CheckPurchaseNumberResponses, CheckSaleNumberData, CheckSaleNumberErrors, CheckSaleNumberResponses, CloseCashSessionData, CloseCashSessionErrors, CloseCashSessionResponses, CloseVoucherSeriesData, CloseVoucherSeriesErrors, CloseVoucherSeriesResponses, CollectSaleData, CollectSaleErrors, CollectSaleResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, CreateAccountData, CreateAccountErrors, CreateAccountResponses, CreateCounterpartyData, CreateCounterpartyErrors, CreateCounterpartyResponses, CreateCreditSaleData, CreateCreditSaleErrors, CreateCreditSaleResponses, CreateLedgerEntryData, CreateLedgerEntryErrors, CreateLedgerEntryResponses, CreateLegalThresholdData, CreateLegalThresholdErrors, CreateLegalThresholdResponses, CreateOrganizationUserData, CreateOrganizationUserErrors, CreateOrganizationUserResponses, CreatePaymentData, CreatePaymentErrors, CreatePaymentResponses, CreatePurchaseData, CreatePurchaseErrors, CreatePurchaseResponses, CreateSaleData, CreateSaleErrors, CreateSaleResponses, CreateTaxRateData, CreateTaxRateErrors, CreateTaxRateResponses, CreateVoucherSeriesData, CreateVoucherSeriesErrors, CreateVoucherSeriesResponses, DownloadReportJobData, DownloadReportJobErrors, DownloadReportJobResponses, GetCounterpartyData, GetCounterpartyErrors, GetCounterpartyResponses, GetCurrentCashSessionData, GetCurrentCashSessionErrors, GetCurrentCashSessionResponses, GetDashboardTodayData, GetDashboardTodayErrors, GetDashboardTodayResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetOrganizationConfigData, GetOrganizationConfigErrors, GetOrganizationConfigResponses, GetPaymentMethodsConfigData, GetPaymentMethodsConfigErrors, GetPaymentMethodsConfigResponses, GetPurchaseData, GetPurchaseErrors, GetPurchaseFormContextData, GetPurchaseFormContextErrors, GetPurchaseFormContextResponses, GetPurchaseResponses, GetReportData, GetReportErrors, GetReportJobStatusData, GetReportJobStatusErrors, GetReportJobStatusResponses, GetReportResponses, GetSaleData, GetSaleErrors, GetSaleFormContextData, GetSaleFormContextErrors, GetSaleFormContextResponses, GetSaleResponses, GetSellerTodayData, GetSellerTodayErrors, GetSellerTodayResponses, GetSetupStatusData, GetSetupStatusErrors, GetSetupStatusResponses, ListAccountsData, ListAccountsErrors, ListAccountsResponses, ListCashSessionsData, ListCashSessionsErrors, ListCashSessionsResponses, ListConfigAuditLogData, ListConfigAuditLogErrors, ListConfigAuditLogResponses, ListCounterpartiesData, ListCounterpartiesErrors, ListCounterpartiesResponses, ListDashboardMovementsData, ListDashboardMovementsErrors, ListDashboardMovementsResponses, ListLedgerEntriesData, ListLedgerEntriesErrors, ListLedgerEntriesResponses, ListLegalThresholdsData, ListLegalThresholdsErrors, ListLegalThresholdsResponses, ListObligationsData, ListObligationsErrors, ListObligationsResponses, ListOrganizationUsersData, ListOrganizationUsersErrors, ListOrganizationUsersResponses, ListPaymentsData, ListPaymentsErrors, ListPaymentsResponses, ListPurchasesData, ListPurchasesErrors, ListPurchasesResponses, ListSalesData, ListSalesErrors, ListSalesResponses, ListSupplierPurchaseSeriesData, ListSupplierPurchaseSeriesErrors, ListSupplierPurchaseSeriesResponses, ListTaxRatesData, ListTaxRatesErrors, ListTaxRatesResponses, ListVoucherSeriesData, ListVoucherSeriesErrors, ListVoucherSeriesResponses, OpenCashSessionData, OpenCashSessionErrors, OpenCashSessionResponses, PayObligationData, PayObligationErrors, PayObligationResponses, PayPurchaseData, PayPurchaseErrors, PayPurchaseResponses, ReversePaymentData, ReversePaymentErrors, ReversePaymentResponses, RevertConfigAuditLogData, RevertConfigAuditLogErrors, RevertConfigAuditLogResponses, StartReportExportData, StartReportExportErrors, StartReportExportResponses, UpdateAccountData, UpdateAccountErrors, UpdateAccountResponses, UpdateCounterpartyData, UpdateCounterpartyErrors, UpdateCounterpartyResponses, UpdateOrganizationConfigData, UpdateOrganizationConfigErrors, UpdateOrganizationConfigResponses, UpdateOrganizationUserData, UpdateOrganizationUserErrors, UpdateOrganizationUserResponses, UpdatePaymentMethodsConfigData, UpdatePaymentMethodsConfigErrors, UpdatePaymentMethodsConfigResponses, UpdateVoucherSeriesData, UpdateVoucherSeriesErrors, UpdateVoucherSeriesResponses, VoidGapSaleData, VoidGapSaleErrors, VoidGapSaleResponses, VoidPurchaseData, VoidPurchaseErrors, VoidPurchaseResponses, VoidSaleData, VoidSaleErrors, VoidSaleResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -870,4 +870,77 @@ export const downloadReportJob = <ThrowOnError extends boolean = false>(options:
         }, { scheme: 'bearer', type: 'http' }],
     url: '/api/v1/reports/jobs/{jobId}/download',
     ...options
+});
+
+/**
+ * Obtener el estado de los 5 pasos del asistente de primera vez
+ */
+export const getSetupStatus = <ThrowOnError extends boolean = false>(options?: Options<GetSetupStatusData, ThrowOnError>): RequestResult<GetSetupStatusResponses, GetSetupStatusErrors, ThrowOnError> => (options?.client ?? client).get<GetSetupStatusResponses, GetSetupStatusErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/setup/status',
+    ...options
+});
+
+/**
+ * Validar requisitos mínimos y marcar la empresa como configurada (is_setup_complete = true)
+ */
+export const completeSetup = <ThrowOnError extends boolean = false>(options?: Options<CompleteSetupData, ThrowOnError>): RequestResult<CompleteSetupResponses, CompleteSetupErrors, ThrowOnError> => (options?.client ?? client).post<CompleteSetupResponses, CompleteSetupErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/setup/complete',
+    ...options
+});
+
+/**
+ * Listar los usuarios y perfiles asignados en la empresa activa
+ */
+export const listOrganizationUsers = <ThrowOnError extends boolean = false>(options?: Options<ListOrganizationUsersData, ThrowOnError>): RequestResult<ListOrganizationUsersResponses, ListOrganizationUsersErrors, ThrowOnError> => (options?.client ?? client).get<ListOrganizationUsersResponses, ListOrganizationUsersErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/config/users',
+    ...options
+});
+
+/**
+ * Crear un usuario y asignarlo a la empresa con uno de los 4 perfiles fijos
+ */
+export const createOrganizationUser = <ThrowOnError extends boolean = false>(options: Options<CreateOrganizationUserData, ThrowOnError>): RequestResult<CreateOrganizationUserResponses, CreateOrganizationUserErrors, ThrowOnError> => (options.client ?? client).post<CreateOrganizationUserResponses, CreateOrganizationUserErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/config/users',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Cambiar el perfil o activar/desactivar el acceso de un miembro de la empresa
+ */
+export const updateOrganizationUser = <ThrowOnError extends boolean = false>(options: Options<UpdateOrganizationUserData, ThrowOnError>): RequestResult<UpdateOrganizationUserResponses, UpdateOrganizationUserErrors, ThrowOnError> => (options.client ?? client).patch<UpdateOrganizationUserResponses, UpdateOrganizationUserErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/config/users/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });

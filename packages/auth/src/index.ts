@@ -12,4 +12,14 @@ export {
   type RequestWithAbility,
   type RequiredAbilityRule,
 } from './guards.js';
-export { APP_ROLES, type AppRole, isAppRole, mapMemberRoleToAppRole } from './roles.js';
+export {
+  APP_ROLES,
+  type AppRole,
+  DISABLED_MEMBER_ROLE_PREFIX,
+  encodeMemberRole,
+  isAppRole,
+  isDisabledMemberRole,
+  mapMemberRoleToAppRole,
+  type ParsedMemberRole,
+  parseMemberRole,
+} from './roles.js';

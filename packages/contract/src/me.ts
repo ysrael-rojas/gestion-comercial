@@ -9,6 +9,7 @@ export const MeResponseSchema = z.object({
   organizationId: z.string().uuid(),
   organizationName: z.string(),
   role: AppRoleSchema,
+  isSetupComplete: z.boolean(),
 });
 
 export type MeResponse = z.infer<typeof MeResponseSchema>;
