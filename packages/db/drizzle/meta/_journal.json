@@ -134,6 +134,13 @@
       "when": 1797321984890,
       "tag": "0018_slice13_payment_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797373059082,
+      "tag": "0019_slice14_batch_payments",
+      "breakpoints": true
     }
   ]
 }

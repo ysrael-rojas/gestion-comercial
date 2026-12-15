@@ -128,6 +128,7 @@ export const PaymentSchema = z.object({
   kind: PaymentKindSchema,
   saleId: z.string().uuid().nullable(),
   purchaseId: z.string().uuid().nullable(),
+  counterpartyId: z.string().uuid().nullable().optional(),
   receiptId: z.string().uuid().nullable(),
   receiptNumber: z.string().nullable(),
   accountId: z.string().uuid(),

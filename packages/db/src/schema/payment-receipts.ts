@@ -14,6 +14,7 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { counterparties } from './counterparties.js';
 import { organizations } from './organizations.js';
 import { paymentDirectionEnum } from './payment-enums.js';
 import { purchases } from './purchases.js';
@@ -33,6 +34,7 @@ export const paymentReceipts = pgTable(
     direction: paymentDirectionEnum('direction').notNull(),
     saleId: uuid('sale_id').references(() => sales.id),
     purchaseId: uuid('purchase_id').references(() => purchases.id),
+    counterpartyId: uuid('counterparty_id').references(() => counterparties.id),
     paymentDate: date('payment_date', { mode: 'string' }).notNull(),
     currency: char('currency', { length: 3 }).notNull().default('PEN'),
     totalAmount: numeric('total_amount', { precision: 16, scale: 2 }).notNull(),
@@ -53,6 +55,7 @@ export const paymentReceipts = pgTable(
     ),
     index('payment_receipts_org_sale_idx').on(table.organizationId, table.saleId),
     index('payment_receipts_org_purchase_idx').on(table.organizationId, table.purchaseId),
+    index('payment_receipts_org_counterparty_idx').on(table.organizationId, table.counterpartyId),
     check('payment_receipts_total_positive_check', sql`${table.totalAmount} > 0`),
     check('payment_receipts_seq_positive_check', sql`${table.sequenceNumber} >= 1`),
     check('payment_receipts_currency_check', sql`${table.currency} IN ('PEN', 'USD')`),

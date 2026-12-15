@@ -639,6 +639,12 @@ export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me:
             <DialogDescription>{copy.reverseDialogDescription}</DialogDescription>
           </DialogHeader>
 
+          {reversingPayment &&
+          reversingPayment.saleId === null &&
+          reversingPayment.purchaseId === null ? (
+            <Alert tone="warning">{UI_COPY.batchPayment.reverseMultiVoucherWarning}</Alert>
+          ) : null}
+
           <div className="space-y-1.5">
             <Label htmlFor="reverse-purchase-reason">
               {UI_COPY.salePayments.reverseReasonLabel}

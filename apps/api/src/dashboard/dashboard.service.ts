@@ -571,6 +571,7 @@ export class DashboardService {
                 status: payments.status,
                 saleId: payments.saleId,
                 purchaseId: payments.purchaseId,
+                counterpartyId: payments.counterpartyId,
                 saleVoucherType: sales.voucherType,
                 saleSeries: sales.series,
                 saleCorrelativo: sales.correlativo,
@@ -583,6 +584,9 @@ export class DashboardService {
                 purchaseCounterpartyName: sql<
                   string | null
                 >`(SELECT COALESCE(${counterparties.tradeName}, ${counterparties.legalName}) FROM ${counterparties} WHERE ${counterparties.id} = ${purchases.supplierId})`,
+                batchCounterpartyName: sql<
+                  string | null
+                >`(SELECT COALESCE(${counterparties.tradeName}, ${counterparties.legalName}) FROM ${counterparties} WHERE ${counterparties.id} = ${payments.counterpartyId})`,
               })
               .from(payments)
               .leftJoin(sales, eq(payments.saleId, sales.id))
@@ -657,6 +661,21 @@ export class DashboardService {
               : `${docLabel} ${docCode}`;
           summary = `${prefix} · ${supplier}`;
           href = `/compras/${linkedPayment.purchaseId}`;
+        } else if (linkedPayment?.counterpartyId && linkedPayment.batchCounterpartyName) {
+          const isRev =
+            linkedPayment.status === 'reversed' ||
+            (linkedPayment.kind === 'sale' && row.direction === 'out') ||
+            (linkedPayment.kind === 'purchase' && row.direction === 'in');
+          const prefix =
+            linkedPayment.kind === 'sale'
+              ? isRev
+                ? 'Reversión de cobro múltiple'
+                : 'Cobro múltiple'
+              : isRev
+                ? 'Reversión de pago múltiple'
+                : 'Pago múltiple';
+          summary = `${prefix} · ${linkedPayment.batchCounterpartyName}`;
+          href = linkedPayment.kind === 'sale' ? '/por-cobrar' : '/por-pagar';
         } else if (row.sourceCashSessionId) {
           href = '/caja';
           if (!summary) {

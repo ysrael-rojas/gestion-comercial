@@ -55,6 +55,8 @@ import {
 import { HealthResponseSchema } from './health.js';
 import { MeResponseSchema } from './me.js';
 import {
+  BatchPayObligationsBodySchema,
+  BatchPayObligationsResponseSchema,
   ListObligationsQuerySchema,
   ListObligationsResponseSchema,
   PayObligationBodySchema,
@@ -1178,6 +1180,36 @@ export function buildOpenApiDocument(): Record<string, unknown> {
           responses: {
             '201': jsonResponse('Abono registrado correctamente', PayObligationResponseSchema),
             '404': problemResponse('Cuota no encontrada'),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/obligations/batch-payments': {
+        post: {
+          operationId: 'batchPayObligations',
+          tags: ['Fiado y Cuotas'],
+          summary:
+            'Registrar un cobro o pago único distribuido entre múltiples comprobantes o cuotas de un mismo cliente o proveedor',
+          security: secured,
+          requestParams: {
+            header: z.object({
+              'idempotency-key': z.string().trim().min(1),
+            }),
+          },
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: BatchPayObligationsBodySchema,
+              },
+            },
+          },
+          responses: {
+            '201': jsonResponse(
+              'Pago multi-comprobante registrado correctamente',
+              BatchPayObligationsResponseSchema,
+            ),
+            '404': problemResponse('Cliente, proveedor o cuotas no encontradas'),
             ...commonErrorResponses,
           },
         },

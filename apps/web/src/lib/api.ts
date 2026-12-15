@@ -1,4 +1,7 @@
 import {
+  type BatchPayObligationsData,
+  type BatchPayObligationsResponse,
+  batchPayObligations,
   type CheckPurchaseNumberData,
   type CheckPurchaseNumberResponse,
   type CheckSaleNumberData,
@@ -754,6 +757,7 @@ export type ObligationListResponse = ListObligationsResponse;
 export type ObligationListItem = ListObligationsResponse['items'][number];
 export type ObligationPaymentSummary = ObligationListItem['allocations'][number];
 export type PayObligationResult = PayObligationResponse;
+export type BatchPayObligationsResult = BatchPayObligationsResponse;
 
 export async function fetchObligations(
   query: ListObligationsData['query'],
@@ -775,6 +779,21 @@ export async function payObligationItem(
     await payObligation({
       client,
       path: { id },
+      headers: {
+        'idempotency-key': idempotencyKey,
+      },
+      body,
+    }),
+  );
+}
+
+export async function batchPayObligationsItem(
+  idempotencyKey: string,
+  body: BatchPayObligationsData['body'],
+): Promise<BatchPayObligationsResult> {
+  return unwrap(
+    await batchPayObligations({
+      client,
       headers: {
         'idempotency-key': idempotencyKey,
       },

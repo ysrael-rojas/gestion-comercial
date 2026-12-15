@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   calculateCashChange,
+  distributePartsAcrossAllocations,
   formatPaymentReceiptNumber,
   previewFifoAllocations,
 } from '../src/payment-receipts.js';
@@ -60,5 +61,43 @@ describe('payment-receipts domain helpers', () => {
         remainingAfter: '50.00',
       },
     ]);
+  });
+
+  it('distributes single and split payment parts across multiple obligations deterministically', () => {
+    expect(
+      distributePartsAcrossAllocations(
+        ['150.00'],
+        [
+          { obligationId: 'ob-1', amount: '100.00' },
+          { obligationId: 'ob-2', amount: '50.00' },
+        ],
+      ),
+    ).toEqual([
+      { partIndex: 0, obligationId: 'ob-1', allocatedAmount: '100.00' },
+      { partIndex: 0, obligationId: 'ob-2', allocatedAmount: '50.00' },
+    ]);
+
+    expect(
+      distributePartsAcrossAllocations(
+        ['120.00', '80.00'],
+        [
+          { obligationId: 'ob-1', amount: '70.00' },
+          { obligationId: 'ob-2', amount: '80.00' },
+          { obligationId: 'ob-3', amount: '50.00' },
+        ],
+      ),
+    ).toEqual([
+      { partIndex: 0, obligationId: 'ob-1', allocatedAmount: '70.00' },
+      { partIndex: 0, obligationId: 'ob-2', allocatedAmount: '50.00' },
+      { partIndex: 1, obligationId: 'ob-2', allocatedAmount: '30.00' },
+      { partIndex: 1, obligationId: 'ob-3', allocatedAmount: '50.00' },
+    ]);
+
+    expect(() =>
+      distributePartsAcrossAllocations(['100.00'], [{ obligationId: 'ob-1', amount: '90.00' }]),
+    ).toThrow(RangeError);
+    expect(() =>
+      distributePartsAcrossAllocations(['0.00'], [{ obligationId: 'ob-1', amount: '0.00' }]),
+    ).toThrow(RangeError);
   });
 });

@@ -34,6 +34,7 @@ export interface IssuePaymentReceiptInput {
   direction: PaymentDirection;
   saleId: string | null;
   purchaseId: string | null;
+  counterpartyId?: string | null;
   paymentDate: string;
   currency: Currency;
   totalAmount: string;
@@ -225,6 +226,7 @@ export class PaymentReceiptsService {
         direction: input.direction,
         saleId: input.saleId,
         purchaseId: input.purchaseId,
+        counterpartyId: input.counterpartyId ?? null,
         paymentDate: input.paymentDate,
         currency: input.currency,
         totalAmount: Money.fromString(input.totalAmount).toFixed(),
@@ -350,7 +352,13 @@ export class PaymentReceiptsService {
 
       if (tenant.role === 'seller') {
         conditions.push(eq(paymentReceipts.direction, 'in'));
-        conditions.push(eq(sales.createdBy, tenant.userId));
+        const sellerOwnFilter = or(
+          eq(sales.createdBy, tenant.userId),
+          and(sql`${paymentReceipts.saleId} IS NULL`, eq(paymentReceipts.createdBy, tenant.userId)),
+        );
+        if (sellerOwnFilter) {
+          conditions.push(sellerOwnFilter);
+        }
       }
       if (query.saleId) {
         conditions.push(eq(paymentReceipts.saleId, query.saleId));
@@ -425,7 +433,10 @@ export class PaymentReceiptsService {
       }
 
       if (tenant.role === 'seller') {
-        if (row.receipt.direction === 'out' || row.saleCreatedBy !== tenant.userId) {
+        const ownsSingleSale = row.receipt.saleId !== null && row.saleCreatedBy === tenant.userId;
+        const ownsBatchReceipt =
+          row.receipt.saleId === null && row.receipt.createdBy === tenant.userId;
+        if (row.receipt.direction === 'out' || (!ownsSingleSale && !ownsBatchReceipt)) {
           throw new ForbiddenException('Solo puedes ver recibos de cobros de tus propias ventas.');
         }
       }
@@ -558,7 +569,9 @@ export class PaymentReceiptsService {
                   React.createElement(
                     Text,
                     { style: ticketStyles.label },
-                    `Cuota ${alloc.installmentNumber}/${alloc.totalInstallments} (${alloc.dueDate})`,
+                    alloc.voucherNumber
+                      ? `${alloc.voucherNumber} · C${alloc.installmentNumber}/${alloc.totalInstallments}`
+                      : `Cuota ${alloc.installmentNumber}/${alloc.totalInstallments} (${alloc.dueDate})`,
                   ),
                   React.createElement(
                     Text,
@@ -666,6 +679,7 @@ export function mapPaymentReceiptRow(row: PaymentReceiptRow): PaymentReceipt {
     direction: row.direction,
     saleId: row.saleId ?? null,
     purchaseId: row.purchaseId ?? null,
+    counterpartyId: row.counterpartyId ?? null,
     paymentDate: row.paymentDate,
     currency: row.currency.trim() === 'USD' ? 'USD' : 'PEN',
     totalAmount: Money.fromString(row.totalAmount).toFixed(),

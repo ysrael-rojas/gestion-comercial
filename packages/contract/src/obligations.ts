@@ -8,6 +8,7 @@ import {
   ObligationStatusSchema,
   PaymentAllocationSchema,
   PaymentMethodSchema,
+  PaymentObligationSchema,
   PaymentSchema,
   PaymentStatusSchema,
 } from './payments.js';
@@ -132,6 +133,78 @@ export const PayObligationResponseSchema = z.object({
   receipt: PaymentReceiptSchema,
 });
 
+export const BatchAllocationModeSchema = z.enum(['fifo', 'manual']);
+
+export const BatchObligationAllocationInputSchema = z.object({
+  obligationId: z.string().uuid('Selecciona una cuota válida.'),
+  amount: PositiveMoneyStringSchema,
+});
+
+export const BatchPayObligationsBodySchema = z
+  .object({
+    kind: ObligationKindSchema,
+    counterpartyId: z.string().uuid('Selecciona un cliente o proveedor válido.'),
+    currency: CurrencySchema,
+    allocationMode: BatchAllocationModeSchema.default('fifo'),
+    obligationIds: z.array(z.string().uuid()).min(1).max(100).optional(),
+    allocations: z.array(BatchObligationAllocationInputSchema).min(1).max(100).optional(),
+    parts: z
+      .array(ObligationPaymentPartSchema)
+      .min(1, 'Agrega al menos un medio de pago.')
+      .max(5, 'Puedes dividir el pago en como máximo 5 medios.'),
+    paymentDate: IsoDateSchema.optional(),
+    cashTendered: PositiveMoneyStringSchema.optional(),
+    exchangeRate: z.string().trim().optional(),
+    note: OptionalTrimmedText,
+  })
+  .superRefine((data, ctx) => {
+    if (data.allocationMode === 'manual') {
+      if (!data.allocations || data.allocations.length === 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['allocations'],
+          message: 'Indica el monto a abonar en al menos un comprobante o cuota.',
+        });
+        return;
+      }
+      const seen = new Set<string>();
+      for (let i = 0; i < data.allocations.length; i += 1) {
+        const item = data.allocations[i];
+        if (!item) continue;
+        if (seen.has(item.obligationId)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['allocations', i, 'obligationId'],
+            message: 'No repitas la misma cuota en la distribución manual.',
+          });
+        }
+        seen.add(item.obligationId);
+      }
+    } else if (data.obligationIds) {
+      const seen = new Set<string>();
+      for (let i = 0; i < data.obligationIds.length; i += 1) {
+        const id = data.obligationIds[i];
+        if (!id) continue;
+        if (seen.has(id)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['obligationIds', i],
+            message: 'No repitas la misma cuota en la selección.',
+          });
+        }
+        seen.add(id);
+      }
+    }
+  });
+
+export const BatchPayObligationsResponseSchema = z.object({
+  payments: z.array(PaymentSchema),
+  allocations: z.array(PaymentAllocationSchema),
+  obligations: z.array(PaymentObligationSchema),
+  ledgerEntries: z.array(LedgerEntrySchema),
+  receipt: PaymentReceiptSchema,
+});
+
 export type InstallmentInput = z.infer<typeof InstallmentInputSchema>;
 export type ObligationPaymentSummary = z.infer<typeof ObligationPaymentSummarySchema>;
 export type ObligationListItem = z.infer<typeof ObligationListItemSchema>;
@@ -141,3 +214,7 @@ export type ListObligationsResponse = z.infer<typeof ListObligationsResponseSche
 export type ObligationPaymentPart = z.infer<typeof ObligationPaymentPartSchema>;
 export type PayObligationBody = z.infer<typeof PayObligationBodySchema>;
 export type PayObligationResponse = z.infer<typeof PayObligationResponseSchema>;
+export type BatchAllocationMode = z.infer<typeof BatchAllocationModeSchema>;
+export type BatchObligationAllocationInput = z.infer<typeof BatchObligationAllocationInputSchema>;
+export type BatchPayObligationsBody = z.infer<typeof BatchPayObligationsBodySchema>;
+export type BatchPayObligationsResponse = z.infer<typeof BatchPayObligationsResponseSchema>;

@@ -886,8 +886,18 @@ export class SalesService {
         .where(
           and(
             eq(payments.organizationId, tenant.organizationId),
-            eq(payments.saleId, existing.id),
             eq(payments.status, 'settled'),
+            or(
+              eq(payments.saleId, existing.id),
+              sql`EXISTS (
+                SELECT 1
+                FROM payment_allocations pa
+                INNER JOIN payment_obligations po ON po.id = pa.obligation_id
+                WHERE pa.payment_id = ${payments.id}
+                  AND po.organization_id = ${tenant.organizationId}
+                  AND po.sale_id = ${existing.id}
+              )`,
+            ),
           ),
         )
         .limit(1);

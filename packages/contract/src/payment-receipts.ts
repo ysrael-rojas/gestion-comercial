@@ -17,6 +17,8 @@ export const PaymentReceiptPartSnapshotSchema = z.object({
 
 export const PaymentReceiptAllocationSnapshotSchema = z.object({
   obligationId: z.string().uuid(),
+  voucherType: VoucherTypeSchema.nullable().optional(),
+  voucherNumber: z.string().nullable().optional(),
   installmentNumber: z.number().int().positive(),
   totalInstallments: z.number().int().positive(),
   dueDate: IsoDateSchema,
@@ -49,6 +51,7 @@ export const PaymentReceiptSchema = z.object({
   direction: z.enum(PAYMENT_DIRECTIONS),
   saleId: z.string().uuid().nullable(),
   purchaseId: z.string().uuid().nullable(),
+  counterpartyId: z.string().uuid().nullable().optional(),
   paymentDate: IsoDateSchema,
   currency: CurrencySchema,
   totalAmount: z.string(),

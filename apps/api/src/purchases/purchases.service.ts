@@ -752,6 +752,27 @@ export class PurchasesService {
         throw new ConflictException('Esta compra ya fue anulada anteriormente.');
       }
 
+      const [settledBatchPayment] = await tx
+        .select({ id: payments.id })
+        .from(paymentAllocations)
+        .innerJoin(payments, eq(paymentAllocations.paymentId, payments.id))
+        .innerJoin(paymentObligations, eq(paymentAllocations.obligationId, paymentObligations.id))
+        .where(
+          and(
+            eq(paymentAllocations.organizationId, tenant.organizationId),
+            eq(paymentObligations.purchaseId, existing.id),
+            eq(payments.status, 'settled'),
+            sql`${payments.purchaseId} IS NULL`,
+          ),
+        )
+        .limit(1);
+
+      if (settledBatchPayment) {
+        throw new ConflictException(
+          'Esta compra tiene un pago múltiple aplicado junto a otros comprobantes. Revierte ese pago antes de anular la compra.',
+        );
+      }
+
       const settledPayments = await tx
         .select()
         .from(payments)
@@ -1358,7 +1379,22 @@ export class PurchasesService {
         ),
       )
       .leftJoin(user, eq(payments.createdBy, user.id))
-      .where(and(eq(payments.organizationId, organizationId), eq(payments.purchaseId, purchaseId)))
+      .where(
+        and(
+          eq(payments.organizationId, organizationId),
+          or(
+            eq(payments.purchaseId, purchaseId),
+            sql`EXISTS (
+              SELECT 1
+              FROM ${paymentAllocations} pa
+              INNER JOIN ${paymentObligations} po ON po.id = pa.obligation_id
+              WHERE pa.payment_id = ${payments.id}
+                AND po.organization_id = ${organizationId}
+                AND po.purchase_id = ${purchaseId}
+            )`,
+          ),
+        ),
+      )
       .orderBy(desc(payments.createdAt), desc(payments.id));
 
     const receiptIds = paymentRows

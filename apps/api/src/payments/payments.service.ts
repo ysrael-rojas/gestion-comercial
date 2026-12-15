@@ -776,10 +776,36 @@ export class PaymentsService {
         conditions.push(eq(payments.direction, 'in'));
       }
       if (query.saleId) {
-        conditions.push(eq(payments.saleId, query.saleId));
+        const saleMatch = or(
+          eq(payments.saleId, query.saleId),
+          sql`EXISTS (
+            SELECT 1
+            FROM ${paymentAllocations} pa
+            INNER JOIN ${paymentObligations} po ON po.id = pa.obligation_id
+            WHERE pa.payment_id = ${payments.id}
+              AND po.organization_id = ${tenant.organizationId}
+              AND po.sale_id = ${query.saleId}
+          )`,
+        );
+        if (saleMatch) {
+          conditions.push(saleMatch);
+        }
       }
       if (query.purchaseId) {
-        conditions.push(eq(payments.purchaseId, query.purchaseId));
+        const purchaseMatch = or(
+          eq(payments.purchaseId, query.purchaseId),
+          sql`EXISTS (
+            SELECT 1
+            FROM ${paymentAllocations} pa
+            INNER JOIN ${paymentObligations} po ON po.id = pa.obligation_id
+            WHERE pa.payment_id = ${payments.id}
+              AND po.organization_id = ${tenant.organizationId}
+              AND po.purchase_id = ${query.purchaseId}
+          )`,
+        );
+        if (purchaseMatch) {
+          conditions.push(purchaseMatch);
+        }
       }
       if (query.direction) {
         conditions.push(eq(payments.direction, query.direction));
@@ -940,16 +966,18 @@ export class PaymentsService {
 
         const salePayments = await tx
           .select({
-            saleId: payments.saleId,
+            saleId: paymentObligations.saleId,
             status: payments.status,
             method: payments.method,
             createdAt: payments.createdAt,
           })
-          .from(payments)
+          .from(paymentAllocations)
+          .innerJoin(payments, eq(paymentAllocations.paymentId, payments.id))
+          .innerJoin(paymentObligations, eq(paymentAllocations.obligationId, paymentObligations.id))
           .where(
             and(
               eq(payments.organizationId, tenant.organizationId),
-              inArray(payments.saleId, saleIds),
+              inArray(paymentObligations.saleId, saleIds),
             ),
           )
           .orderBy(desc(payments.createdAt));
@@ -1412,6 +1440,7 @@ export function mapPaymentRow(
     kind: row.kind,
     saleId: row.saleId ?? null,
     purchaseId: row.purchaseId ?? null,
+    counterpartyId: row.counterpartyId ?? null,
     receiptId: row.receiptId ?? null,
     receiptNumber,
     accountId: row.accountId,

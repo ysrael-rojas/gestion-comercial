@@ -1,6 +1,7 @@
 'use client';
 
 import { OBLIGATION_STATUS_LABELS, PAYMENT_STATUS_LABELS, UI_COPY } from '@gestion-comercial/copy';
+import { Money } from '@gestion-comercial/domain';
 import {
   Alert,
   Badge,
@@ -17,7 +18,16 @@ import {
   Label,
 } from '@gestion-comercial/ui-web';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, Clock3, FileText, Info, RefreshCw, RotateCcw, Search } from 'lucide-react';
+import {
+  CalendarClock,
+  Clock3,
+  FileText,
+  Info,
+  Layers,
+  RefreshCw,
+  RotateCcw,
+  Search,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import {
@@ -29,6 +39,7 @@ import {
   type PaymentReceipt,
   reversePaymentItem,
 } from '../../lib/api';
+import { BatchPaymentDialog } from '../payments/batch-payment-dialog';
 import { PaymentReceiptDialog } from '../payments/payment-receipt-dialog';
 import { RecordPaymentDialog } from '../payments/record-payment-dialog';
 
@@ -91,6 +102,7 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
 
   // Payment & receipt dialog state
   const [payTarget, setPayTarget] = useState<ObligationListItem | null>(null);
+  const [batchDialogOpen, setBatchDialogOpen] = useState(false);
   const [activeReceipt, setActiveReceipt] = useState<PaymentReceipt | null>(null);
   const [receiptDialogOpen, setReceiptDialogOpen] = useState(false);
   const [loadingReceiptId, setLoadingReceiptId] = useState<string | null>(null);
@@ -226,6 +238,25 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
             />
             <span>{copy.refreshButton}</span>
           </Button>
+
+          {canRecordPayment ? (
+            <Button
+              type="button"
+              data-testid="open-batch-payment-btn"
+              onClick={() => {
+                setFeedback(null);
+                setBatchDialogOpen(true);
+              }}
+              className="min-h-11"
+            >
+              <Layers className="h-4 w-4" aria-hidden="true" />
+              <span>
+                {isReceivable
+                  ? UI_COPY.batchPayment.openReceivableButton
+                  : UI_COPY.batchPayment.openPayableButton}
+              </span>
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -583,6 +614,34 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
         />
       ) : null}
 
+      <BatchPaymentDialog
+        open={batchDialogOpen}
+        onOpenChange={setBatchDialogOpen}
+        kind={kind}
+        me={me}
+        onSuccess={async (receipt) => {
+          setFeedback({
+            tone: 'success',
+            text: isReceivable
+              ? UI_COPY.batchPayment.receivableSuccess
+              : UI_COPY.batchPayment.payableSuccess,
+          });
+          setActiveReceipt(receipt);
+          setReceiptDialogOpen(true);
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: ['obligations'] }),
+            queryClient.invalidateQueries({ queryKey: ['payments'] }),
+            queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+            queryClient.invalidateQueries({ queryKey: ['accounts'] }),
+            queryClient.invalidateQueries({ queryKey: ['ledger'] }),
+            queryClient.invalidateQueries({ queryKey: ['sales'] }),
+            queryClient.invalidateQueries({ queryKey: ['purchases'] }),
+            queryClient.invalidateQueries({ queryKey: ['seller', 'today'] }),
+            queryClient.invalidateQueries({ queryKey: ['cash-sessions'] }),
+          ]);
+        }}
+      />
+
       <PaymentReceiptDialog
         receipt={activeReceipt}
         open={receiptDialogOpen}
@@ -609,6 +668,14 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
               </DialogHeader>
 
               {reverseError ? <Alert tone="error">{reverseError}</Alert> : null}
+
+              {Money.fromString(reverseTarget.paymentAmount).gt(
+                Money.fromString(reverseTarget.allocatedAmount),
+              ) ? (
+                <Alert tone="warning" data-testid="reverse-multi-voucher-warning">
+                  {UI_COPY.batchPayment.reverseMultiVoucherWarning}
+                </Alert>
+              ) : null}
 
               <div className="space-y-1.5">
                 <Label htmlFor="reverse-allocation-reason">{copy.reverseReasonLabel}</Label>

@@ -3304,6 +3304,7 @@ export type ListPaymentsResponses = {
             kind: 'sale' | 'purchase';
             saleId: string | null;
             purchaseId: string | null;
+            counterpartyId?: string | null;
             receiptId: string | null;
             receiptNumber: string | null;
             accountId: string;
@@ -3444,6 +3445,7 @@ export type CreatePaymentResponses = {
             kind: 'sale' | 'purchase';
             saleId: string | null;
             purchaseId: string | null;
+            counterpartyId?: string | null;
             receiptId: string | null;
             receiptNumber: string | null;
             accountId: string;
@@ -3468,6 +3470,7 @@ export type CreatePaymentResponses = {
             kind: 'sale' | 'purchase';
             saleId: string | null;
             purchaseId: string | null;
+            counterpartyId?: string | null;
             receiptId: string | null;
             receiptNumber: string | null;
             accountId: string;
@@ -3532,6 +3535,7 @@ export type CreatePaymentResponses = {
             direction: 'in' | 'out';
             saleId: string | null;
             purchaseId: string | null;
+            counterpartyId?: string | null;
             paymentDate: string;
             currency: 'PEN' | 'USD';
             totalAmount: string;
@@ -3561,6 +3565,8 @@ export type CreatePaymentResponses = {
                 }>;
                 allocations: Array<{
                     obligationId: string;
+                    voucherType?: '12' | '01' | '03' | '07' | '08' | null;
+                    voucherNumber?: string | null;
                     installmentNumber: number;
                     totalInstallments: number;
                     dueDate: string;
@@ -3682,6 +3688,7 @@ export type ReversePaymentResponses = {
             kind: 'sale' | 'purchase';
             saleId: string | null;
             purchaseId: string | null;
+            counterpartyId?: string | null;
             receiptId: string | null;
             receiptNumber: string | null;
             accountId: string;
@@ -3797,6 +3804,7 @@ export type ListPaymentReceiptsResponses = {
             direction: 'in' | 'out';
             saleId: string | null;
             purchaseId: string | null;
+            counterpartyId?: string | null;
             paymentDate: string;
             currency: 'PEN' | 'USD';
             totalAmount: string;
@@ -3826,6 +3834,8 @@ export type ListPaymentReceiptsResponses = {
                 }>;
                 allocations: Array<{
                     obligationId: string;
+                    voucherType?: '12' | '01' | '03' | '07' | '08' | null;
+                    voucherNumber?: string | null;
                     installmentNumber: number;
                     totalInstallments: number;
                     dueDate: string;
@@ -3913,6 +3923,7 @@ export type GetPaymentReceiptResponses = {
         direction: 'in' | 'out';
         saleId: string | null;
         purchaseId: string | null;
+        counterpartyId?: string | null;
         paymentDate: string;
         currency: 'PEN' | 'USD';
         totalAmount: string;
@@ -3942,6 +3953,8 @@ export type GetPaymentReceiptResponses = {
             }>;
             allocations: Array<{
                 obligationId: string;
+                voucherType?: '12' | '01' | '03' | '07' | '08' | null;
+                voucherNumber?: string | null;
                 installmentNumber: number;
                 totalInstallments: number;
                 dueDate: string;
@@ -5401,6 +5414,7 @@ export type GetPurchaseResponses = {
             kind: 'sale' | 'purchase';
             saleId: string | null;
             purchaseId: string | null;
+            counterpartyId?: string | null;
             receiptId: string | null;
             receiptNumber: string | null;
             accountId: string;
@@ -5583,6 +5597,7 @@ export type PayPurchaseResponses = {
             kind: 'sale' | 'purchase';
             saleId: string | null;
             purchaseId: string | null;
+            counterpartyId?: string | null;
             receiptId: string | null;
             receiptNumber: string | null;
             accountId: string;
@@ -5607,6 +5622,7 @@ export type PayPurchaseResponses = {
             kind: 'sale' | 'purchase';
             saleId: string | null;
             purchaseId: string | null;
+            counterpartyId?: string | null;
             receiptId: string | null;
             receiptNumber: string | null;
             accountId: string;
@@ -5671,6 +5687,7 @@ export type PayPurchaseResponses = {
             direction: 'in' | 'out';
             saleId: string | null;
             purchaseId: string | null;
+            counterpartyId?: string | null;
             paymentDate: string;
             currency: 'PEN' | 'USD';
             totalAmount: string;
@@ -5700,6 +5717,8 @@ export type PayPurchaseResponses = {
                 }>;
                 allocations: Array<{
                     obligationId: string;
+                    voucherType?: '12' | '01' | '03' | '07' | '08' | null;
+                    voucherNumber?: string | null;
                     installmentNumber: number;
                     totalInstallments: number;
                     dueDate: string;
@@ -5887,6 +5906,7 @@ export type VoidPurchaseResponses = {
                 kind: 'sale' | 'purchase';
                 saleId: string | null;
                 purchaseId: string | null;
+                counterpartyId?: string | null;
                 receiptId: string | null;
                 receiptNumber: string | null;
                 accountId: string;
@@ -6342,6 +6362,7 @@ export type PayObligationResponses = {
             kind: 'sale' | 'purchase';
             saleId: string | null;
             purchaseId: string | null;
+            counterpartyId?: string | null;
             receiptId: string | null;
             receiptNumber: string | null;
             accountId: string;
@@ -6392,6 +6413,7 @@ export type PayObligationResponses = {
             direction: 'in' | 'out';
             saleId: string | null;
             purchaseId: string | null;
+            counterpartyId?: string | null;
             paymentDate: string;
             currency: 'PEN' | 'USD';
             totalAmount: string;
@@ -6421,6 +6443,8 @@ export type PayObligationResponses = {
                 }>;
                 allocations: Array<{
                     obligationId: string;
+                    voucherType?: '12' | '01' | '03' | '07' | '08' | null;
+                    voucherNumber?: string | null;
                     installmentNumber: number;
                     totalInstallments: number;
                     dueDate: string;
@@ -6435,6 +6459,241 @@ export type PayObligationResponses = {
 };
 
 export type PayObligationResponse = PayObligationResponses[keyof PayObligationResponses];
+
+export type BatchPayObligationsData = {
+    body: {
+        kind: 'receivable' | 'payable';
+        counterpartyId: string;
+        currency: 'PEN' | 'USD';
+        allocationMode?: 'fifo' | 'manual';
+        obligationIds?: Array<string>;
+        allocations?: Array<{
+            obligationId: string;
+            amount: string;
+        }>;
+        parts: Array<{
+            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+            amount: string;
+            referenceNumber?: string | null;
+            accountId?: string;
+            note?: string | null;
+        }>;
+        paymentDate?: string;
+        cashTendered?: string;
+        exchangeRate?: string;
+        note?: string | null;
+    };
+    headers: {
+        'idempotency-key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/obligations/batch-payments';
+};
+
+export type BatchPayObligationsErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Cliente, proveedor o cuotas no encontradas
+     */
+    404: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type BatchPayObligationsError = BatchPayObligationsErrors[keyof BatchPayObligationsErrors];
+
+export type BatchPayObligationsResponses = {
+    /**
+     * Pago multi-comprobante registrado correctamente
+     */
+    201: {
+        payments: Array<{
+            id: string;
+            organizationId: string;
+            direction: 'in' | 'out';
+            kind: 'sale' | 'purchase';
+            saleId: string | null;
+            purchaseId: string | null;
+            counterpartyId?: string | null;
+            receiptId: string | null;
+            receiptNumber: string | null;
+            accountId: string;
+            accountName: string;
+            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+            methodLabel: string;
+            referenceNumber: string | null;
+            amount: string;
+            currency: 'PEN' | 'USD';
+            exchangeRate: string | null;
+            paymentDate: string;
+            status: 'settled' | 'reversed';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        }>;
+        allocations: Array<{
+            id: string;
+            organizationId: string;
+            paymentId: string;
+            obligationId: string;
+            allocatedAmount: string;
+            createdAt: string;
+        }>;
+        obligations: Array<{
+            id: string;
+            organizationId: string;
+            kind: 'receivable' | 'payable';
+            saleId: string | null;
+            purchaseId: string | null;
+            dueDate: string;
+            expectedAmount: string;
+            settledAmount: string;
+            remainingAmount: string;
+            status: 'pending' | 'partial' | 'settled';
+            createdAt: string;
+            createdBy: string;
+        }>;
+        ledgerEntries: Array<{
+            id: string;
+            organizationId: string;
+            accountId: string;
+            accountName: string;
+            accountKind: 'cash_box' | 'bank' | 'wallet' | 'card';
+            direction: 'in' | 'out';
+            amount: string;
+            currency: 'PEN' | 'USD';
+            occurredAt: string;
+            businessDate: string;
+            sourceType: 'payment' | 'cash_session' | 'adjustment' | 'manual';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        }>;
+        receipt: {
+            id: string;
+            organizationId: string;
+            receiptNumber: string;
+            sequenceNumber: number;
+            direction: 'in' | 'out';
+            saleId: string | null;
+            purchaseId: string | null;
+            counterpartyId?: string | null;
+            paymentDate: string;
+            currency: 'PEN' | 'USD';
+            totalAmount: string;
+            status: 'issued' | 'voided';
+            voidedAt: string | null;
+            voidedReason: string | null;
+            snapshot: {
+                organizationName: string;
+                organizationRuc: string;
+                organizationAddress: string | null;
+                voucherType: '12' | '01' | '03' | '07' | '08' | null;
+                voucherNumber: string | null;
+                counterpartyName: string | null;
+                counterpartyDocument: string | null;
+                recordedByName: string;
+                cashTendered: string | null;
+                cashChange: string | null;
+                remainingBalanceAfter: string;
+                note: string | null;
+                parts: Array<{
+                    paymentId: string;
+                    method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+                    methodLabel: string;
+                    accountName: string;
+                    amount: string;
+                    referenceNumber: string | null;
+                }>;
+                allocations: Array<{
+                    obligationId: string;
+                    voucherType?: '12' | '01' | '03' | '07' | '08' | null;
+                    voucherNumber?: string | null;
+                    installmentNumber: number;
+                    totalInstallments: number;
+                    dueDate: string;
+                    allocatedAmount: string;
+                    remainingAfter: string;
+                }>;
+            };
+            createdAt: string;
+            createdBy: string;
+        };
+    };
+};
+
+export type BatchPayObligationsResponse = BatchPayObligationsResponses[keyof BatchPayObligationsResponses];
 
 export type GetReportData = {
     body?: never;

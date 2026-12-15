@@ -1,5 +1,8 @@
 import { AbilitiesGuard, CheckAbilities } from '@gestion-comercial/auth';
 import {
+  type BatchPayObligationsBody,
+  BatchPayObligationsBodySchema,
+  type BatchPayObligationsResponse,
   type ListObligationsQuery,
   ListObligationsQuerySchema,
   type ListObligationsResponse,
@@ -37,6 +40,16 @@ export class ObligationsController {
     @Query(new ZodValidationPipe(ListObligationsQuerySchema)) query: ListObligationsQuery,
   ): Promise<ListObligationsResponse> {
     return this.obligationsService.listObligations(tenant, query);
+  }
+
+  @Post('batch-payments')
+  @CheckAbilities({ action: 'create', subject: 'Payment' })
+  async batchPayObligations(
+    @Tenant() tenant: TenantContext,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Body(new ZodValidationPipe(BatchPayObligationsBodySchema)) body: BatchPayObligationsBody,
+  ): Promise<BatchPayObligationsResponse> {
+    return this.obligationsService.batchPayObligations(tenant, idempotencyKey, body);
   }
 
   @Post(':id/payments')

@@ -167,7 +167,9 @@ export function PaymentReceiptDialog({ receipt, open, onOpenChange }: PaymentRec
                 {snap.allocations.map((alloc) => (
                   <li key={alloc.obligationId} className="flex justify-between gap-2 text-[11px]">
                     <span>
-                      Cuota {alloc.installmentNumber}/{alloc.totalInstallments} ({alloc.dueDate})
+                      {alloc.voucherNumber
+                        ? `${alloc.voucherNumber} · Cuota ${alloc.installmentNumber}/${alloc.totalInstallments} (${alloc.dueDate})`
+                        : `Cuota ${alloc.installmentNumber}/${alloc.totalInstallments} (${alloc.dueDate})`}
                     </span>
                     <span className="font-mono font-semibold tabular-nums">
                       {formatMoneyDisplay(alloc.allocatedAmount, receipt.currency)}

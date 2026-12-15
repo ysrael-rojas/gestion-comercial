@@ -1305,4 +1305,32 @@ export const UI_COPY = {
     submitButton: 'Confirmar pago',
     submittingButton: 'Guardando pago...',
   },
+  batchPayment: {
+    openReceivableButton: 'Cobrar varios comprobantes',
+    openPayableButton: 'Pagar varios comprobantes',
+    receivableTitle: 'Cobrar varios comprobantes',
+    payableTitle: 'Pagar varios comprobantes',
+    receivableDescription:
+      'Elige un cliente y reparte un solo cobro entre sus comprobantes o cuotas pendientes.',
+    payableDescription:
+      'Elige un proveedor y reparte un solo pago entre sus comprobantes o cuotas pendientes.',
+    counterpartyCustomerLabel: 'Cliente con saldo pendiente',
+    counterpartySupplierLabel: 'Proveedor con saldo pendiente',
+    noPendingCounterparties: 'No hay comprobantes pendientes para agrupar en este momento.',
+    currencyLabel: 'Moneda',
+    modeLabel: '¿Cómo repartir el monto?',
+    modeFifoLabel: 'Automático (por vencimiento)',
+    modeManualLabel: 'Manual por comprobante',
+    pendingItemsTitle: 'Comprobantes y cuotas pendientes',
+    selectAllButton: 'Marcar todos',
+    clearSelectionButton: 'Limpiar',
+    willApplyPrefix: 'Aplicará',
+    manualAmountLabel: 'Monto a abonar',
+    selectedPendingTotalLabel: 'Total pendiente seleccionado',
+    receivableSuccess: 'Listo, registramos el cobro multi-comprobante.',
+    payableSuccess: 'Listo, registramos el pago multi-comprobante.',
+    multiVoucherLabelPrefix: 'Varios comprobantes',
+    reverseMultiVoucherWarning:
+      'Este pago cubre varios comprobantes o cuotas. Al revertirlo se anulará el recibo y volverán a quedar pendientes todos los abonos de ese pago.',
+  },
 } as const;

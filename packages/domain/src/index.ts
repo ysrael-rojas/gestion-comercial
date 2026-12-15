@@ -47,7 +47,10 @@ export {
   type MoneyRoundingMode,
 } from './money.js';
 export {
+  type BatchAllocationTarget,
+  type BatchPartAllocationCell,
   calculateCashChange,
+  distributePartsAcrossAllocations,
   type FifoAllocationPreviewItem,
   type FifoPreviewObligation,
   formatPaymentReceiptNumber,

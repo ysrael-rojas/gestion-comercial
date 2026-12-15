@@ -147,6 +147,14 @@ export {
 export { type HealthResponse, HealthResponseSchema } from './health.js';
 export { AppRoleSchema, type MeResponse, MeResponseSchema } from './me.js';
 export {
+  type BatchAllocationMode,
+  BatchAllocationModeSchema,
+  type BatchObligationAllocationInput,
+  BatchObligationAllocationInputSchema,
+  type BatchPayObligationsBody,
+  BatchPayObligationsBodySchema,
+  type BatchPayObligationsResponse,
+  BatchPayObligationsResponseSchema,
   type InstallmentInput,
   InstallmentInputSchema,
   type ListObligationsQuery,
