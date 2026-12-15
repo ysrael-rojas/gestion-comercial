@@ -33,6 +33,10 @@ Antes de modificar cualquier archivo en un proyecto:
    - Comprueba si existe remoto `origin` y si apunta a GitHub.
    - Si falta el remoto, emite un aviso no bloqueante con los comandos sugeridos (`gh repo create ...` o `git remote add origin <url>`).
    - **Regla de seguridad:** nunca crees repositorios en GitHub ni ejecutes `git push` sin confirmación explícita del usuario.
+4. **Modo guía Git/PR opcional (`gitGuide`):**
+   - Por defecto está **apagado** (`gitGuide: false` en `.agents/skill-workflow.json`), y puede activarse o apagarse por proyecto con `swf guide on` / `swf guide off`.
+   - Cuando está activo, al cerrar cambios o cuando corresponda hacer commit, push o PR, el agente entrega la recomendación de commit, los comandos exactos para la rama actual y el contenido/pasos de PR (consola `gh` y web de GitHub) sin ejecutar commit ni push automáticamente.
+   - El usuario siempre puede consultar la ayuda manualmente en cualquier momento con `swf guide`.
 
 ---
 
