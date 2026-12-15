@@ -18,7 +18,12 @@ import {
 } from 'drizzle-orm/pg-core';
 import { counterparties } from './counterparties.js';
 import { organizations, voucherTypeEnum } from './organizations.js';
-import { documentOriginEnum, documentStatusEnum, sunatStatusEnum } from './sales.js';
+import {
+  documentOriginEnum,
+  documentStatusEnum,
+  paymentConditionEnum,
+  sunatStatusEnum,
+} from './sales.js';
 
 export const purchases = pgTable(
   'purchases',
@@ -47,6 +52,9 @@ export const purchases = pgTable(
       .notNull()
       .default('0.00'),
     total: numeric('total', { precision: 16, scale: 2 }).notNull(),
+    paymentCondition: paymentConditionEnum('payment_condition').notNull().default('cash'),
+    creditDueDate: date('credit_due_date', { mode: 'string' }),
+    installmentCount: integer('installment_count').notNull().default(1),
     isCreditFiscal: boolean('is_credit_fiscal').notNull().default(false),
     status: documentStatusEnum('status').notNull().default('confirmed'),
     notes: text('notes'),
@@ -106,6 +114,14 @@ export const purchases = pgTable(
       sql`${table.subtotal} >= 0 AND ${table.discountAmount} >= 0 AND ${table.igvAmount} >= 0 AND ${table.otherTaxesAmount} >= 0 AND ${table.total} >= 0 AND ${table.detraccionAmount} >= 0 AND ${table.retencionAmount} >= 0 AND ${table.percepcionAmount} >= 0`,
     ),
     check('purchases_correlativo_positive_check', sql`${table.correlativo} >= 1`),
+    check(
+      'purchases_installment_count_range_check',
+      sql`${table.installmentCount} >= 1 AND ${table.installmentCount} <= 60`,
+    ),
+    check(
+      'purchases_payment_condition_consistent_check',
+      sql`(${table.paymentCondition} = 'cash' AND ${table.installmentCount} = 1 AND ${table.creditDueDate} IS NULL) OR (${table.paymentCondition} = 'credit' AND ${table.creditDueDate} IS NOT NULL AND ${table.creditDueDate} >= ${table.issueDate})`,
+    ),
   ],
 );
 

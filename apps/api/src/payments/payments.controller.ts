@@ -1,8 +1,5 @@
 import { AbilitiesGuard, CheckAbilities } from '@gestion-comercial/auth';
 import {
-  type CollectSaleBody,
-  CollectSaleBodySchema,
-  type CollectSaleResponse,
   type CreatePaymentBody,
   CreatePaymentBodySchema,
   type CreatePaymentResponse,
@@ -30,25 +27,6 @@ import {
 import { Tenant, TenantAbilityGuard, type TenantContext } from '../auth/tenant-context.js';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
 import { PaymentsService } from './payments.service.js';
-
-@Controller('sales')
-@UseGuards(TenantAbilityGuard, AbilitiesGuard)
-export class SalesCollectController {
-  constructor(
-    @Inject(PaymentsService)
-    private readonly paymentsService: PaymentsService,
-  ) {}
-
-  @Post('collect')
-  @CheckAbilities({ action: 'create', subject: 'Sale' }, { action: 'create', subject: 'Payment' })
-  async collectSale(
-    @Tenant() tenant: TenantContext,
-    @Headers('idempotency-key') idempotencyKey: string | undefined,
-    @Body(new ZodValidationPipe(CollectSaleBodySchema)) body: CollectSaleBody,
-  ): Promise<CollectSaleResponse> {
-    return this.paymentsService.collectSale(tenant, idempotencyKey, body);
-  }
-}
 
 @Controller('payments')
 @UseGuards(TenantAbilityGuard, AbilitiesGuard)

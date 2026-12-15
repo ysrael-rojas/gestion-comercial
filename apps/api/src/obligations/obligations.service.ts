@@ -1,6 +1,5 @@
+import { randomUUID } from 'node:crypto';
 import type {
-  CreateCreditSaleBody,
-  CreateCreditSaleResponse,
   LedgerEntry,
   ListObligationsQuery,
   ListObligationsResponse,
@@ -8,52 +7,41 @@ import type {
   ObligationPaymentSummary,
   Payment,
   PaymentAllocation,
-  PaymentObligation,
+  PaymentReceiptPartSnapshot,
   PayObligationBody,
   PayObligationResponse,
 } from '@gestion-comercial/contract';
 import {
   accounts,
-  type CounterpartyRow,
   counterparties,
   ledgerEntries,
   legalThresholds,
   type OrganizationTx,
-  type PaymentAllocationRow,
   type PaymentObligationRow,
-  type PaymentRow,
   paymentAllocations,
   paymentMethodConfigs,
   paymentObligations,
   payments,
   purchases,
   sales,
-  taxRates,
   user,
-  voucherSeries,
   withOrganization,
 } from '@gestion-comercial/db';
 import {
   type AccountKind,
-  assertValidCounterpartyDocument,
   businessDate,
   type CounterpartyDocumentType,
   type Currency,
+  calculateCashChange,
   convertToPen,
-  DEFAULT_IGV_RATE,
-  deriveSaleAmounts,
   evaluateBankingLaw,
   formatVoucherId,
   getCompatibleAccountKinds,
   getEffectivePaymentMethodLabel,
   type LegalThresholdRuleInput,
   Money,
-  nextCorrelativo,
-  normalizeCounterpartyDocument,
   type ObligationKind,
   type ObligationStatus,
-  type PaymentDirection,
-  type PaymentKind,
   type PaymentMethod,
   type PaymentStatus,
   parseExchangeRate,
@@ -67,7 +55,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, desc, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import type { TenantContext } from '../auth/tenant-context.js';
 import { isPgUniqueViolation } from '../config/config.mappers.js';
 import {
@@ -76,7 +64,8 @@ import {
 } from '../config/payment-methods.service.js';
 import { DatabaseService } from '../db/database.service.js';
 import { mapLedgerEntryRow } from '../ledger/ledger.service.js';
-import { mapSaleRow } from '../sales/sales.service.js';
+import { PaymentReceiptsService } from '../payment-receipts/payment-receipts.service.js';
+import { mapAllocationRow, mapPaymentRow } from '../payments/payments.service.js';
 
 const DOC_SHORT_LABELS: Record<CounterpartyDocumentType, string> = {
   '1': 'DNI',
@@ -121,208 +110,15 @@ function isPgTriggerException(error: unknown): boolean {
   return err.code === 'P0001' || err.cause?.code === 'P0001';
 }
 
-function mapSimpleObligationRow(
-  row: PaymentObligationRow,
-  settledAmount: string,
-): PaymentObligation {
-  const expected = Money.fromString(row.expectedAmount);
-  const settled = Money.fromString(settledAmount);
-  const remaining = expected.sub(settled);
-  return {
-    id: row.id,
-    organizationId: row.organizationId,
-    kind: row.kind,
-    saleId: row.saleId,
-    purchaseId: row.purchaseId,
-    dueDate: row.dueDate,
-    expectedAmount: expected.toFixed(),
-    settledAmount: settled.toFixed(),
-    remainingAmount: (remaining.isPositive() ? remaining : Money.zero()).toFixed(),
-    status: row.status,
-    createdAt: row.createdAt.toISOString(),
-    createdBy: row.createdBy,
-  };
-}
-
-function mapPaymentRow(
-  row: PaymentRow,
-  accountName: string,
-  methodLabel: string,
-  createdByName: string,
-): Payment {
-  return {
-    id: row.id,
-    organizationId: row.organizationId,
-    direction: row.direction as PaymentDirection,
-    kind: row.kind as PaymentKind,
-    saleId: row.saleId,
-    purchaseId: row.purchaseId,
-    accountId: row.accountId,
-    accountName,
-    method: row.method as PaymentMethod,
-    methodLabel,
-    referenceNumber: row.referenceNumber,
-    amount: Money.fromString(row.amount).toFixed(),
-    currency: (row.currency.trim() === 'USD' ? 'USD' : 'PEN') as Currency,
-    exchangeRate: row.exchangeRate ? parseExchangeRate(row.exchangeRate) : null,
-    paymentDate: row.paymentDate,
-    status: row.status as PaymentStatus,
-    note: row.note,
-    createdAt: row.createdAt.toISOString(),
-    createdBy: row.createdBy,
-    createdByName,
-  };
-}
-
-function mapAllocationRow(row: PaymentAllocationRow): PaymentAllocation {
-  return {
-    id: row.id,
-    organizationId: row.organizationId,
-    paymentId: row.paymentId,
-    obligationId: row.obligationId,
-    allocatedAmount: Money.fromString(row.allocatedAmount).toFixed(),
-    createdAt: row.createdAt.toISOString(),
-  };
-}
-
 @Injectable()
 export class ObligationsService {
   constructor(
     @Inject(DatabaseService) private readonly database: DatabaseService,
     @Inject(PaymentMethodsConfigService)
     private readonly paymentMethodsConfig: PaymentMethodsConfigService,
+    @Inject(PaymentReceiptsService)
+    private readonly paymentReceiptsService: PaymentReceiptsService,
   ) {}
-
-  async createCreditSale(
-    tenant: TenantContext,
-    body: CreateCreditSaleBody,
-  ): Promise<CreateCreditSaleResponse> {
-    const today = businessDate();
-
-    return withOrganization(this.database.db, tenant.organizationId, async (tx) => {
-      await tx.execute(
-        sql`SELECT pg_advisory_xact_lock(hashtextextended(${tenant.organizationId}, 4004))`,
-      );
-
-      const customer = await this.resolveIdentifiedCustomer(tx, tenant, body);
-      const igvRate = await this.resolveIgvRateForDate(tx, today);
-
-      const derived = deriveSaleAmounts({
-        amount: body.amount,
-        includesIgv: body.includesIgv,
-        igvRate,
-      });
-
-      const normalizedExchangeRate =
-        body.currency === 'USD' && body.exchangeRate ? parseExchangeRate(body.exchangeRate) : null;
-
-      const voucherType = body.voucherType ?? (customer.documentType === '6' ? '01' : '03');
-      if (voucherType === '01' && customer.documentType !== '6') {
-        throw new BadRequestException({
-          error: 'RUC requerido para factura',
-          message: 'Para emitir una factura al Fiado el cliente debe tener RUC.',
-          errors: [{ path: 'voucherType', message: 'Una factura requiere RUC.' }],
-        });
-      }
-
-      const [seriesRow] = await tx
-        .select()
-        .from(voucherSeries)
-        .where(
-          and(
-            eq(voucherSeries.organizationId, tenant.organizationId),
-            eq(voucherSeries.voucherType, voucherType),
-            eq(voucherSeries.numberingMode, 'auto'),
-            isNull(voucherSeries.validTo),
-          ),
-        )
-        .orderBy(desc(voucherSeries.isDefault), desc(voucherSeries.validFrom))
-        .for('update')
-        .limit(1);
-
-      if (!seriesRow) {
-        const docLabel = voucherType === '01' ? 'facturas' : 'boletas';
-        throw new ConflictException(
-          `Te falta configurar una serie automática activa para ${docLabel} en Configuración → Comprobantes.`,
-        );
-      }
-
-      const assignedSeries = seriesRow.series.trim();
-      const assignedCorrelativo = nextCorrelativo(
-        seriesRow.lastUsedCorrelativo,
-        seriesRow.startingCorrelativo,
-      );
-
-      await tx
-        .update(voucherSeries)
-        .set({
-          lastUsedCorrelativo: assignedCorrelativo,
-          updatedAt: new Date(),
-          updatedBy: tenant.userId,
-        })
-        .where(eq(voucherSeries.id, seriesRow.id));
-
-      const nextInternalNumber = await this.nextSaleInternalNumber(tx, tenant.organizationId);
-
-      const [createdSale] = await tx
-        .insert(sales)
-        .values({
-          organizationId: tenant.organizationId,
-          internalNumber: nextInternalNumber,
-          voucherType,
-          series: assignedSeries,
-          correlativo: assignedCorrelativo,
-          issueDate: today,
-          counterpartyId: customer.id,
-          currency: body.currency,
-          exchangeRate: normalizedExchangeRate,
-          subtotal: derived.subtotal,
-          discountAmount: derived.discountAmount,
-          igvRate: derived.igvRate,
-          igvAmount: derived.igvAmount,
-          otherTaxesAmount: derived.otherTaxesAmount,
-          total: derived.total,
-          status: 'confirmed',
-          notes: body.note?.trim() || null,
-          origin: 'this_system',
-          sunatStatus: 'not_applicable',
-          createdBy: tenant.userId,
-        })
-        .returning();
-
-      if (!createdSale) {
-        throw new Error('Failed to insert credit sale row');
-      }
-
-      const createdObligations: PaymentObligation[] = [];
-      for (const item of body.installments) {
-        const expectedAmount = Money.fromString(item.amount).toFixed();
-        const [insertedOb] = await tx
-          .insert(paymentObligations)
-          .values({
-            organizationId: tenant.organizationId,
-            kind: 'receivable',
-            saleId: createdSale.id,
-            purchaseId: null,
-            dueDate: item.dueDate,
-            expectedAmount,
-            status: 'pending',
-            createdBy: tenant.userId,
-          })
-          .returning();
-
-        if (!insertedOb) {
-          throw new Error('Failed to insert credit installment obligation');
-        }
-        createdObligations.push(mapSimpleObligationRow(insertedOb, '0.00'));
-      }
-
-      return {
-        sale: mapSaleRow(createdSale, customer, tenant.userName),
-        obligations: createdObligations,
-      };
-    });
-  }
 
   async listObligations(
     tenant: TenantContext,
@@ -509,6 +305,8 @@ export class ObligationsService {
         let parentDocExchangeRate: string | null = null;
         let parentDocTotal = obligationRow.expectedAmount;
         let parentIssueDate = today;
+        let parentVoucherType: VoucherType | null = null;
+        let parentCounterpartyId: string | null = null;
         let voucherLabel = '';
 
         if (obligationRow.saleId) {
@@ -540,6 +338,8 @@ export class ObligationsService {
           parentDocExchangeRate = saleRow.exchangeRate;
           parentDocTotal = saleRow.total;
           parentIssueDate = saleRow.issueDate;
+          parentVoucherType = saleRow.voucherType;
+          parentCounterpartyId = saleRow.counterpartyId;
           voucherLabel =
             saleRow.series && saleRow.correlativo !== null
               ? formatVoucherId(saleRow.series.trim(), saleRow.correlativo)
@@ -570,9 +370,29 @@ export class ObligationsService {
           parentDocExchangeRate = purchaseRow.exchangeRate;
           parentDocTotal = purchaseRow.total;
           parentIssueDate = purchaseRow.issueDate;
+          parentVoucherType = purchaseRow.voucherType;
+          parentCounterpartyId = purchaseRow.supplierId;
           voucherLabel = formatVoucherId(purchaseRow.series.trim(), purchaseRow.correlativo);
         } else {
           throw new ConflictException('Esta cuota no está vinculada a ningún documento.');
+        }
+
+        const paymentDate = body.paymentDate ?? today;
+        if (paymentDate > today) {
+          throw new BadRequestException({
+            error: 'Fecha inválida',
+            message: `La fecha del abono (${paymentDate}) no puede ser posterior a hoy (${today}).`,
+            errors: [{ path: 'paymentDate', message: 'La fecha no puede ser futura.' }],
+          });
+        }
+        if (paymentDate < parentIssueDate) {
+          throw new BadRequestException({
+            error: 'Fecha inválida',
+            message: `La fecha del abono (${paymentDate}) no puede ser anterior a la emisión del documento (${parentIssueDate}).`,
+            errors: [
+              { path: 'paymentDate', message: 'La fecha no puede ser anterior a la emisión.' },
+            ],
+          });
         }
 
         const priorSettled = await this.sumSettledAllocationsForObligation(tx, obligationRow.id);
@@ -606,9 +426,17 @@ export class ObligationsService {
         const methodConfigMap = new Map(methodConfigRows.map((cfg) => [cfg.method, cfg]));
         const thresholds = await this.loadActiveThresholds(tx, parentIssueDate);
 
-        const createdPayments: Payment[] = [];
-        const createdAllocations: PaymentAllocation[] = [];
-        const createdLedgerEntries: LedgerEntry[] = [];
+        const preparedParts: Array<{
+          paymentId: string;
+          partKey: string;
+          method: PaymentMethod;
+          methodLabel: string;
+          referenceNumber: string | null;
+          normalizedPartAmount: string;
+          partNote: string | null;
+          account: Awaited<ReturnType<ObligationsService['resolveTargetAccount']>>;
+        }> = [];
+        let cashPartsTotal = Money.zero();
 
         for (let idx = 0; idx < body.parts.length; idx += 1) {
           const part = body.parts[idx];
@@ -666,29 +494,163 @@ export class ObligationsService {
             );
           }
 
-          const partKey =
-            body.parts.length === 1 ? idempotencyKey : `${idempotencyKey}:part:${idx}`;
-          const normalizedPartAmount = Money.fromString(part.amount).toFixed();
-          const partNote = part.note?.trim() || body.note?.trim() || null;
+          const partMoney = Money.fromString(part.amount);
+          if (part.method === '008') {
+            cashPartsTotal = cashPartsTotal.add(partMoney);
+          }
 
+          preparedParts.push({
+            paymentId: randomUUID(),
+            partKey: body.parts.length === 1 ? idempotencyKey : `${idempotencyKey}:part:${idx}`,
+            method: part.method,
+            methodLabel: getEffectivePaymentMethodLabel(part.method, methodCfg.labelOverride),
+            referenceNumber: refNumber,
+            normalizedPartAmount: partMoney.toFixed(),
+            partNote: part.note?.trim() || body.note?.trim() || null,
+            account,
+          });
+        }
+
+        let cashTendered: string | null = null;
+        let cashChange: string | null = null;
+        if (body.cashTendered !== undefined) {
+          if (!cashPartsTotal.isPositive()) {
+            throw new BadRequestException(
+              'El efectivo recibido solo aplica cuando al menos una parte usa Efectivo.',
+            );
+          }
+          try {
+            const computed = calculateCashChange(cashPartsTotal.toFixed(), body.cashTendered);
+            cashTendered = computed.tendered;
+            cashChange = computed.change;
+          } catch (err) {
+            throw new BadRequestException(
+              err instanceof Error ? err.message : 'Efectivo recibido insuficiente.',
+            );
+          }
+        }
+
+        const siblingObs = await tx
+          .select()
+          .from(paymentObligations)
+          .where(
+            obligationRow.saleId
+              ? and(
+                  eq(paymentObligations.organizationId, tenant.organizationId),
+                  eq(paymentObligations.saleId, obligationRow.saleId),
+                )
+              : and(
+                  eq(paymentObligations.organizationId, tenant.organizationId),
+                  eq(paymentObligations.purchaseId, obligationRow.purchaseId ?? ''),
+                ),
+          )
+          .orderBy(asc(paymentObligations.dueDate), asc(paymentObligations.id));
+
+        const totalInstallments = Math.max(1, siblingObs.length);
+        const installmentIndex = Math.max(
+          0,
+          siblingObs.findIndex((o) => o.id === obligationRow.id),
+        );
+
+        let parentTotalRemainingBefore = Money.zero();
+        for (const sib of siblingObs) {
+          const sibSettled =
+            sib.id === obligationRow.id
+              ? priorSettled
+              : await this.sumSettledAllocationsForObligation(tx, sib.id);
+          const sibRem = Money.fromString(sib.expectedAmount).sub(Money.fromString(sibSettled));
+          if (sibRem.isPositive()) {
+            parentTotalRemainingBefore = parentTotalRemainingBefore.add(sibRem);
+          }
+        }
+        const remainingBalanceAfter = parentTotalRemainingBefore.sub(requestedTotal);
+
+        const [counterpartyRow] = parentCounterpartyId
+          ? await tx
+              .select()
+              .from(counterparties)
+              .where(eq(counterparties.id, parentCounterpartyId))
+              .limit(1)
+          : [];
+
+        const receiptPartsSnapshot: PaymentReceiptPartSnapshot[] = preparedParts.map((p) => ({
+          paymentId: p.paymentId,
+          method: p.method,
+          methodLabel: p.methodLabel,
+          accountName: p.account.name,
+          amount: p.normalizedPartAmount,
+          referenceNumber: p.referenceNumber,
+        }));
+
+        const obligationRemainingAfter = remainingMoney.sub(requestedTotal);
+        const createdReceipt = await this.paymentReceiptsService.issueReceiptInTx(tx, {
+          organizationId: tenant.organizationId,
+          direction: isPayable ? 'out' : 'in',
+          saleId: obligationRow.saleId,
+          purchaseId: obligationRow.purchaseId,
+          paymentDate,
+          currency: parentDocCurrency,
+          totalAmount: requestedTotal.toFixed(),
+          voucherType: parentVoucherType,
+          voucherNumber: voucherLabel,
+          counterpartyName: counterpartyRow
+            ? counterpartyRow.tradeName?.trim() || counterpartyRow.legalName
+            : isPayable
+              ? 'Proveedor'
+              : 'Sin identificar',
+          counterpartyDocument:
+            counterpartyRow && counterpartyRow.documentType !== '0'
+              ? `${DOC_SHORT_LABELS[counterpartyRow.documentType]} ${counterpartyRow.documentNumber}`
+              : null,
+          recordedByName: tenant.userName,
+          cashTendered,
+          cashChange,
+          remainingBalanceAfter: remainingBalanceAfter.isPositive()
+            ? remainingBalanceAfter.toFixed()
+            : '0.00',
+          note: body.note?.trim() || null,
+          parts: receiptPartsSnapshot,
+          allocations: [
+            {
+              obligationId: obligationRow.id,
+              installmentNumber: installmentIndex + 1,
+              totalInstallments,
+              dueDate: obligationRow.dueDate,
+              allocatedAmount: requestedTotal.toFixed(),
+              remainingAfter: obligationRemainingAfter.isPositive()
+                ? obligationRemainingAfter.toFixed()
+                : '0.00',
+            },
+          ],
+          idempotencyKey,
+          createdBy: tenant.userId,
+        });
+
+        const createdPayments: Payment[] = [];
+        const createdAllocations: PaymentAllocation[] = [];
+        const createdLedgerEntries: LedgerEntry[] = [];
+
+        for (const p of preparedParts) {
           const [insertedPayment] = await tx
             .insert(payments)
             .values({
+              id: p.paymentId,
               organizationId: tenant.organizationId,
               direction: isPayable ? 'out' : 'in',
               kind: isPayable ? 'purchase' : 'sale',
               saleId: obligationRow.saleId,
               purchaseId: obligationRow.purchaseId,
-              accountId: account.id,
-              method: part.method,
-              referenceNumber: refNumber,
-              amount: normalizedPartAmount,
+              receiptId: createdReceipt.id,
+              accountId: p.account.id,
+              method: p.method,
+              referenceNumber: p.referenceNumber,
+              amount: p.normalizedPartAmount,
               currency: parentDocCurrency,
               exchangeRate: parentDocExchangeRate,
-              paymentDate: today,
+              paymentDate,
               status: 'settled',
-              idempotencyKey: partKey,
-              note: partNote,
+              idempotencyKey: p.partKey,
+              note: p.partNote,
               createdBy: tenant.userId,
             })
             .returning();
@@ -703,7 +665,7 @@ export class ObligationsService {
               organizationId: tenant.organizationId,
               paymentId: insertedPayment.id,
               obligationId: obligationRow.id,
-              allocatedAmount: normalizedPartAmount,
+              allocatedAmount: p.normalizedPartAmount,
             })
             .returning();
 
@@ -720,18 +682,18 @@ export class ObligationsService {
             .insert(ledgerEntries)
             .values({
               organizationId: tenant.organizationId,
-              accountId: account.id,
+              accountId: p.account.id,
               direction: isPayable ? 'out' : 'in',
-              amount: normalizedPartAmount,
+              amount: p.normalizedPartAmount,
               currency: parentDocCurrency,
               occurredAt,
-              businessDate: sql`(${occurredAt.toISOString()}::timestamptz AT TIME ZONE 'America/Lima')::date`,
+              businessDate: paymentDate,
               sourceType: 'payment',
               sourcePaymentId: insertedPayment.id,
               sourceCashSessionId: null,
               sourceAdjustmentId: null,
-              idempotencyKey: `payment:${partKey}`,
-              note: partNote ? `${baseLedgerNote} · ${partNote}` : baseLedgerNote,
+              idempotencyKey: `payment:${p.partKey}`,
+              note: p.partNote ? `${baseLedgerNote} · ${p.partNote}` : baseLedgerNote,
               createdBy: tenant.userId,
             })
             .returning();
@@ -740,13 +702,18 @@ export class ObligationsService {
             throw new Error('Failed to insert ledger entry for obligation payment');
           }
 
-          const methodLabel = getEffectivePaymentMethodLabel(part.method, methodCfg.labelOverride);
           createdPayments.push(
-            mapPaymentRow(insertedPayment, account.name, methodLabel, tenant.userName),
+            mapPaymentRow(
+              insertedPayment,
+              p.account.name,
+              p.methodLabel,
+              tenant.userName,
+              createdReceipt.receiptNumber,
+            ),
           );
           createdAllocations.push(mapAllocationRow(insertedAllocation));
           createdLedgerEntries.push(
-            mapLedgerEntryRow(insertedLedger, account.name, account.kind, tenant.userName),
+            mapLedgerEntryRow(insertedLedger, p.account.name, p.account.kind, tenant.userName),
           );
         }
 
@@ -781,6 +748,7 @@ export class ObligationsService {
           payments: createdPayments,
           allocations: createdAllocations,
           ledgerEntries: createdLedgerEntries,
+          receipt: createdReceipt,
         };
       });
     } catch (error) {
@@ -810,111 +778,6 @@ export class ObligationsService {
       }
       throw error;
     }
-  }
-
-  private async resolveIdentifiedCustomer(
-    tx: OrganizationTx,
-    tenant: TenantContext,
-    body: CreateCreditSaleBody,
-  ): Promise<CounterpartyRow> {
-    if (body.counterpartyId) {
-      const [existing] = await tx
-        .select()
-        .from(counterparties)
-        .where(
-          and(
-            eq(counterparties.id, body.counterpartyId),
-            eq(counterparties.organizationId, tenant.organizationId),
-          ),
-        )
-        .limit(1);
-
-      if (!existing) {
-        throw new NotFoundException('No encontramos el cliente seleccionado.');
-      }
-      if (existing.documentType === '0') {
-        throw new BadRequestException({
-          error: 'Cliente requerido para Fiado',
-          message: 'Para vender al Fiado necesitas elegir o registrar un cliente con DNI o RUC.',
-          errors: [{ path: 'counterpartyId', message: 'No puedes fiar a «Sin identificar».' }],
-        });
-      }
-      if (!existing.isCustomer || !existing.isActive) {
-        const [reactivated] = await tx
-          .update(counterparties)
-          .set({
-            isCustomer: true,
-            isActive: true,
-            updatedAt: new Date(),
-            updatedBy: tenant.userId,
-          })
-          .where(eq(counterparties.id, existing.id))
-          .returning();
-        if (reactivated) return reactivated;
-      }
-      return existing;
-    }
-
-    if (body.customer) {
-      const normalizedDoc = assertValidCounterpartyDocument(
-        body.customer.documentType,
-        body.customer.documentNumber,
-      );
-      const [existing] = await tx
-        .select()
-        .from(counterparties)
-        .where(
-          and(
-            eq(counterparties.organizationId, tenant.organizationId),
-            eq(counterparties.documentType, body.customer.documentType),
-            eq(counterparties.documentNumber, normalizedDoc),
-          ),
-        )
-        .limit(1);
-
-      if (existing) {
-        if (!existing.isCustomer || !existing.isActive) {
-          const [updated] = await tx
-            .update(counterparties)
-            .set({
-              isCustomer: true,
-              isActive: true,
-              updatedAt: new Date(),
-              updatedBy: tenant.userId,
-            })
-            .where(eq(counterparties.id, existing.id))
-            .returning();
-          if (updated) return updated;
-        }
-        return existing;
-      }
-
-      const [created] = await tx
-        .insert(counterparties)
-        .values({
-          organizationId: tenant.organizationId,
-          isCustomer: true,
-          isSupplier: false,
-          documentType: body.customer.documentType,
-          documentNumber: normalizeCounterpartyDocument(body.customer.documentType, normalizedDoc),
-          legalName: body.customer.legalName.trim(),
-          tradeName: body.customer.tradeName?.trim() || null,
-          phone: body.customer.phone?.trim() || null,
-          paymentTermsDays: 0,
-          isActive: true,
-          createdBy: tenant.userId,
-        })
-        .returning();
-
-      if (!created) {
-        throw new Error('Failed to create credit customer');
-      }
-      return created;
-    }
-
-    throw new BadRequestException(
-      'Para vender al Fiado debes seleccionar o registrar un cliente identificado.',
-    );
   }
 
   private async resolveTargetAccount(
@@ -1099,6 +962,15 @@ export class ObligationsService {
       }
     }
 
+    const allocReceiptIds = allocationJoined
+      .map((r) => r.payment.receiptId)
+      .filter((id): id is string => id !== null);
+    const receiptNumberMap = await this.paymentReceiptsService.loadReceiptNumbersMap(
+      tx,
+      organizationId,
+      allocReceiptIds,
+    );
+
     const allocsByObligation = new Map<string, ObligationPaymentSummary[]>();
     const settledSumByObligation = new Map<string, Money>();
 
@@ -1112,6 +984,10 @@ export class ObligationsService {
       list.push({
         id: row.allocation.id,
         paymentId: row.payment.id,
+        receiptId: row.payment.receiptId ?? null,
+        receiptNumber: row.payment.receiptId
+          ? (receiptNumberMap.get(row.payment.receiptId) ?? null)
+          : null,
         allocatedAmount: Money.fromString(row.allocation.allocatedAmount).toFixed(),
         paymentAmount: Money.fromString(row.payment.amount).toFixed(),
         method: row.payment.method as PaymentMethod,
@@ -1330,6 +1206,19 @@ export class ObligationsService {
       throw new NotFoundException('No encontramos la cuota asociada al abono.');
     }
 
+    const receipt =
+      (await this.paymentReceiptsService.findByIdempotencyKeyInTx(
+        tx,
+        organizationId,
+        idempotencyKey,
+      )) ??
+      (anchor.receiptId
+        ? await this.paymentReceiptsService.findByIdInTx(tx, organizationId, anchor.receiptId)
+        : null);
+    if (!receipt) {
+      throw new NotFoundException('No encontramos el recibo de pago asociado al abono.');
+    }
+
     return {
       obligation: hydratedItem,
       payments: matchingPayments.map((p) =>
@@ -1341,6 +1230,7 @@ export class ObligationsService {
             methodOverrideMap.get(p.method) ?? null,
           ),
           actorMap.get(p.createdBy) ?? 'Usuario',
+          receipt.receiptNumber,
         ),
       ),
       allocations: allocRows.map(mapAllocationRow),
@@ -1352,6 +1242,7 @@ export class ObligationsService {
           actorMap.get(l.createdBy) ?? 'Usuario',
         ),
       ),
+      receipt,
     };
   }
 
@@ -1370,23 +1261,6 @@ export class ObligationsService {
       );
 
     return Money.fromString(row?.total ?? '0.00').toFixed();
-  }
-
-  private async resolveIgvRateForDate(tx: OrganizationTx, issueDate: string): Promise<string> {
-    const [rateRow] = await tx
-      .select({ rate: taxRates.rate })
-      .from(taxRates)
-      .where(
-        and(
-          eq(taxRates.kind, 'igv'),
-          lte(taxRates.validFrom, issueDate),
-          or(isNull(taxRates.validTo), sql`${taxRates.validTo} >= ${issueDate}`),
-        ),
-      )
-      .orderBy(desc(taxRates.validFrom))
-      .limit(1);
-
-    return rateRow?.rate ?? DEFAULT_IGV_RATE;
   }
 
   private async loadActiveThresholds(
@@ -1411,20 +1285,6 @@ export class ObligationsService {
       validTo: row.validTo,
       legalReference: row.legalReference,
     }));
-  }
-
-  private async nextSaleInternalNumber(
-    tx: OrganizationTx,
-    organizationId: string,
-  ): Promise<number> {
-    const [row] = await tx
-      .select({
-        nextNum: sql<number>`COALESCE(MAX(${sales.internalNumber}), 0) + 1`,
-      })
-      .from(sales)
-      .where(eq(sales.organizationId, organizationId));
-
-    return Number(row?.nextNum ?? 1);
   }
 }
 

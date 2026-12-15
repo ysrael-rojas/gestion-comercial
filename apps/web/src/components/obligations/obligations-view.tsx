@@ -2,12 +2,6 @@
 
 import { OBLIGATION_STATUS_LABELS, PAYMENT_STATUS_LABELS, UI_COPY } from '@gestion-comercial/copy';
 import {
-  evaluateBankingLaw,
-  getCompatibleAccountKinds,
-  type LegalThresholdRuleInput,
-  Money,
-} from '@gestion-comercial/domain';
-import {
   Alert,
   Badge,
   Button,
@@ -21,43 +15,24 @@ import {
   DialogTitle,
   Input,
   Label,
-  Select,
 } from '@gestion-comercial/ui-web';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  AlertTriangle,
-  CalendarClock,
-  Clock3,
-  Info,
-  Plus,
-  RefreshCw,
-  RotateCcw,
-  Search,
-  Trash2,
-} from 'lucide-react';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { CalendarClock, Clock3, FileText, Info, RefreshCw, RotateCcw, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import {
-  ApiError,
-  fetchAccounts,
   fetchObligations,
-  fetchPaymentMethodsConfig,
+  fetchPaymentReceipt,
   type MeResponse,
   type ObligationListItem,
   type ObligationPaymentSummary,
-  payObligationItem,
+  type PaymentReceipt,
   reversePaymentItem,
 } from '../../lib/api';
+import { PaymentReceiptDialog } from '../payments/payment-receipt-dialog';
+import { RecordPaymentDialog } from '../payments/record-payment-dialog';
 
 type FilterTab = 'open' | 'overdue' | 'partial' | 'settled' | 'all';
-
-interface DraftPaymentPart {
-  key: string;
-  method: string;
-  amount: string;
-  accountId: string;
-  referenceNumber: string;
-}
 
 function createIdempotencyKey(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -99,6 +74,7 @@ interface ObligationsViewProps {
 
 export function ObligationsView({ me, kind }: ObligationsViewProps) {
   const copy = UI_COPY.obligations;
+  const receiptCopy = UI_COPY.paymentReceipt;
   const queryClient = useQueryClient();
   const isReceivable = kind === 'receivable';
   const isReadOnly = me.role === 'accountant';
@@ -106,7 +82,6 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
     ? me.role === 'admin' || me.role === 'cashier' || me.role === 'seller'
     : me.role === 'admin' || me.role === 'cashier';
   const canReversePayment = me.role === 'admin';
-  const canReadAccounts = me.role === 'admin' || me.role === 'cashier';
 
   const [filterTab, setFilterTab] = useState<FilterTab>('open');
   const [searchInput, setSearchInput] = useState('');
@@ -114,13 +89,11 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
     null,
   );
 
-  // Payment dialog state
+  // Payment & receipt dialog state
   const [payTarget, setPayTarget] = useState<ObligationListItem | null>(null);
-  const [payParts, setPayParts] = useState<DraftPaymentPart[]>([]);
-  const [payNote, setPayNote] = useState('');
-  const [payIdempotencyKey, setPayIdempotencyKey] = useState('');
-  const [payValidationError, setPayValidationError] = useState<string | null>(null);
-  const [payNetworkError, setPayNetworkError] = useState<string | null>(null);
+  const [activeReceipt, setActiveReceipt] = useState<PaymentReceipt | null>(null);
+  const [receiptDialogOpen, setReceiptDialogOpen] = useState(false);
+  const [loadingReceiptId, setLoadingReceiptId] = useState<string | null>(null);
 
   // Reversal dialog state
   const [reverseTarget, setReverseTarget] = useState<ObligationPaymentSummary | null>(null);
@@ -144,44 +117,6 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
   });
 
-  const methodsConfigQuery = useQuery({
-    queryKey: ['config', 'payment-methods'],
-    queryFn: fetchPaymentMethodsConfig,
-    enabled: canRecordPayment,
-  });
-
-  const accountsQuery = useQuery({
-    queryKey: ['accounts'],
-    queryFn: fetchAccounts,
-    enabled: canRecordPayment && canReadAccounts,
-  });
-
-  const enabledMethods = useMemo(() => {
-    const items = methodsConfigQuery.data?.items ?? [];
-    return items
-      .filter((item) => item.isEnabled && !item.isCreditDeferred)
-      .sort((a, b) => a.displayOrder - b.displayOrder);
-  }, [methodsConfigQuery.data]);
-
-  const thresholdsList = useMemo<LegalThresholdRuleInput[]>(() => {
-    const t = methodsConfigQuery.data?.thresholds;
-    if (!t) return [];
-    const result: LegalThresholdRuleInput[] = [];
-    for (const item of [t.bankingLawPen, t.bankingLawUsd, t.unidentifiedBoletaPen]) {
-      if (item) {
-        result.push({
-          kind: item.kind,
-          amount: item.amount,
-          currency: item.currency,
-          validFrom: item.validFrom,
-          validTo: item.validTo,
-          legalReference: item.legalReference,
-        });
-      }
-    }
-    return result;
-  }, [methodsConfigQuery.data]);
-
   const firstPage = obligationsQuery.data?.pages[0];
   const allLoadedItems = obligationsQuery.data?.pages.flatMap((page) => page.items) ?? [];
   const displayedItems = useMemo(() => {
@@ -191,170 +126,26 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
     return allLoadedItems;
   }, [allLoadedItems, filterTab]);
 
-  const bankingCheck = useMemo(() => {
-    if (!payTarget) {
-      return {
-        requiresBankingMethod: false,
-        thresholdAmount: '2000.00',
-        currency: 'PEN' as const,
-      };
-    }
-    return evaluateBankingLaw({
-      amount: payTarget.documentTotal,
-      currency: payTarget.currency,
-      thresholds: thresholdsList,
-      issueDate: payTarget.issueDate,
-    });
-  }, [payTarget, thresholdsList]);
-
-  function getCompatibleAccountsForMethod(method: string, currency: 'PEN' | 'USD') {
-    const allowedKinds = getCompatibleAccountKinds(
-      method as Parameters<typeof getCompatibleAccountKinds>[0],
-    );
-    const list = accountsQuery.data?.items ?? [];
-    return list.filter((acc) => {
-      if (!acc.isActive || acc.currency !== currency) return false;
-      if (!isReceivable && me.role === 'cashier' && acc.kind !== 'cash_box') {
-        return false;
-      }
-      return allowedKinds.length === 0 || allowedKinds.includes(acc.kind);
-    });
-  }
-
-  function pickDefaultMethod(currency: 'PEN' | 'USD', requireBanking: boolean): string {
-    const candidates = enabledMethods.filter((m) => {
-      if (requireBanking && !m.isBankingLawCompliant) return false;
-      if (!isReceivable && me.role === 'cashier' && !m.isCash) return false;
-      if (canReadAccounts) {
-        return getCompatibleAccountsForMethod(m.method, currency).length > 0;
-      }
-      return m.hasCompatibleAccount;
-    });
-    return (candidates[0] ?? enabledMethods[0])?.method ?? 'yape';
-  }
-
   function openPayDialog(item: ObligationListItem) {
-    const reqBanking = evaluateBankingLaw({
-      amount: item.documentTotal,
-      currency: item.currency,
-      thresholds: thresholdsList,
-      issueDate: item.issueDate,
-    }).requiresBankingMethod;
-    const defaultMethod = pickDefaultMethod(item.currency, reqBanking);
-    const compatAccounts = canReadAccounts
-      ? getCompatibleAccountsForMethod(defaultMethod, item.currency)
-      : [];
-
     setPayTarget(item);
-    setPayParts([
-      {
-        key: createIdempotencyKey('part'),
-        method: defaultMethod,
-        amount: item.remainingAmount,
-        accountId: compatAccounts[0]?.id ?? '',
-        referenceNumber: '',
-      },
-    ]);
-    setPayNote('');
-    setPayIdempotencyKey(createIdempotencyKey('obpay'));
-    setPayValidationError(null);
-    setPayNetworkError(null);
     setFeedback(null);
   }
 
-  function handlePartMethodChange(index: number, nextMethod: string) {
-    if (!payTarget) return;
-    const compatAccounts = canReadAccounts
-      ? getCompatibleAccountsForMethod(nextMethod, payTarget.currency)
-      : [];
-    setPayParts((prev) =>
-      prev.map((part, idx) =>
-        idx === index
-          ? {
-              ...part,
-              method: nextMethod,
-              accountId: compatAccounts[0]?.id ?? '',
-              referenceNumber: '',
-            }
-          : part,
-      ),
-    );
-    setPayValidationError(null);
-  }
-
-  function handleAddPart() {
-    if (!payTarget) return;
-    let allocated = Money.zero();
-    for (const part of payParts) {
-      try {
-        const m = Money.fromString(part.amount.trim());
-        if (m.isPositive()) {
-          allocated = allocated.add(m);
-        }
-      } catch {
-        // ignore unparseable draft
-      }
-    }
-    const remaining = Money.fromString(payTarget.remainingAmount).sub(allocated);
-    const defaultAmount = remaining.isPositive() ? remaining.toFixed() : '0.00';
-    const nextMethod = pickDefaultMethod(payTarget.currency, bankingCheck.requiresBankingMethod);
-    const compatAccounts = canReadAccounts
-      ? getCompatibleAccountsForMethod(nextMethod, payTarget.currency)
-      : [];
-
-    setPayParts((prev) => [
-      ...prev,
-      {
-        key: createIdempotencyKey('part'),
-        method: nextMethod,
-        amount: defaultAmount,
-        accountId: compatAccounts[0]?.id ?? '',
-        referenceNumber: '',
-      },
-    ]);
-  }
-
-  const payMutation = useMutation({
-    mutationFn: async () => {
-      if (!payTarget) throw new Error('No obligation selected');
-      return payObligationItem(payTarget.id, payIdempotencyKey, {
-        parts: payParts.map((part) => ({
-          method: part.method as Parameters<typeof payObligationItem>[2]['parts'][number]['method'],
-          amount: Money.fromString(part.amount.trim()).toFixed(),
-          accountId: canReadAccounts && part.accountId ? part.accountId : undefined,
-          referenceNumber: part.referenceNumber.trim() || null,
-        })),
-        note: payNote.trim() || null,
-      });
-    },
-    onSuccess: async () => {
-      setPayTarget(null);
-      setPayValidationError(null);
-      setPayNetworkError(null);
+  async function handleViewReceipt(receiptId: string) {
+    setLoadingReceiptId(receiptId);
+    try {
+      const receipt = await fetchPaymentReceipt(receiptId);
+      setActiveReceipt(receipt);
+      setReceiptDialogOpen(true);
+    } catch (err) {
       setFeedback({
-        tone: 'success',
-        text: isReceivable ? copy.dialogCollectSuccess : copy.dialogPaySuccess,
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'No pudimos cargar el recibo de pago.',
       });
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['obligations'] }),
-        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
-        queryClient.invalidateQueries({ queryKey: ['accounts'] }),
-        queryClient.invalidateQueries({ queryKey: ['ledger'] }),
-        queryClient.invalidateQueries({ queryKey: ['sales'] }),
-        queryClient.invalidateQueries({ queryKey: ['purchases'] }),
-        queryClient.invalidateQueries({ queryKey: ['seller', 'today'] }),
-      ]);
-    },
-    onError: (err) => {
-      if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
-        setPayNetworkError(null);
-        setPayValidationError(err.message);
-      } else {
-        setPayValidationError(null);
-        setPayNetworkError(copy.dialogNetworkError);
-      }
-    },
-  });
+    } finally {
+      setLoadingReceiptId(null);
+    }
+  }
 
   const reverseMutation = useMutation({
     mutationFn: async () => {
@@ -366,10 +157,16 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
       );
     },
     onSuccess: async () => {
+      const reversedReceiptId = reverseTarget?.receiptId ?? null;
       setReverseTarget(null);
       setReverseReason('');
       setReverseError(null);
       setFeedback({ tone: 'success', text: copy.reverseSuccess });
+      if (reversedReceiptId && activeReceipt?.id === reversedReceiptId) {
+        fetchPaymentReceipt(reversedReceiptId)
+          .then(setActiveReceipt)
+          .catch(() => {});
+      }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['obligations'] }),
         queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
@@ -384,63 +181,6 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
       setReverseError(err instanceof Error ? err.message : 'No pudimos revertir este abono.');
     },
   });
-
-  function handlePaySubmit(event: React.FormEvent) {
-    event.preventDefault();
-    if (!payTarget) return;
-    setPayValidationError(null);
-    setPayNetworkError(null);
-
-    let sum = Money.zero();
-    for (let i = 0; i < payParts.length; i += 1) {
-      const part = payParts[i];
-      if (!part) continue;
-      let partMoney: Money;
-      try {
-        partMoney = Money.fromString(part.amount.trim());
-      } catch {
-        setPayValidationError(`Ingresa un monto válido en el medio #${i + 1}.`);
-        return;
-      }
-      if (!partMoney.isPositive()) {
-        setPayValidationError(`El monto del medio #${i + 1} debe ser mayor a cero.`);
-        return;
-      }
-      const methodCfg = enabledMethods.find((m) => m.method === part.method);
-      if (methodCfg?.requiresReference && !part.referenceNumber.trim()) {
-        setPayValidationError(`Ingresa el número de operación para ${methodCfg.effectiveLabel}.`);
-        return;
-      }
-      if (bankingCheck.requiresBankingMethod && methodCfg && !methodCfg.isBankingLawCompliant) {
-        setPayValidationError(
-          `Como el comprobante llega o supera ${formatMoney(payTarget.currency, bankingCheck.thresholdAmount)}, usa banco, Yape, Plin o tarjeta.`,
-        );
-        return;
-      }
-      sum = sum.add(partMoney);
-    }
-
-    const remainingMoney = Money.fromString(payTarget.remainingAmount);
-    if (sum.gt(remainingMoney)) {
-      setPayValidationError(copy.dialogExceedsRemainingError);
-      return;
-    }
-
-    payMutation.mutate();
-  }
-
-  const partsSum = useMemo(() => {
-    let total = Money.zero();
-    for (const part of payParts) {
-      try {
-        const m = Money.fromString(part.amount.trim());
-        if (m.isPositive()) total = total.add(m);
-      } catch {
-        // ignore invalid draft
-      }
-    }
-    return total.toFixed();
-  }, [payParts]);
 
   const filterButtons: Array<{ id: FilterTab; label: string }> = [
     { id: 'open', label: copy.filterPending },
@@ -689,6 +429,11 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
                           >
                             <div className="min-w-0 space-x-2 text-slate-800">
                               <span className="font-semibold">{alloc.methodLabel}</span>
+                              {alloc.receiptNumber ? (
+                                <Badge variant="neutral" className="font-mono">
+                                  {alloc.receiptNumber}
+                                </Badge>
+                              ) : null}
                               <span>· {alloc.accountName}</span>
                               {alloc.referenceNumber ? (
                                 <span className="text-slate-700">
@@ -703,7 +448,7 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
                               ) : null}
                             </div>
 
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span
                                 className={`font-bold tabular-nums ${
                                   alloc.status === 'reversed'
@@ -713,6 +458,23 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
                               >
                                 {formatMoney(item.currency, alloc.allocatedAmount)}
                               </span>
+                              {alloc.receiptId ? (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  onClick={() => {
+                                    if (alloc.receiptId) {
+                                      void handleViewReceipt(alloc.receiptId);
+                                    }
+                                  }}
+                                  disabled={loadingReceiptId === alloc.receiptId}
+                                  className="min-h-11 px-3 text-xs"
+                                  data-testid={`view-receipt-${alloc.receiptId}`}
+                                >
+                                  <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>{receiptCopy.viewReceiptButton}</span>
+                                </Button>
+                              ) : null}
                               {canReversePayment && alloc.status === 'settled' ? (
                                 <Button
                                   type="button"
@@ -777,225 +539,55 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
         </div>
       ) : null}
 
-      {/* Split / partial payment dialog */}
-      <Dialog open={payTarget !== null} onOpenChange={(open) => !open && setPayTarget(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto bg-card sm:max-w-lg">
-          {payTarget ? (
-            <form onSubmit={handlePaySubmit} className="space-y-4">
-              <DialogHeader>
-                <DialogTitle>
-                  {isReceivable ? copy.dialogCollectTitle : copy.dialogPayTitle}
-                </DialogTitle>
-                <DialogDescription>
-                  {payTarget.counterpartyName} · {payTarget.voucherNumber} ·{' '}
-                  {copy.dialogRemainingPrefix}{' '}
-                  <strong className="font-mono text-foreground tabular-nums">
-                    {formatMoney(payTarget.currency, payTarget.remainingAmount)}
-                  </strong>
-                </DialogDescription>
-              </DialogHeader>
+      {payTarget ? (
+        <RecordPaymentDialog
+          open={payTarget !== null}
+          onOpenChange={(open) => {
+            if (!open) setPayTarget(null);
+          }}
+          mode={isReceivable ? 'obligation_receivable' : 'obligation_payable'}
+          documentId={payTarget.id}
+          documentLabel={`${payTarget.counterpartyName} · ${payTarget.voucherNumber}`}
+          issueDate={payTarget.issueDate}
+          currency={payTarget.currency}
+          maxAmount={payTarget.remainingAmount}
+          documentTotal={payTarget.documentTotal}
+          obligations={[
+            {
+              id: payTarget.id,
+              installmentNumber: payTarget.installmentNumber,
+              dueDate: payTarget.dueDate,
+              remainingAmount: payTarget.remainingAmount,
+            },
+          ]}
+          me={me}
+          onSuccess={async (receipt) => {
+            setPayTarget(null);
+            setFeedback({
+              tone: 'success',
+              text: isReceivable ? copy.dialogCollectSuccess : copy.dialogPaySuccess,
+            });
+            setActiveReceipt(receipt);
+            setReceiptDialogOpen(true);
+            await Promise.all([
+              queryClient.invalidateQueries({ queryKey: ['obligations'] }),
+              queryClient.invalidateQueries({ queryKey: ['payments'] }),
+              queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+              queryClient.invalidateQueries({ queryKey: ['accounts'] }),
+              queryClient.invalidateQueries({ queryKey: ['ledger'] }),
+              queryClient.invalidateQueries({ queryKey: ['sales'] }),
+              queryClient.invalidateQueries({ queryKey: ['purchases'] }),
+              queryClient.invalidateQueries({ queryKey: ['seller', 'today'] }),
+            ]);
+          }}
+        />
+      ) : null}
 
-              {bankingCheck.requiresBankingMethod ? (
-                <Alert tone="warning">
-                  <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>
-                    Documento desde{' '}
-                    <strong className="font-mono">
-                      {formatMoney(payTarget.currency, bankingCheck.thresholdAmount)}
-                    </strong>
-                    : todo abono debe usar banco, Yape, Plin o tarjeta.
-                  </span>
-                </Alert>
-              ) : null}
-
-              {payNetworkError ? (
-                <Alert tone="error" data-testid="pay-obligation-network-error">
-                  {payNetworkError}
-                </Alert>
-              ) : null}
-              {payValidationError ? <Alert tone="error">{payValidationError}</Alert> : null}
-
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-bold text-slate-900">{copy.dialogPartsTitle}</p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={handleAddPart}
-                    className="min-h-11 px-3 text-xs"
-                    data-testid="add-payment-part-btn"
-                  >
-                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{copy.dialogAddPartButton}</span>
-                  </Button>
-                </div>
-
-                {payParts.map((part, idx) => {
-                  const availableMethodsForPart = enabledMethods.filter((m) => {
-                    if (bankingCheck.requiresBankingMethod && !m.isBankingLawCompliant) {
-                      return false;
-                    }
-                    if (!isReceivable && me.role === 'cashier' && !m.isCash) {
-                      return false;
-                    }
-                    return true;
-                  });
-                  const methodCfg = enabledMethods.find((m) => m.method === part.method);
-                  const compatAccounts = canReadAccounts
-                    ? getCompatibleAccountsForMethod(part.method, payTarget.currency)
-                    : [];
-
-                  return (
-                    <div
-                      key={part.key}
-                      className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3"
-                      data-testid={`payment-part-row-${idx}`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-slate-700 uppercase">
-                          Medio #{idx + 1}
-                        </span>
-                        {payParts.length > 1 ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setPayParts((prev) => prev.filter((_, itemIdx) => itemIdx !== idx))
-                            }
-                            className="inline-flex min-h-11 items-center gap-1 rounded px-2 text-xs font-semibold text-rose-700 hover:bg-rose-50"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>{copy.dialogRemovePartButton}</span>
-                          </button>
-                        ) : null}
-                      </div>
-
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <div className="space-y-1">
-                          <Label htmlFor={`part-method-${idx}`}>
-                            {isReceivable ? copy.dialogMethodLabel : copy.dialogPayMethodLabel}
-                          </Label>
-                          <Select
-                            id={`part-method-${idx}`}
-                            value={part.method}
-                            onChange={(e) => handlePartMethodChange(idx, e.target.value)}
-                          >
-                            {availableMethodsForPart.map((m) => (
-                              <option key={m.method} value={m.method}>
-                                {m.effectiveLabel}
-                              </option>
-                            ))}
-                          </Select>
-                        </div>
-
-                        <div className="space-y-1">
-                          <Label htmlFor={`part-amount-${idx}`}>
-                            {copy.dialogAmountLabel} ({payTarget.currency === 'USD' ? 'US$' : 'S/'})
-                          </Label>
-                          <Input
-                            id={`part-amount-${idx}`}
-                            inputMode="decimal"
-                            value={part.amount}
-                            onChange={(e) =>
-                              setPayParts((prev) =>
-                                prev.map((row, itemIdx) =>
-                                  itemIdx === idx ? { ...row, amount: e.target.value } : row,
-                                ),
-                              )
-                            }
-                            className="text-right font-mono tabular-nums"
-                            required
-                          />
-                        </div>
-                      </div>
-
-                      {canReadAccounts && compatAccounts.length > 0 ? (
-                        <div className="space-y-1">
-                          <Label htmlFor={`part-account-${idx}`}>
-                            {isReceivable ? 'Cuenta destino' : copy.dialogAccountLabel}
-                          </Label>
-                          <Select
-                            id={`part-account-${idx}`}
-                            value={part.accountId}
-                            onChange={(e) =>
-                              setPayParts((prev) =>
-                                prev.map((row, itemIdx) =>
-                                  itemIdx === idx ? { ...row, accountId: e.target.value } : row,
-                                ),
-                              )
-                            }
-                          >
-                            {compatAccounts.map((acc) => (
-                              <option key={acc.id} value={acc.id}>
-                                {acc.name}
-                              </option>
-                            ))}
-                          </Select>
-                        </div>
-                      ) : null}
-
-                      {methodCfg?.requiresReference ? (
-                        <div className="space-y-1">
-                          <Label htmlFor={`part-ref-${idx}`}>{copy.dialogReferenceLabel}</Label>
-                          <Input
-                            id={`part-ref-${idx}`}
-                            value={part.referenceNumber}
-                            onChange={(e) =>
-                              setPayParts((prev) =>
-                                prev.map((row, itemIdx) =>
-                                  itemIdx === idx
-                                    ? { ...row, referenceNumber: e.target.value }
-                                    : row,
-                                ),
-                              )
-                            }
-                            placeholder={copy.dialogReferencePlaceholder}
-                            required
-                          />
-                        </div>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="obligation-pay-note">{copy.dialogNoteLabel}</Label>
-                <Input
-                  id="obligation-pay-note"
-                  value={payNote}
-                  onChange={(e) => setPayNote(e.target.value)}
-                  placeholder={copy.dialogNotePlaceholder}
-                />
-              </div>
-
-              <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
-                <span className="font-semibold text-slate-700">{copy.dialogPartsTotalLabel}</span>
-                <span className="font-mono text-base font-bold text-slate-900 tabular-nums">
-                  {formatMoney(payTarget.currency, partsSum)}
-                </span>
-              </div>
-
-              <DialogFooter className="gap-2 sm:justify-end">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setPayTarget(null)}
-                  className="min-h-11"
-                >
-                  {UI_COPY.credit.cancelButton}
-                </Button>
-                <Button type="submit" disabled={payMutation.isPending} className="min-h-11">
-                  {payMutation.isPending
-                    ? copy.dialogSubmittingButton
-                    : isReceivable
-                      ? copy.dialogConfirmCollectButton
-                      : copy.dialogConfirmPayButton}
-                </Button>
-              </DialogFooter>
-            </form>
-          ) : null}
-        </DialogContent>
-      </Dialog>
+      <PaymentReceiptDialog
+        receipt={activeReceipt}
+        open={receiptDialogOpen}
+        onOpenChange={setReceiptDialogOpen}
+      />
 
       {/* Admin reversal confirmation dialog */}
       <Dialog

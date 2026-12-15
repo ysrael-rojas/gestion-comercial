@@ -1,5 +1,8 @@
-import { assertValidMoneyString } from '@gestion-comercial/domain';
+import { assertValidMoneyString, DOCUMENT_STATUSES } from '@gestion-comercial/domain';
 import { z } from 'zod';
+
+export const DocumentStatusSchema = z.enum(DOCUMENT_STATUSES);
+export type DocumentStatus = z.infer<typeof DocumentStatusSchema>;
 
 export const MoneyStringSchema = z
   .string()

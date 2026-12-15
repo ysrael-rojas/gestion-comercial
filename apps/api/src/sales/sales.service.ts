@@ -5,9 +5,12 @@ import type {
   CreateSaleResponse,
   ListSalesQuery,
   ListSalesResponse,
+  PaymentObligation,
   Sale,
+  SaleDetail,
   SaleFormContextResponse,
   SaleNumberWarning,
+  SalePaymentStatus,
   VoidGapSaleBody,
   VoidSaleBody,
 } from '@gestion-comercial/contract';
@@ -17,6 +20,9 @@ import {
   legalThresholds,
   type OrganizationTx,
   organizations,
+  type PaymentObligationRow,
+  paymentAllocations,
+  paymentObligations,
   payments,
   type SaleRow,
   sales,
@@ -27,11 +33,16 @@ import {
   withOrganization,
 } from '@gestion-comercial/db';
 import {
+  assertInstallmentsSumEqualsTotal,
+  buildInstallmentScheduleByDueDate,
   businessDate,
   convertToPen,
   DEFAULT_IGV_RATE,
   deriveSaleAmounts,
+  evaluateUnidentifiedBoleta,
   formatVoucherId,
+  type LegalThresholdRuleInput,
+  Money,
   nextCorrelativo,
   normalizeSeriesCode,
   parseExchangeRate,
@@ -45,7 +56,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, desc, eq, gte, ilike, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, ilike, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import type { TenantContext } from '../auth/tenant-context.js';
 import { isPgUniqueViolation, mapVoucherSeries } from '../config/config.mappers.js';
 import { DatabaseService } from '../db/database.service.js';
@@ -110,6 +121,36 @@ export class SalesService {
           ? seriesRows.filter((row) => row.validTo === null && row.numberingMode === 'auto')
           : seriesRows;
 
+      if (tenant.role !== 'accountant') {
+        const [existingUnid] = await tx
+          .select({ id: counterparties.id })
+          .from(counterparties)
+          .where(
+            and(
+              eq(counterparties.organizationId, tenant.organizationId),
+              eq(counterparties.documentType, '0'),
+              eq(counterparties.isCustomer, true),
+            ),
+          )
+          .limit(1);
+
+        if (!existingUnid) {
+          await tx
+            .insert(counterparties)
+            .values({
+              organizationId: tenant.organizationId,
+              isCustomer: true,
+              isSupplier: false,
+              documentType: '0',
+              documentNumber: '00000000',
+              legalName: 'Sin identificar',
+              isActive: true,
+              createdBy: tenant.userId,
+            })
+            .onConflictDoNothing();
+        }
+      }
+
       return {
         today,
         defaultVoucherType: org?.defaultVoucherType ?? '03',
@@ -141,6 +182,7 @@ export class SalesService {
 
   async list(tenant: TenantContext, query: ListSalesQuery): Promise<ListSalesResponse> {
     return withOrganization(this.database.db, tenant.organizationId, async (tx) => {
+      const today = businessDate();
       const conditions = [eq(sales.organizationId, tenant.organizationId)];
 
       if (tenant.role === 'seller') {
@@ -155,6 +197,9 @@ export class SalesService {
       }
       if (query.status) {
         conditions.push(eq(sales.status, query.status));
+      }
+      if (query.paymentCondition) {
+        conditions.push(eq(sales.paymentCondition, query.paymentCondition));
       }
 
       const rawQ = query.q?.trim();
@@ -204,7 +249,7 @@ export class SalesService {
         }
       }
 
-      const rows = await tx
+      const baseQuery = tx
         .select({
           sale: sales,
           counterparty: counterparties,
@@ -214,23 +259,40 @@ export class SalesService {
         .leftJoin(counterparties, eq(sales.counterpartyId, counterparties.id))
         .leftJoin(user, eq(sales.createdBy, user.id))
         .where(and(...conditions))
-        .orderBy(desc(sales.issueDate), desc(sales.id))
-        .limit(query.limit + 1);
+        .orderBy(desc(sales.issueDate), desc(sales.id));
 
-      const hasMore = rows.length > query.limit;
-      const sliced = hasMore ? rows.slice(0, query.limit) : rows;
-      const last = sliced[sliced.length - 1]?.sale;
+      const rows = query.paymentStatus ? await baseQuery : await baseQuery.limit(query.limit + 1);
+
+      const summaries = await this.loadPaymentSummariesForSales(
+        tx,
+        tenant.organizationId,
+        rows.map((r) => r.sale),
+        today,
+      );
+
+      let mapped = rows.map((r) =>
+        mapSaleRow(r.sale, r.counterparty, r.createdByName, summaries.get(r.sale.id)),
+      );
+
+      if (query.paymentStatus) {
+        mapped = mapped.filter((item) => item.paymentStatus === query.paymentStatus);
+      }
+
+      const hasMore = mapped.length > query.limit;
+      const items = hasMore ? mapped.slice(0, query.limit) : mapped;
+      const last = items[items.length - 1];
       const nextCursor = hasMore && last ? `${last.issueDate}|${last.id}` : null;
 
       return {
-        items: sliced.map((r) => mapSaleRow(r.sale, r.counterparty, r.createdByName)),
+        items,
         nextCursor,
       };
     });
   }
 
-  async getById(tenant: TenantContext, id: string): Promise<Sale> {
+  async getById(tenant: TenantContext, id: string): Promise<SaleDetail> {
     return withOrganization(this.database.db, tenant.organizationId, async (tx) => {
+      const today = businessDate();
       const [row] = await tx
         .select({
           sale: sales,
@@ -251,7 +313,18 @@ export class SalesService {
         throw new ForbiddenException('Solo puedes ver las ventas que registraste.');
       }
 
-      return mapSaleRow(row.sale, row.counterparty, row.createdByName);
+      const summaries = await this.loadPaymentSummariesForSales(
+        tx,
+        tenant.organizationId,
+        [row.sale],
+        today,
+      );
+      const summary = summaries.get(row.sale.id);
+
+      return {
+        ...mapSaleRow(row.sale, row.counterparty, row.createdByName, summary),
+        obligations: summary?.obligations ?? [],
+      };
     });
   }
 
@@ -310,6 +383,20 @@ export class SalesService {
           });
         }
 
+        if (body.paymentCondition === 'credit' && customer.documentType === '0') {
+          throw new BadRequestException({
+            error: 'Cliente requerido para crédito',
+            message:
+              'Para emitir un comprobante al crédito debes seleccionar un cliente identificado con DNI, RUC, carné o pasaporte.',
+            errors: [
+              {
+                path: 'counterpartyId',
+                message: 'Elige un cliente identificado para vender al crédito.',
+              },
+            ],
+          });
+        }
+
         const issueDate = body.origin === 'this_system' ? today : (body.issueDate ?? today);
         if (issueDate > today) {
           throw new BadRequestException({
@@ -332,6 +419,131 @@ export class SalesService {
             throw new BadRequestException('Ingresa el tipo de cambio para ventas en dólares.');
           }
           normalizedExchangeRate = parseExchangeRate(body.exchangeRate);
+        }
+
+        const totalPen =
+          body.currency === 'USD' && normalizedExchangeRate
+            ? convertToPen(derived.total, normalizedExchangeRate).toFixed()
+            : derived.total;
+
+        if (
+          body.origin === 'this_system' &&
+          body.voucherType === '03' &&
+          customer.documentType === '0'
+        ) {
+          const thresholds = await this.loadActiveThresholds(tx, issueDate);
+          const boletaCheck = evaluateUnidentifiedBoleta({
+            amountPen: totalPen,
+            documentType: customer.documentType,
+            thresholds,
+            issueDate,
+          });
+          if (!boletaCheck.isAllowed) {
+            throw new BadRequestException({
+              error: 'Cliente requerido',
+              message: `Para boletas desde S/ ${boletaCheck.thresholdAmount} elige o registra un cliente con DNI o RUC.`,
+              errors: [
+                {
+                  path: 'counterpartyId',
+                  message: `Identifica al cliente con DNI o RUC desde S/ ${boletaCheck.thresholdAmount}.`,
+                },
+              ],
+            });
+          }
+        }
+
+        let effectiveCreditDueDate: string | null = null;
+        let effectiveInstallmentCount = 1;
+        let installmentSchedule: Array<{ dueDate: string; amount: string }>;
+
+        if (body.paymentCondition === 'cash') {
+          if (body.creditDueDate || (body.installmentCount ?? 1) > 1) {
+            throw new BadRequestException(
+              'Las ventas al contado no tienen fecha límite de crédito ni cuotas.',
+            );
+          }
+          if (body.installments && body.installments.length > 1) {
+            throw new BadRequestException('Las ventas al contado no se dividen en cuotas.');
+          }
+          installmentSchedule = [{ dueDate: issueDate, amount: derived.total }];
+        } else {
+          const creditDueDate = body.creditDueDate ?? null;
+          if (!creditDueDate) {
+            throw new BadRequestException({
+              error: 'Fecha límite requerida',
+              message: 'Ingresa la fecha límite de pago para ventas al crédito.',
+              errors: [{ path: 'creditDueDate', message: 'Ingresa la fecha límite de pago.' }],
+            });
+          }
+          if (creditDueDate < issueDate) {
+            throw new BadRequestException({
+              error: 'Fecha límite inválida',
+              message: 'La fecha límite de pago no puede ser anterior a la fecha de emisión.',
+              errors: [
+                {
+                  path: 'creditDueDate',
+                  message: 'La fecha límite debe ser igual o posterior a la emisión.',
+                },
+              ],
+            });
+          }
+
+          if (body.installments && body.installments.length > 0) {
+            if (
+              body.installmentCount !== undefined &&
+              body.installments.length !== body.installmentCount
+            ) {
+              throw new BadRequestException(
+                'La cantidad de cuotas no coincide con el número indicado.',
+              );
+            }
+            try {
+              assertInstallmentsSumEqualsTotal(derived.total, body.installments);
+            } catch (err) {
+              throw new BadRequestException(
+                err instanceof Error
+                  ? err.message
+                  : 'La suma de las cuotas debe coincidir con el total.',
+              );
+            }
+            for (let i = 0; i < body.installments.length; i += 1) {
+              const item = body.installments[i];
+              if (!item) continue;
+              if (item.dueDate < issueDate || item.dueDate > creditDueDate) {
+                throw new BadRequestException({
+                  error: 'Fecha de cuota fuera de rango',
+                  message: `La cuota #${i + 1} debe vencer entre ${issueDate} y ${creditDueDate}.`,
+                  errors: [
+                    {
+                      path: `installments.${i}.dueDate`,
+                      message: 'Fecha de cuota fuera del rango permitido.',
+                    },
+                  ],
+                });
+              }
+            }
+            installmentSchedule = body.installments.map((item) => ({
+              dueDate: item.dueDate,
+              amount: Money.fromString(item.amount).toFixed(),
+            }));
+          } else {
+            const count = body.installmentCount ?? 1;
+            try {
+              installmentSchedule = buildInstallmentScheduleByDueDate({
+                total: derived.total,
+                count,
+                issueDate,
+                finalDueDate: creditDueDate,
+              }).map((item) => ({ dueDate: item.dueDate, amount: item.amount }));
+            } catch (err) {
+              throw new BadRequestException(
+                err instanceof Error ? err.message : 'No pudimos calcular el cronograma de cuotas.',
+              );
+            }
+          }
+
+          effectiveCreditDueDate = creditDueDate;
+          effectiveInstallmentCount = installmentSchedule.length;
         }
 
         let assignedSeries: string;
@@ -489,6 +701,9 @@ export class SalesService {
             igvAmount: derived.igvAmount,
             otherTaxesAmount: derived.otherTaxesAmount,
             total: derived.total,
+            paymentCondition: body.paymentCondition,
+            creditDueDate: effectiveCreditDueDate,
+            installmentCount: effectiveInstallmentCount,
             status,
             notes: body.notes ?? null,
             origin: body.origin,
@@ -501,9 +716,39 @@ export class SalesService {
           throw new Error('Failed to insert sale');
         }
 
-        const saleDto = mapSaleRow(created, customer, tenant.userName);
+        let createdObligations: PaymentObligation[] = [];
+        if (status !== 'voided') {
+          const insertedObligations = await tx
+            .insert(paymentObligations)
+            .values(
+              installmentSchedule.map((item) => ({
+                organizationId: tenant.organizationId,
+                kind: 'receivable' as const,
+                saleId: created.id,
+                purchaseId: null,
+                dueDate: item.dueDate,
+                expectedAmount: item.amount,
+                status: 'pending' as const,
+                createdBy: tenant.userId,
+              })),
+            )
+            .returning();
+
+          createdObligations = insertedObligations.map((ob) => mapSaleObligationRow(ob, '0.00'));
+        }
+
+        const saleDto = mapSaleRow(created, customer, tenant.userName, {
+          paidAmount: '0.00',
+          paymentStatus:
+            status === 'voided'
+              ? 'voided'
+              : createdObligations.some((ob) => ob.dueDate < today)
+                ? 'overdue'
+                : 'pending',
+        });
         return {
           ...saleDto,
+          obligations: createdObligations,
           warnings,
         };
       });
@@ -593,6 +838,9 @@ export class SalesService {
             igvAmount: '0.00',
             otherTaxesAmount: '0.00',
             total: '0.00',
+            paymentCondition: 'cash',
+            creditDueDate: null,
+            installmentCount: 1,
             status: 'voided',
             notes: body.notes ?? 'Anulado de relleno (hueco histórico)',
             origin: 'external',
@@ -687,8 +935,136 @@ export class SalesService {
         throw new NotFoundException('No pudimos cargar el comprobante actualizado.');
       }
 
-      return mapSaleRow(updatedRow.sale, updatedRow.counterparty, updatedRow.createdByName);
+      return mapSaleRow(updatedRow.sale, updatedRow.counterparty, updatedRow.createdByName, {
+        paidAmount: '0.00',
+        paymentStatus: 'voided',
+      });
     });
+  }
+
+  private async loadActiveThresholds(
+    tx: OrganizationTx,
+    onDate: string,
+  ): Promise<LegalThresholdRuleInput[]> {
+    const rows = await tx
+      .select()
+      .from(legalThresholds)
+      .where(
+        and(
+          lte(legalThresholds.validFrom, onDate),
+          or(isNull(legalThresholds.validTo), gte(legalThresholds.validTo, onDate)),
+        ),
+      )
+      .orderBy(desc(legalThresholds.validFrom));
+
+    return rows.map((row) => ({
+      kind: row.kind,
+      amount: row.amount,
+      currency: row.currency.trim() === 'USD' ? 'USD' : 'PEN',
+      validFrom: row.validFrom,
+      validTo: row.validTo ?? null,
+      legalReference: row.legalReference,
+    }));
+  }
+
+  private async loadPaymentSummariesForSales(
+    tx: OrganizationTx,
+    organizationId: string,
+    saleRows: SaleRow[],
+    today: string,
+  ): Promise<
+    Map<
+      string,
+      {
+        paidAmount: string;
+        paymentStatus: SalePaymentStatus;
+        obligations: PaymentObligation[];
+      }
+    >
+  > {
+    const result = new Map<
+      string,
+      {
+        paidAmount: string;
+        paymentStatus: SalePaymentStatus;
+        obligations: PaymentObligation[];
+      }
+    >();
+    if (saleRows.length === 0) return result;
+
+    const saleIds = saleRows.map((s) => s.id);
+    const obligationRows = await tx
+      .select()
+      .from(paymentObligations)
+      .where(
+        and(
+          eq(paymentObligations.organizationId, organizationId),
+          inArray(paymentObligations.saleId, saleIds),
+        ),
+      )
+      .orderBy(asc(paymentObligations.dueDate), asc(paymentObligations.id));
+
+    const obIds = obligationRows.map((o) => o.id);
+    const settledByObligation = new Map<string, string>();
+    if (obIds.length > 0) {
+      const allocSums = await tx
+        .select({
+          obligationId: paymentAllocations.obligationId,
+          total: sql<string>`COALESCE(SUM(${paymentAllocations.allocatedAmount}), 0)::numeric(16,2)::text`,
+        })
+        .from(paymentAllocations)
+        .innerJoin(payments, eq(paymentAllocations.paymentId, payments.id))
+        .where(and(inArray(paymentAllocations.obligationId, obIds), eq(payments.status, 'settled')))
+        .groupBy(paymentAllocations.obligationId);
+
+      for (const row of allocSums) {
+        settledByObligation.set(row.obligationId, Money.fromString(row.total).toFixed());
+      }
+    }
+
+    const obsBySale = new Map<string, PaymentObligationRow[]>();
+    for (const ob of obligationRows) {
+      if (!ob.saleId) continue;
+      const list = obsBySale.get(ob.saleId) ?? [];
+      list.push(ob);
+      obsBySale.set(ob.saleId, list);
+    }
+
+    for (const sale of saleRows) {
+      const rowsForSale = obsBySale.get(sale.id) ?? [];
+      const mappedObs = rowsForSale.map((ob) =>
+        mapSaleObligationRow(ob, settledByObligation.get(ob.id) ?? '0.00'),
+      );
+
+      let totalPaid = Money.zero();
+      let hasOverdue = false;
+      for (const ob of mappedObs) {
+        totalPaid = totalPaid.add(Money.fromString(ob.settledAmount));
+        if (ob.status !== 'settled' && ob.dueDate < today) {
+          hasOverdue = true;
+        }
+      }
+
+      const saleTotalMoney = Money.fromString(sale.total);
+      let paymentStatus: SalePaymentStatus = 'pending';
+      if (sale.status === 'voided') {
+        paymentStatus = 'voided';
+      } else if (totalPaid.gte(saleTotalMoney)) {
+        paymentStatus = 'paid';
+      } else if (hasOverdue) {
+        paymentStatus = 'overdue';
+      } else if (totalPaid.isPositive()) {
+        paymentStatus = 'partial';
+      }
+
+      result.set(sale.id, {
+        paidAmount: totalPaid.toFixed(),
+        paymentStatus,
+        obligations: mappedObs,
+      });
+    }
+
+    return result;
   }
 
   private async nextInternalNumber(tx: OrganizationTx, organizationId: string): Promise<number> {
@@ -902,10 +1278,35 @@ export class SalesService {
   }
 }
 
+function mapSaleObligationRow(row: PaymentObligationRow, settledAmount: string): PaymentObligation {
+  const expected = Money.fromString(row.expectedAmount);
+  const settled = Money.fromString(settledAmount);
+  const remaining = expected.sub(settled);
+
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    kind: row.kind,
+    saleId: row.saleId ?? null,
+    purchaseId: row.purchaseId ?? null,
+    dueDate: row.dueDate,
+    expectedAmount: expected.toFixed(),
+    settledAmount: settled.toFixed(),
+    remainingAmount: remaining.lt(Money.zero()) ? '0.00' : remaining.toFixed(),
+    status: row.status,
+    createdAt: row.createdAt.toISOString(),
+    createdBy: row.createdBy,
+  };
+}
+
 export function mapSaleRow(
   row: SaleRow,
   counterpartyRow: CounterpartyRow | null,
   createdByName: string | null | undefined,
+  summary?: {
+    paidAmount: string;
+    paymentStatus: SalePaymentStatus;
+  },
 ): Sale {
   const trimmedSeries = row.series ? row.series.trim() : null;
   const voucherNumber =
@@ -917,6 +1318,20 @@ export function mapSaleRow(
     currency === 'USD' && row.exchangeRate
       ? convertToPen(row.total, row.exchangeRate).toFixed()
       : row.total;
+
+  const totalMoney = Money.fromString(row.total);
+  const paidMoney = Money.fromString(summary?.paidAmount ?? '0.00');
+  const remainingMoney = totalMoney.sub(paidMoney);
+  const clampedRemaining = remainingMoney.lt(Money.zero()) ? Money.zero() : remainingMoney;
+
+  const fallbackPaymentStatus: SalePaymentStatus =
+    row.status === 'voided'
+      ? 'voided'
+      : paidMoney.gte(totalMoney)
+        ? 'paid'
+        : paidMoney.isPositive()
+          ? 'partial'
+          : 'pending';
 
   return {
     id: row.id,
@@ -945,6 +1360,12 @@ export function mapSaleRow(
     otherTaxesAmount: row.otherTaxesAmount,
     total: row.total,
     totalPen,
+    paymentCondition: row.paymentCondition,
+    creditDueDate: row.creditDueDate ?? null,
+    installmentCount: row.installmentCount,
+    paymentStatus: summary?.paymentStatus ?? fallbackPaymentStatus,
+    paidAmount: paidMoney.toFixed(),
+    remainingAmount: row.status === 'voided' ? '0.00' : clampedRemaining.toFixed(),
     status: row.status,
     notes: row.notes ?? null,
     origin: row.origin,

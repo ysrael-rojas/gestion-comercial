@@ -87,18 +87,22 @@ test.describe('Slice 08 E2E: Resumen del día por perfil (Admin, Contador, Vende
     await expect(page.getByRole('link', { name: 'Movimientos' })).toHaveCount(0);
 
     // Seller creates and collects a S/ 50.00 sale via Yape so Resumen de movimientos gets a human actor row
-    await page.goto('/cobrar');
-    await page.getByLabel('Total (S/)').fill('50.00');
-    await page.getByTestId('collect-method-yape').click();
-    const refInput = page.getByLabel(/Número de operación/i);
-    await refInput
-      .or(page.getByTestId('collect-success-card'))
-      .waitFor({ state: 'visible', timeout: 15_000 });
+    await page.goto('/ventas/nueva');
+    await page.getByLabel('Total', { exact: true }).fill('50.00');
+    await page.getByPlaceholder('Buscar cliente por nombre, RUC o DNI').fill('Sin identificar');
+    await page.getByRole('button', { name: /Sin identificar/i }).click();
+    await page.getByTestId('sale-submit-button').click();
+    await expect(page).toHaveURL(/\/ventas\/[0-9a-f-]+\?created=1$/, { timeout: 15_000 });
+    await page.getByRole('button', { name: 'Registrar pago' }).click();
+    await page.getByTestId('detail-collect-method-yape').click();
+    const refInput = page.locator('#detail-collect-ref');
     if (await refInput.isVisible()) {
       await refInput.fill(`YP${tag}`);
-      await page.getByRole('button', { name: /Confirmar cobro en Yape/i }).click();
     }
-    await expect(page.getByTestId('collect-success-card')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('detail-collect-submit').click();
+    await expect(page.getByTestId('payment-receipt-dialog')).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click();
+    await expect(page.getByText('Cobrado', { exact: true })).toBeVisible({ timeout: 15_000 });
 
     // Seller trying /resumen directly sees access denied
     await page.goto('/resumen');

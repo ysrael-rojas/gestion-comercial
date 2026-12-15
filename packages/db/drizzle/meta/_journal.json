@@ -120,6 +120,20 @@
       "when": 1796328133392,
       "tag": "0016_slice10_uit_and_pgboss_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797319141434,
+      "tag": "0017_slice12_payment_condition",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797321984890,
+      "tag": "0018_slice13_payment_receipts",
+      "breakpoints": true
     }
   ]
 }

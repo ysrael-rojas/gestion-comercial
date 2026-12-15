@@ -1,7 +1,7 @@
 'use client';
 
 import { DOCUMENT_TYPE_LABELS, UI_COPY } from '@gestion-comercial/copy';
-import { Badge, Button, Input, Label } from '@gestion-comercial/ui-web';
+import { Button, Input, Label } from '@gestion-comercial/ui-web';
 import { useQuery } from '@tanstack/react-query';
 import { Search, X } from 'lucide-react';
 import { useState } from 'react';
@@ -87,11 +87,6 @@ export function CounterpartySelector({
                         {DOCUMENT_TYPE_LABELS[item.documentType]} {item.documentNumber}
                       </p>
                     </div>
-                    <Badge variant="neutral">
-                      {item.paymentTermsDays > 0
-                        ? `${item.paymentTermsDays} ${UI_COPY.directoryShared.daysTermsSuffix}`
-                        : UI_COPY.directoryShared.cashTermsBadge}
-                    </Badge>
                   </button>
                 </li>
               ))}

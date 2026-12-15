@@ -2,13 +2,10 @@
 
 import { UI_COPY, VOUCHER_TYPE_LABELS } from '@gestion-comercial/copy';
 import {
-  buildInstallmentSchedule,
   convertToPen,
   DEFAULT_IGV_RATE,
   deriveSaleAmounts,
-  evaluateBankingLaw,
-  getCompatibleAccountKinds,
-  type LegalThresholdRuleInput,
+  type InstallmentScheduleItem,
   Money,
   normalizeSeriesCode,
   parseExchangeRate,
@@ -22,36 +19,26 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
   Input,
   Label,
   Select,
 } from '@gestion-comercial/ui-web';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, ChevronDown, ChevronUp, HelpCircle } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  type AccountWithBalance,
   ApiError,
   type Counterparty,
   checkPurchaseNumberStatus,
   createPurchaseItem,
-  fetchAccounts,
-  fetchPaymentMethodsConfig,
   fetchPurchaseFormContext,
   fetchSupplierPurchaseSeries,
   type MeResponse,
-  type PaymentMethodConfigItem,
 } from '../../lib/api';
 import { CounterpartySelector } from '../counterparties/counterparty-selector';
-import { PaymentMethodIcon } from '../payments/payment-method-icon';
+import { CreditScheduleEditor } from '../payments/credit-schedule-editor';
 
 function formatIgvPercentageLabel(rate: string): string {
   const numeric = Number.parseFloat(rate);
@@ -69,13 +56,6 @@ function formatMoney(amount: string, currency: 'PEN' | 'USD'): string {
   })}`;
 }
 
-function createIdempotencyKey(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `pur-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
 export function NewPurchaseForm({ me }: { me: MeResponse }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -85,18 +65,6 @@ export function NewPurchaseForm({ me }: { me: MeResponse }) {
   const contextQuery = useQuery({
     queryKey: ['purchases', 'form-context'],
     queryFn: fetchPurchaseFormContext,
-    enabled: canCreate,
-  });
-
-  const paymentMethodsQuery = useQuery({
-    queryKey: ['config', 'payment-methods'],
-    queryFn: fetchPaymentMethodsConfig,
-    enabled: canCreate,
-  });
-
-  const accountsQuery = useQuery({
-    queryKey: ['accounts'],
-    queryFn: fetchAccounts,
     enabled: canCreate,
   });
 
@@ -114,14 +82,11 @@ export function NewPurchaseForm({ me }: { me: MeResponse }) {
   const [userToggledCreditFiscal, setUserToggledCreditFiscal] = useState(false);
   const [notes, setNotes] = useState('');
 
-  const [payMode, setPayMode] = useState<'now' | 'later'>('now');
-  const [installmentsCount, setInstallmentsCount] = useState(1);
-  const [selectedMethod, setSelectedMethod] = useState<PaymentMethodConfigItem | null>(null);
-  const [selectedAccountId, setSelectedAccountId] = useState('');
-  const [referenceNumber, setReferenceNumber] = useState('');
-  const [whyDialogOpen, setWhyDialogOpen] = useState(false);
+  const [paymentCondition, setPaymentCondition] = useState<'cash' | 'credit'>('cash');
+  const [creditDueDate, setCreditDueDate] = useState('');
+  const [installmentCount, setInstallmentCount] = useState(1);
+  const [installmentRows, setInstallmentRows] = useState<InstallmentScheduleItem[]>([]);
 
-  const [idempotencyKey, setIdempotencyKey] = useState(() => createIdempotencyKey());
   const [formError, setFormError] = useState<string | null>(null);
   const [networkError, setNetworkError] = useState<string | null>(null);
 
@@ -133,7 +98,10 @@ export function NewPurchaseForm({ me }: { me: MeResponse }) {
     if (ctx && !issueDate) {
       setIssueDate(ctx.today);
     }
-  }, [ctx, issueDate]);
+    if (ctx && !creditDueDate) {
+      setCreditDueDate(ctx.today);
+    }
+  }, [ctx, issueDate, creditDueDate]);
 
   // Supplier's previously used series for autocomplete suggestions (non-restrictive)
   const supplierSeriesQuery = useQuery({
@@ -225,117 +193,16 @@ export function NewPurchaseForm({ me }: { me: MeResponse }) {
     }
   }, [currency, derivedPreview, exchangeRate]);
 
-  const thresholdsList = useMemo<LegalThresholdRuleInput[]>(() => {
-    const t = paymentMethodsQuery.data?.thresholds;
-    if (!t) return [];
-    return [t.bankingLawPen, t.bankingLawUsd, t.unidentifiedBoletaPen]
-      .filter((x): x is NonNullable<typeof x> => x !== null)
-      .map((item) => ({
-        kind: item.kind,
-        amount: item.amount,
-        currency: item.currency,
-        validFrom: item.validFrom,
-        validTo: item.validTo,
-        legalReference: item.legalReference,
-      }));
-  }, [paymentMethodsQuery.data]);
-
-  const bankingEval = useMemo(() => {
-    const amountToCheck = derivedPreview?.total ?? null;
-    if (!amountToCheck) {
-      return {
-        requiresBankingMethod: false,
-        thresholdAmount:
-          currency === 'USD'
-            ? (paymentMethodsQuery.data?.thresholds.bankingLawUsd?.amount ?? '500.00')
-            : (paymentMethodsQuery.data?.thresholds.bankingLawPen?.amount ?? '2000.00'),
-        currency,
-        legalReference: null,
-        isMethodAllowed: true,
-      };
-    }
-    return evaluateBankingLaw({
-      amount: amountToCheck,
-      currency,
-      thresholds: thresholdsList,
-      issueDate: issueDate || undefined,
-    });
-  }, [currency, derivedPreview?.total, issueDate, paymentMethodsQuery.data, thresholdsList]);
-
-  const enabledPaymentMethods = useMemo(() => {
-    const items = paymentMethodsQuery.data?.items ?? [];
-    return items
-      .filter((item) => item.isEnabled && !item.isCreditDeferred)
-      .sort((a, b) => a.displayOrder - b.displayOrder);
-  }, [paymentMethodsQuery.data]);
-
-  const activeAccounts = useMemo(
-    () =>
-      (accountsQuery.data?.items ?? []).filter((acc) => acc.isActive && acc.currency === currency),
-    [accountsQuery.data, currency],
-  );
-
-  // Accounts compatible with selected payment method
-  const compatibleAccounts = useMemo<AccountWithBalance[]>(() => {
-    if (!selectedMethod) return [];
-    const allowedKinds = getCompatibleAccountKinds(selectedMethod.method);
-    return activeAccounts.filter((acc) => {
-      if (me.role === 'cashier' && acc.kind !== 'cash_box') return false;
-      return allowedKinds.includes(acc.kind);
-    });
-  }, [activeAccounts, me.role, selectedMethod]);
-
-  const isMethodAvailable = useCallback(
-    (item: PaymentMethodConfigItem): boolean => {
-      if (bankingEval.requiresBankingMethod && !item.isBankingLawCompliant) return false;
-      const allowedKinds = getCompatibleAccountKinds(item.method);
-      const hasAccount = activeAccounts.some((acc) => {
-        if (me.role === 'cashier' && acc.kind !== 'cash_box') return false;
-        return allowedKinds.includes(acc.kind);
-      });
-      return hasAccount;
-    },
-    [activeAccounts, bankingEval.requiresBankingMethod, me.role],
-  );
-
-  // Pick a default available method when switching to payMode='now' or when banking rule disables current
-  useEffect(() => {
-    if (payMode !== 'now' || enabledPaymentMethods.length === 0) return;
-    const stillValid = selectedMethod && isMethodAvailable(selectedMethod);
-    if (!stillValid) {
-      const firstAvailable = enabledPaymentMethods.find((m) => isMethodAvailable(m)) ?? null;
-      setSelectedMethod(firstAvailable);
-    }
-  }, [payMode, enabledPaymentMethods, selectedMethod, isMethodAvailable]);
-
-  // Keep selectedAccountId synced with compatibleAccounts
-  useEffect(() => {
-    if (compatibleAccounts.length === 0) {
-      setSelectedAccountId('');
-      return;
-    }
-    const stillValid = compatibleAccounts.some((a) => a.id === selectedAccountId);
-    if (!stillValid) {
-      const preferred =
-        selectedMethod && (selectedMethod.method === 'yape' || selectedMethod.method === 'plin')
-          ? compatibleAccounts.find((a) => a.name.toLowerCase().includes(selectedMethod.method))
-          : undefined;
-      setSelectedAccountId((preferred ?? compatibleAccounts[0])?.id ?? '');
-    }
-  }, [compatibleAccounts, selectedAccountId, selectedMethod]);
-
   const createMutation = useMutation({
-    mutationFn: (vars: { body: Parameters<typeof createPurchaseItem>[0]; key?: string }) =>
-      createPurchaseItem(vars.body, vars.key),
+    mutationFn: (body: Parameters<typeof createPurchaseItem>[0]) => createPurchaseItem(body),
     onSuccess: async (result) => {
       setFormError(null);
       setNetworkError(null);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['purchases'] }),
         queryClient.invalidateQueries({ queryKey: ['suppliers'] }),
-        queryClient.invalidateQueries({ queryKey: ['accounts'] }),
-        queryClient.invalidateQueries({ queryKey: ['ledger'] }),
-        queryClient.invalidateQueries({ queryKey: ['cash-sessions'] }),
+        queryClient.invalidateQueries({ queryKey: ['obligations'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
       ]);
       const gapMsg = result.warnings.find((w) => w.code === 'gap')?.message;
       const query = gapMsg ? `?created=1&gap=${encodeURIComponent(gapMsg)}` : '?created=1';
@@ -347,7 +214,7 @@ export function NewPurchaseForm({ me }: { me: MeResponse }) {
         setFormError(err.message);
       } else {
         setFormError(null);
-        setNetworkError(copy.networkPaymentError);
+        setNetworkError('No pudimos guardar la compra. Inténtalo de nuevo.');
       }
     },
   });
@@ -362,7 +229,6 @@ export function NewPurchaseForm({ me }: { me: MeResponse }) {
   function handleSupplierSelect(supplier: Counterparty | null) {
     setSelectedSupplier(supplier);
     setFormError(null);
-    setIdempotencyKey(createIdempotencyKey());
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -395,62 +261,83 @@ export function NewPurchaseForm({ me }: { me: MeResponse }) {
       return;
     }
 
-    if (payMode === 'now') {
-      if (!selectedMethod || !isMethodAvailable(selectedMethod)) {
-        setFormError('Elige una forma de pago y una cuenta válida para registrar el pago.');
-        return;
-      }
-      if (!selectedAccountId) {
-        setFormError('Selecciona la cuenta desde donde sale el dinero.');
-        return;
-      }
-      if (selectedMethod.requiresReference && !referenceNumber.trim()) {
-        setFormError(copy.referenceRequiredHint);
-        return;
-      }
-    }
+    const effectiveIssueDate = issueDate || ctx?.today || new Date().toISOString().slice(0, 10);
 
-    const firstDueBase = issueDate || ctx?.today || new Date().toISOString().slice(0, 10);
-    let installmentsPayload: Array<{ dueDate: string; amount: string }> | undefined;
-    if (payMode === 'later' && installmentsCount > 1 && derivedPreview) {
-      try {
-        installmentsPayload = buildInstallmentSchedule({
-          total: derivedPreview.total,
-          count: installmentsCount,
-          firstDueDate: firstDueBase,
-          intervalDays: 15,
-        }).map((item) => ({ dueDate: item.dueDate, amount: item.amount }));
-      } catch (err) {
-        setFormError(err instanceof Error ? err.message : 'No pudimos calcular las cuotas.');
+    let creditPayload:
+      | {
+          paymentCondition: 'credit';
+          creditDueDate: string;
+          installmentCount: number;
+          installments: Array<{ dueDate: string; amount: string }>;
+        }
+      | { paymentCondition: 'cash' };
+
+    if (paymentCondition === 'credit') {
+      if (!creditDueDate) {
+        setFormError('Ingresa la fecha límite de pago para compras al crédito.');
         return;
       }
+      if (creditDueDate < effectiveIssueDate) {
+        setFormError('La fecha límite de pago no puede ser anterior a la fecha de emisión.');
+        return;
+      }
+      let sum = Money.zero();
+      const normalizedRows: Array<{ dueDate: string; amount: string }> = [];
+      for (let i = 0; i < installmentRows.length; i += 1) {
+        const row = installmentRows[i];
+        if (!row) continue;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(row.dueDate)) {
+          setFormError(`La cuota #${i + 1} no tiene una fecha válida.`);
+          return;
+        }
+        if (row.dueDate < effectiveIssueDate || row.dueDate > creditDueDate) {
+          setFormError(
+            `La cuota #${i + 1} debe vencer entre ${effectiveIssueDate} y ${creditDueDate}.`,
+          );
+          return;
+        }
+        try {
+          const m = Money.fromString(row.amount.trim());
+          if (!m.isPositive()) {
+            setFormError(`El monto de la cuota #${i + 1} debe ser mayor a cero.`);
+            return;
+          }
+          sum = sum.add(m);
+          normalizedRows.push({ dueDate: row.dueDate, amount: m.toFixed() });
+        } catch {
+          setFormError(`El monto de la cuota #${i + 1} no es válido.`);
+          return;
+        }
+      }
+      if (normalizedRows.length === 0 || !sum.equals(Money.fromString(derivedPreview.total))) {
+        setFormError(
+          `La suma de las cuotas debe coincidir exactamente con el total (${derivedPreview.total}).`,
+        );
+        return;
+      }
+      creditPayload = {
+        paymentCondition: 'credit',
+        creditDueDate,
+        installmentCount: normalizedRows.length,
+        installments: normalizedRows,
+      };
+    } else {
+      creditPayload = { paymentCondition: 'cash' };
     }
 
     createMutation.mutate({
-      key: payMode === 'now' ? idempotencyKey : undefined,
-      body: {
-        supplierId: selectedSupplier.id,
-        voucherType,
-        series: normalizedSeries,
-        correlativo: parsedCorrelativo,
-        issueDate: issueDate || undefined,
-        currency,
-        exchangeRate: currency === 'USD' ? exchangeRate.trim() : undefined,
-        amount: amountInput.trim(),
-        includesIgv,
-        isCreditFiscal,
-        notes: notes.trim() || undefined,
-        payment:
-          payMode === 'now' && selectedMethod
-            ? {
-                method: selectedMethod.method,
-                accountId: selectedAccountId,
-                referenceNumber: referenceNumber.trim() || undefined,
-                paymentDate: issueDate || undefined,
-              }
-            : null,
-        installments: installmentsPayload,
-      },
+      supplierId: selectedSupplier.id,
+      voucherType,
+      series: normalizedSeries,
+      correlativo: parsedCorrelativo,
+      issueDate: issueDate || undefined,
+      currency,
+      exchangeRate: currency === 'USD' ? exchangeRate.trim() : undefined,
+      amount: amountInput.trim(),
+      includesIgv,
+      isCreditFiscal,
+      ...creditPayload,
+      notes: notes.trim() || undefined,
     });
   }
 
@@ -800,168 +687,20 @@ export function NewPurchaseForm({ me }: { me: MeResponse }) {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>{copy.paymentSectionTitle}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <fieldset className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-muted/40 p-1.5">
-              <button
-                type="button"
-                data-testid="purchase-pay-now-btn"
-                onClick={() => setPayMode('now')}
-                className={`min-h-11 cursor-pointer rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-                  payMode === 'now'
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'text-foreground hover:bg-muted'
-                }`}
-              >
-                {copy.payNowOption}
-              </button>
-              <button
-                type="button"
-                data-testid="purchase-pay-later-btn"
-                onClick={() => setPayMode('later')}
-                className={`min-h-11 cursor-pointer rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-                  payMode === 'later'
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'text-foreground hover:bg-muted'
-                }`}
-              >
-                {copy.payLaterOption}
-              </button>
-            </fieldset>
-
-            {payMode === 'now' ? (
-              <div className="space-y-4">
-                {me.role === 'cashier' ? <Alert tone="info">{copy.cashierBankHint}</Alert> : null}
-
-                {bankingEval.requiresBankingMethod ? (
-                  <Alert tone="warning">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span>
-                        {copy.bankingLawPrefix}{' '}
-                        <strong className="font-mono">
-                          {currency === 'USD' ? 'US$' : 'S/'} {bankingEval.thresholdAmount}
-                        </strong>{' '}
-                        {copy.bankingLawSuffix}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setWhyDialogOpen(true)}
-                        className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded px-2 text-xs font-bold underline"
-                      >
-                        <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{copy.whyLinkLabel}</span>
-                      </button>
-                    </div>
-                  </Alert>
-                ) : null}
-
-                <div className="space-y-2">
-                  <Label>{copy.paymentMethodLabel}</Label>
-                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                    {enabledPaymentMethods.map((item) => {
-                      const available = isMethodAvailable(item);
-                      const isSelected = selectedMethod?.method === item.method;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          disabled={!available}
-                          data-testid={`purchase-method-${item.method}`}
-                          onClick={() => {
-                            setSelectedMethod(item);
-                            setFormError(null);
-                          }}
-                          className={`flex min-h-12 items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
-                            !available
-                              ? 'cursor-not-allowed border-border bg-muted/60 text-muted-foreground opacity-60'
-                              : isSelected
-                                ? 'cursor-pointer border-primary bg-primary text-primary-foreground shadow-xs'
-                                : 'cursor-pointer border-border bg-card text-foreground hover:bg-muted'
-                          }`}
-                        >
-                          <PaymentMethodIcon method={item.method} className="h-5 w-5 shrink-0" />
-                          <span className="truncate">{item.effectiveLabel}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {selectedMethod ? (
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="purchase-payment-account">{copy.accountLabel}</Label>
-                      {compatibleAccounts.length > 0 ? (
-                        <Select
-                          id="purchase-payment-account"
-                          data-testid="purchase-account-select"
-                          value={selectedAccountId}
-                          onChange={(e) => setSelectedAccountId(e.target.value)}
-                        >
-                          {compatibleAccounts.map((acc) => (
-                            <option key={acc.id} value={acc.id}>
-                              {acc.name} ({formatMoney(acc.balance, acc.currency)})
-                            </option>
-                          ))}
-                        </Select>
-                      ) : (
-                        <Alert tone="warning">{copy.noCompatibleAccountHint}</Alert>
-                      )}
-                    </div>
-
-                    {selectedMethod.requiresReference ? (
-                      <div className="space-y-1.5">
-                        <Label htmlFor="purchase-payment-reference">{copy.referenceLabel}</Label>
-                        <Input
-                          id="purchase-payment-reference"
-                          data-testid="purchase-reference-input"
-                          value={referenceNumber}
-                          onChange={(e) => setReferenceNumber(e.target.value)}
-                          placeholder={copy.referencePlaceholder}
-                          className="font-mono"
-                        />
-                      </div>
-                    ) : null}
-                  </div>
-                ) : (
-                  <Alert tone="warning">{copy.noCompatibleAccountHint}</Alert>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-3.5">
-                <div className="space-y-1.5">
-                  <Label htmlFor="purchase-installments-count">
-                    {UI_COPY.credit.installmentsCountLabel}
-                  </Label>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {[1, 2, 3, 4].map((preset) => (
-                      <button
-                        key={preset}
-                        type="button"
-                        onClick={() => setInstallmentsCount(preset)}
-                        className={`min-h-11 cursor-pointer rounded-lg border px-3 py-2 text-sm font-semibold ${
-                          installmentsCount === preset
-                            ? 'border-primary bg-primary text-primary-foreground'
-                            : 'border-border bg-card text-foreground hover:bg-muted'
-                        }`}
-                      >
-                        {preset} {preset === 1 ? 'cuota' : 'cuotas'}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {installmentsCount === 1
-                    ? 'Se creará 1 cuota pendiente en Por pagar según los días de pago del proveedor.'
-                    : `Se crearán ${installmentsCount} cuotas cada 15 días en Por pagar sin mover caja hasta que registres cada pago.`}
-                </p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        <CreditScheduleEditor
+          condition={paymentCondition}
+          onConditionChange={setPaymentCondition}
+          totalAmount={derivedPreview?.total ?? null}
+          currency={currency}
+          issueDate={issueDate || ctx?.today || new Date().toISOString().slice(0, 10)}
+          creditDueDate={creditDueDate}
+          onCreditDueDateChange={setCreditDueDate}
+          installmentCount={installmentCount}
+          onInstallmentCountChange={setInstallmentCount}
+          rows={installmentRows}
+          onRowsChange={setInstallmentRows}
+          cashNotice={copy.cashEmitNotice}
+        />
 
         {formError ? <Alert tone="error">{formError}</Alert> : null}
         {networkError ? <Alert tone="warning">{networkError}</Alert> : null}
@@ -979,28 +718,10 @@ export function NewPurchaseForm({ me }: { me: MeResponse }) {
             disabled={createMutation.isPending || isDuplicateBlocked}
             className="min-h-11"
           >
-            {createMutation.isPending
-              ? copy.submittingButton
-              : payMode === 'now'
-                ? copy.submitWithPaymentButton
-                : copy.submitButton}
+            {createMutation.isPending ? copy.submittingButton : copy.submitButton}
           </Button>
         </div>
       </form>
-
-      <Dialog open={whyDialogOpen} onOpenChange={setWhyDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{copy.bankingLawDialogTitle}</DialogTitle>
-            <DialogDescription>{copy.bankingLawDialogBody}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" onClick={() => setWhyDialogOpen(false)}>
-              {copy.closeDialogButton}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

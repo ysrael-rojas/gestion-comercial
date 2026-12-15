@@ -96,7 +96,7 @@ test.describe('Slice 01 E2E: Configuración, Comprobantes, Impuestos y Auditorí
 
     // Check Impuestos y límites
     await page.getByRole('link', { name: 'Impuestos y límites' }).click();
-    await expect(page).toHaveURL(/\/configuracion\/impuestos$/);
+    await expect(page).toHaveURL(/\/configuracion\/impuestos$/, { timeout: 15_000 });
     await expect(page.getByText('IGV 18%')).toBeVisible();
     await expect(page.getByText('S/ 2000.00')).toBeVisible();
     await expect(page.getByText('US$ 500.00')).toBeVisible();

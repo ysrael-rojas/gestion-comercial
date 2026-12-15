@@ -29,8 +29,10 @@ export {
 } from './cash/denominations.js';
 export {
   assertInstallmentsSumEqualsTotal,
+  type BuildInstallmentScheduleByDueDateInput,
   type BuildInstallmentScheduleInput,
   buildInstallmentSchedule,
+  buildInstallmentScheduleByDueDate,
   type InstallmentScheduleItem,
   MAX_INSTALLMENT_COUNT,
   MIN_INSTALLMENT_COUNT,
@@ -44,6 +46,13 @@ export {
   Money,
   type MoneyRoundingMode,
 } from './money.js';
+export {
+  calculateCashChange,
+  type FifoAllocationPreviewItem,
+  type FifoPreviewObligation,
+  formatPaymentReceiptNumber,
+  previewFifoAllocations,
+} from './payment-receipts.js';
 export {
   AGING_BUCKETS,
   type AgingBucket,
@@ -121,10 +130,12 @@ export {
   OBLIGATION_STATUSES,
   type ObligationKind,
   type ObligationStatus,
+  PAYMENT_CONDITIONS,
   PAYMENT_DIRECTIONS,
   PAYMENT_KINDS,
   PAYMENT_METHODS,
   PAYMENT_STATUSES,
+  type PaymentCondition,
   type PaymentDirection,
   type PaymentKind,
   type PaymentMethod,

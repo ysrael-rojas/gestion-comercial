@@ -11,7 +11,7 @@ import {
   seedDatabase,
   withOrganization,
 } from '@gestion-comercial/db';
-import { computeRucCheckDigit } from '@gestion-comercial/domain';
+import { businessDate, computeRucCheckDigit } from '@gestion-comercial/domain';
 import type { INestApplication } from '@nestjs/common';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { and, eq } from 'drizzle-orm';
@@ -258,36 +258,87 @@ describe('Slice 05 integration: Cobrar en 3 toques, bancarización, idempotencia
     expect(updatedMethods.items[0]?.effectiveLabel).toBe('Yape Bodega');
     expect(updatedMethods.items[0]?.requiresReference).toBe(true);
 
-    // 3. Collect validations: missing Idempotency-Key, missing referenceNumber when required
-    const missingKeyRes = await fetch(`${baseUrl}/api/v1/sales/collect`, {
+    // 3. Payment validations: missing Idempotency-Key, missing referenceNumber when required
+    const cpListRes = await fetch(`${baseUrl}/api/v1/counterparties?role=customer`, {
+      headers: { Authorization: `Bearer ${tokenAdminA}` },
+    });
+    expect(cpListRes.status).toBe(200);
+    const cpList = (await cpListRes.json()) as {
+      items: Array<{ id: string; documentType: string }>;
+    };
+    let sinIdentificar = cpList.items.find((c) => c.documentType === '0');
+    if (!sinIdentificar) {
+      const createUnidRes = await fetch(`${baseUrl}/api/v1/counterparties`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tokenAdminA}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          isCustomer: true,
+          isSupplier: false,
+          documentType: '0',
+          documentNumber: '00000000',
+          legalName: 'Sin identificar',
+        }),
+      });
+      expect(createUnidRes.status).toBe(201);
+      sinIdentificar = (await createUnidRes.json()) as { id: string; documentType: string };
+    }
+
+    // Emit Cash sale S/ 118.00 (Sin identificar -> Boleta B001-00000001)
+    const emitSale1Res = await fetch(`${baseUrl}/api/v1/sales`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${tokenSellerA}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ amount: '118.00', method: '008' }),
+      body: JSON.stringify({
+        origin: 'this_system',
+        voucherType: '03',
+        counterpartyId: sinIdentificar.id,
+        currency: 'PEN',
+        amount: '118.00',
+        includesIgv: true,
+        paymentCondition: 'cash',
+      }),
+    });
+    expect(emitSale1Res.status).toBe(201);
+    const sale1 = (await emitSale1Res.json()) as {
+      id: string;
+      voucherType: string;
+      voucherNumber: string;
+      subtotal: string;
+      igvAmount: string;
+      total: string;
+    };
+    expect(sale1.voucherType).toBe('03');
+    expect(sale1.voucherNumber).toBe('B001-00000001');
+    expect(sale1.subtotal).toBe('100.00');
+    expect(sale1.igvAmount).toBe('18.00');
+
+    const missingKeyRes = await fetch(`${baseUrl}/api/v1/payments`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenSellerA}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ saleId: sale1.id, amount: '118.00', method: '008' }),
     });
     expect(missingKeyRes.status).toBe(400);
 
-    const missingRefRes = await fetch(`${baseUrl}/api/v1/sales/collect`, {
+    const missingRefRes = await fetch(`${baseUrl}/api/v1/payments`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${tokenSellerA}`,
         'Content-Type': 'application/json',
         'Idempotency-Key': 'collect-missing-ref-1',
       },
-      body: JSON.stringify({ amount: '118.00', method: 'yape' }),
+      body: JSON.stringify({ saleId: sale1.id, amount: '118.00', method: 'yape' }),
     });
     expect(missingRefRes.status).toBe(400);
 
-    // 4. Seller collects S/ 118.00 in Yape (Sin identificar -> Boleta B001-00000001) + idempotent replay
+    // 4. Seller collects S/ 118.00 in Yape via explicit payment button endpoint + idempotent replay
     const collectKey1 = 'collect-seller-yape-118';
     const collectBody1 = {
+      saleId: sale1.id,
       amount: '118.00',
-      currency: 'PEN',
-      includesIgv: true,
       method: 'yape',
       referenceNumber: 'OP-778899',
     };
 
-    const collectRes1 = await fetch(`${baseUrl}/api/v1/sales/collect`, {
+    const collectRes1 = await fetch(`${baseUrl}/api/v1/payments`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${tokenSellerA}`,
@@ -297,15 +348,7 @@ describe('Slice 05 integration: Cobrar en 3 toques, bancarización, idempotencia
       body: JSON.stringify(collectBody1),
     });
     expect(collectRes1.status).toBe(201);
-    const collected1 = (await collectRes1.json()) as {
-      sale: {
-        id: string;
-        voucherType: string;
-        voucherNumber: string;
-        subtotal: string;
-        igvAmount: string;
-        total: string;
-      };
+    const collected1Pay = (await collectRes1.json()) as {
       obligation: { id: string; status: string; settledAmount: string; remainingAmount: string };
       payment: {
         id: string;
@@ -318,10 +361,7 @@ describe('Slice 05 integration: Cobrar en 3 toques, bancarización, idempotencia
       allocation: { id: string; allocatedAmount: string };
       ledgerEntry: { id: string; direction: string; sourceType: string; amount: string };
     };
-    expect(collected1.sale.voucherType).toBe('03');
-    expect(collected1.sale.voucherNumber).toBe('B001-00000001');
-    expect(collected1.sale.subtotal).toBe('100.00');
-    expect(collected1.sale.igvAmount).toBe('18.00');
+    const collected1 = { ...collected1Pay, sale: sale1 };
     expect(collected1.obligation.status).toBe('settled');
     expect(collected1.payment.method).toBe('yape');
     expect(collected1.payment.methodLabel).toBe('Yape Bodega');
@@ -329,8 +369,8 @@ describe('Slice 05 integration: Cobrar en 3 toques, bancarización, idempotencia
     expect(collected1.ledgerEntry.direction).toBe('in');
     expect(collected1.ledgerEntry.sourceType).toBe('payment');
 
-    // Replay same Idempotency-Key -> exact same IDs, no duplicate correlativo or ledger entry
-    const replayRes = await fetch(`${baseUrl}/api/v1/sales/collect`, {
+    // Replay same Idempotency-Key -> exact same IDs, no duplicate ledger entry
+    const replayRes = await fetch(`${baseUrl}/api/v1/payments`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${tokenSellerA}`,
@@ -340,57 +380,124 @@ describe('Slice 05 integration: Cobrar en 3 toques, bancarización, idempotencia
       body: JSON.stringify(collectBody1),
     });
     expect(replayRes.status).toBe(201);
-    const replayed1 = (await replayRes.json()) as typeof collected1;
-    expect(replayed1.sale.id).toBe(collected1.sale.id);
+    const replayed1 = (await replayRes.json()) as typeof collected1Pay;
     expect(replayed1.payment.id).toBe(collected1.payment.id);
-    expect(replayed1.sale.voucherNumber).toBe('B001-00000001');
 
     // Reusing same Idempotency-Key with different payload -> 409 Conflict
-    const conflictReplayRes = await fetch(`${baseUrl}/api/v1/sales/collect`, {
+    const conflictReplayRes = await fetch(`${baseUrl}/api/v1/payments`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${tokenSellerA}`,
         'Content-Type': 'application/json',
         'Idempotency-Key': collectKey1,
       },
-      body: JSON.stringify({ amount: '200.00', method: '008' }),
+      body: JSON.stringify({ saleId: sale1.id, amount: '50.00', method: '008' }),
     });
     expect(conflictReplayRes.status).toBe(409);
 
     // 5. Banking law & unidentified boleta server validation
-    const bankingBlockedRes = await fetch(`${baseUrl}/api/v1/sales/collect`, {
+    const unidentifiedBlockedRes = await fetch(`${baseUrl}/api/v1/sales`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${tokenSellerA}`,
         'Content-Type': 'application/json',
-        'Idempotency-Key': 'collect-cash-2500',
       },
       body: JSON.stringify({
-        amount: '2500.00',
-        method: '008',
-        customer: { documentType: '1', documentNumber: '41234567', legalName: 'Luis Torres' },
-      }),
-    });
-    expect(bankingBlockedRes.status).toBe(400);
-
-    const unidentifiedBlockedRes = await fetch(`${baseUrl}/api/v1/sales/collect`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${tokenSellerA}`,
-        'Content-Type': 'application/json',
-        'Idempotency-Key': 'collect-unid-800',
-      },
-      body: JSON.stringify({
+        origin: 'this_system',
+        voucherType: '03',
+        counterpartyId: sinIdentificar.id,
+        currency: 'PEN',
         amount: '800.00',
-        method: 'yape',
-        referenceNumber: 'OP-800',
+        includesIgv: true,
+        paymentCondition: 'cash',
       }),
     });
     expect(unidentifiedBlockedRes.status).toBe(400);
 
-    // Collect with inline RUC customer -> automatically resolves Factura F001-00000001 & updates Caja
+    const custLuisRes = await fetch(`${baseUrl}/api/v1/counterparties`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenAdminA}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        isCustomer: true,
+        isSupplier: false,
+        documentType: '1',
+        documentNumber: '41234567',
+        legalName: 'Luis Torres',
+      }),
+    });
+    expect(custLuisRes.status).toBe(201);
+    const custLuis = (await custLuisRes.json()) as { id: string };
+
+    const highSaleRes = await fetch(`${baseUrl}/api/v1/sales`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenAdminA}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        origin: 'this_system',
+        voucherType: '03',
+        counterpartyId: custLuis.id,
+        currency: 'PEN',
+        amount: '2500.00',
+        includesIgv: true,
+        paymentCondition: 'cash',
+      }),
+    });
+    expect(highSaleRes.status).toBe(201);
+    const highSale = (await highSaleRes.json()) as { id: string };
+
+    const bankingBlockedRes = await fetch(`${baseUrl}/api/v1/payments`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminA}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': 'collect-cash-2500',
+      },
+      body: JSON.stringify({
+        saleId: highSale.id,
+        amount: '2500.00',
+        method: '008',
+      }),
+    });
+    expect(bankingBlockedRes.status).toBe(400);
+
+    // Emit with RUC customer -> resolves Factura F001-00000001 & collect into Caja
     const rucCustomer = makeValidRuc('2060123456');
-    const collectRucRes = await fetch(`${baseUrl}/api/v1/sales/collect`, {
+    const custRucRes = await fetch(`${baseUrl}/api/v1/counterparties`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenCashierA}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        isCustomer: true,
+        isSupplier: false,
+        documentType: '6',
+        documentNumber: rucCustomer,
+        legalName: 'Distribuidora Norte S.A.C.',
+      }),
+    });
+    expect(custRucRes.status).toBe(201);
+    const custRuc = (await custRucRes.json()) as { id: string };
+
+    const facturaRes = await fetch(`${baseUrl}/api/v1/sales`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenCashierA}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        origin: 'this_system',
+        voucherType: '01',
+        counterpartyId: custRuc.id,
+        currency: 'PEN',
+        amount: '236.00',
+        includesIgv: true,
+        paymentCondition: 'cash',
+      }),
+    });
+    expect(facturaRes.status).toBe(201);
+    const factura = (await facturaRes.json()) as {
+      id: string;
+      voucherType: string;
+      voucherNumber: string;
+    };
+    expect(factura.voucherType).toBe('01');
+    expect(factura.voucherNumber).toBe('F001-00000001');
+
+    const collectRucRes = await fetch(`${baseUrl}/api/v1/payments`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${tokenCashierA}`,
@@ -398,50 +505,91 @@ describe('Slice 05 integration: Cobrar en 3 toques, bancarización, idempotencia
         'Idempotency-Key': 'collect-ruc-236',
       },
       body: JSON.stringify({
+        saleId: factura.id,
         amount: '236.00',
         method: '008',
-        customer: {
-          documentType: '6',
-          documentNumber: rucCustomer,
-          legalName: 'Distribuidora Norte S.A.C.',
-        },
       }),
     });
     expect(collectRucRes.status).toBe(201);
-    const collectedRuc = (await collectRucRes.json()) as typeof collected1;
-    expect(collectedRuc.sale.voucherType).toBe('01');
-    expect(collectedRuc.sale.voucherNumber).toBe('F001-00000001');
+    const collectedRuc = (await collectRucRes.json()) as typeof collected1Pay;
     expect(collectedRuc.payment.accountId).toBe(cashBox.id);
 
-    // Concurrent collects get consecutive distinct Boleta correlativos (B001-00000002, B001-00000003)
+    // Concurrent sales get consecutive distinct Boleta correlativos (B001-00000002, B001-00000003)
+    // (Note: B001-00000002 was used above by Admin's highSale, so Seller's concurrent boletas get 003 and 004)
+    const [concSaleA, concSaleB] = await Promise.all([
+      fetch(`${baseUrl}/api/v1/sales`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tokenSellerA}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          origin: 'this_system',
+          voucherType: '03',
+          counterpartyId: sinIdentificar.id,
+          currency: 'PEN',
+          amount: '50.00',
+          includesIgv: true,
+          paymentCondition: 'cash',
+        }),
+      }),
+      fetch(`${baseUrl}/api/v1/sales`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tokenSellerA}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          origin: 'this_system',
+          voucherType: '03',
+          counterpartyId: sinIdentificar.id,
+          currency: 'PEN',
+          amount: '70.00',
+          includesIgv: true,
+          paymentCondition: 'cash',
+        }),
+      }),
+    ]);
+    expect(concSaleA.status).toBe(201);
+    expect(concSaleB.status).toBe(201);
+    const saleConcA = (await concSaleA.json()) as {
+      id: string;
+      voucherNumber: string;
+    };
+    const saleConcB = (await concSaleB.json()) as {
+      id: string;
+      voucherNumber: string;
+    };
+    expect([saleConcA.voucherNumber, saleConcB.voucherNumber].sort()).toEqual([
+      'B001-00000003',
+      'B001-00000004',
+    ]);
+
     const [concA, concB] = await Promise.all([
-      fetch(`${baseUrl}/api/v1/sales/collect`, {
+      fetch(`${baseUrl}/api/v1/payments`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${tokenSellerA}`,
           'Content-Type': 'application/json',
           'Idempotency-Key': 'collect-conc-a',
         },
-        body: JSON.stringify({ amount: '50.00', method: '008' }),
+        body: JSON.stringify({ saleId: saleConcA.id, amount: '50.00', method: '008' }),
       }),
-      fetch(`${baseUrl}/api/v1/sales/collect`, {
+      fetch(`${baseUrl}/api/v1/payments`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${tokenSellerA}`,
           'Content-Type': 'application/json',
           'Idempotency-Key': 'collect-conc-b',
         },
-        body: JSON.stringify({ amount: '70.00', method: '008' }),
+        body: JSON.stringify({ saleId: saleConcB.id, amount: '70.00', method: '008' }),
       }),
     ]);
     expect(concA.status).toBe(201);
     expect(concB.status).toBe(201);
-    const concAData = (await concA.json()) as typeof collected1;
-    const concBData = (await concB.json()) as typeof collected1;
-    expect([concAData.sale.voucherNumber, concBData.sale.voucherNumber].sort()).toEqual([
-      'B001-00000002',
-      'B001-00000003',
-    ]);
+    const concAData = {
+      ...((await concA.json()) as typeof collected1Pay),
+      sale: saleConcA,
+    };
+    const concBData = {
+      ...((await concB.json()) as typeof collected1Pay),
+      sale: saleConcB,
+    };
+    expect(concBData.payment.amount).toBe('70.00');
 
     // 6. Seller today endpoint shows Hoy cobré (118 + 50 + 70 = 238.00) with asOf and recentSales
     const sellerTodayRes1 = await fetch(`${baseUrl}/api/v1/seller/today`, {
@@ -642,6 +790,72 @@ describe('Slice 05 integration: Cobrar en 3 toques, bancarización, idempotencia
     expect(yapeAfter?.balance).toBe('200.00');
     // CashBox: 100 opening + 236 + 50 + 70 + 100 = 556.00
     expect(cashAfter?.balance).toBe('556.00');
+
+    // 8b. Multi-installment FIFO payment via POST /api/v1/payments on a 2-installment credit sale
+    const todayIso = businessDate();
+    const [yy, mm, dd] = todayIso.split('-').map(Number);
+    const dueNextWeek = new Date(Date.UTC(yy ?? 2026, (mm ?? 1) - 1, (dd ?? 1) + 7))
+      .toISOString()
+      .slice(0, 10);
+    const fifoSaleRes = await fetch(`${baseUrl}/api/v1/sales`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenAdminA}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        origin: 'this_system',
+        voucherType: '03',
+        counterpartyId: custLuis.id,
+        currency: 'PEN',
+        amount: '200.00',
+        includesIgv: true,
+        paymentCondition: 'credit',
+        creditDueDate: dueNextWeek,
+        installmentCount: 2,
+        installments: [
+          { dueDate: todayIso, amount: '100.00' },
+          { dueDate: dueNextWeek, amount: '100.00' },
+        ],
+      }),
+    });
+    expect(fifoSaleRes.status).toBe(201);
+    const fifoSale = (await fifoSaleRes.json()) as {
+      id: string;
+      obligations: Array<{ id: string }>;
+    };
+    expect(fifoSale.obligations).toHaveLength(2);
+
+    const fifoPayRes = await fetch(`${baseUrl}/api/v1/payments`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenCashierA}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': 'pay-fifo-150',
+      },
+      body: JSON.stringify({
+        saleId: fifoSale.id,
+        method: '008',
+        amount: '150.00',
+      }),
+    });
+    expect(fifoPayRes.status).toBe(201);
+
+    const fifoDetailRes = await fetch(`${baseUrl}/api/v1/sales/${fifoSale.id}`, {
+      headers: { Authorization: `Bearer ${tokenAdminA}` },
+    });
+    expect(fifoDetailRes.status).toBe(200);
+    const fifoDetail = (await fifoDetailRes.json()) as {
+      paymentStatus: string;
+      paidAmount: string;
+      remainingAmount: string;
+      obligations: Array<{ status: string; settledAmount: string; remainingAmount: string }>;
+    };
+    expect(fifoDetail.paymentStatus).toBe('partial');
+    expect(fifoDetail.paidAmount).toBe('150.00');
+    expect(fifoDetail.remainingAmount).toBe('50.00');
+    expect(fifoDetail.obligations[0]?.status).toBe('settled');
+    expect(fifoDetail.obligations[0]?.settledAmount).toBe('100.00');
+    expect(fifoDetail.obligations[1]?.status).toBe('partial');
+    expect(fifoDetail.obligations[1]?.settledAmount).toBe('50.00');
+    expect(fifoDetail.obligations[1]?.remainingAmount).toBe('50.00');
 
     // 9. RLS isolation across 2 orgs + DB Triggers & Immutability/No-DELETE enforcement
     const orgBPayments = (await (

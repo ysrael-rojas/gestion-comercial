@@ -5,7 +5,6 @@ import { Alert, Badge, Button, Card } from '@gestion-comercial/ui-web';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeftRight,
-  Banknote,
   Building2,
   CalendarClock,
   CreditCard,
@@ -31,10 +30,6 @@ export function canAccessConfig(role: MeResponse['role']): boolean {
 
 export function canAccessMovements(role: MeResponse['role']): boolean {
   return role === 'admin' || role === 'cashier' || role === 'accountant';
-}
-
-export function canCollectSales(role: MeResponse['role']): boolean {
-  return role === 'admin' || role === 'cashier' || role === 'seller';
 }
 
 export function canAccessCash(role: MeResponse['role']): boolean {
@@ -158,7 +153,6 @@ export function AppShell({ children }: AppShellProps) {
 
   const showConfigLink = canAccessConfig(me.role);
   const showMovementsLink = canAccessMovements(me.role);
-  const showCollectLink = canCollectSales(me.role);
   const showPayablesLink = canAccessPayables(me.role);
   const showPurchasesLink = canAccessPurchases(me.role);
   const showCashLink = canAccessCash(me.role);
@@ -167,7 +161,6 @@ export function AppShell({ children }: AppShellProps) {
   const homeHref = getDefaultHomeRoute(me.role);
   const homeLabel = showDashboardHome ? UI_COPY.nav.dashboard : UI_COPY.nav.home;
   const isHome = pathname === '/' || pathname === '/resumen';
-  const isCollect = pathname.startsWith('/cobrar');
   const isReceivables = pathname.startsWith('/por-cobrar');
   const isPayables = pathname.startsWith('/por-pagar');
   const isCash = pathname.startsWith('/caja');
@@ -231,20 +224,6 @@ export function AppShell({ children }: AppShellProps) {
                   <Home className="h-4 w-4" aria-hidden="true" />
                   <span>{homeLabel}</span>
                 </Link>
-
-                {showCollectLink ? (
-                  <Link
-                    href="/cobrar"
-                    className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
-                      isCollect
-                        ? 'border-primary bg-primary text-primary-foreground shadow-xs'
-                        : 'border-border bg-card text-foreground hover:bg-muted'
-                    }`}
-                  >
-                    <Banknote className="h-4 w-4" aria-hidden="true" />
-                    <span>{UI_COPY.nav.collect}</span>
-                  </Link>
-                ) : null}
 
                 <Link
                   href="/por-cobrar"

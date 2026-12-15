@@ -52,9 +52,9 @@ export function SellerHomeView({ me: _me }: { me: MeResponse }) {
 
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-4">
-      {/* 1. Botón gigante Cobrar */}
+      {/* 1. Botón gigante Nueva venta */}
       <Link
-        href="/cobrar"
+        href="/ventas/nueva"
         data-testid="seller-cobrar-cta"
         className="flex min-h-18 w-full items-center justify-center gap-3 rounded-2xl bg-primary px-6 py-4 text-2xl font-bold tracking-tight text-primary-foreground shadow-md transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >

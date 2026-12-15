@@ -129,7 +129,7 @@ test.describe('Slice 07 E2E: Registrar una compra y pagarla (desktop y móvil)',
       initialBankList.items.find((a) => a.id === bankAccount?.id)?.balance ?? '0',
     );
 
-    // 3. Demo 1: Go to Compras -> Nueva compra, select Supplier A, load F001-45 for S/ 236.00, check IGV discount, pay from Bank
+    // 3. Demo 1: Go to Compras -> Nueva compra, select Supplier A, load F001-45 for S/ 236.00 (Pendiente), then pay explicitly from Bank
     await page.goto('/compras');
     await page.getByTestId('new-purchase-link').click();
     await expect(page).toHaveURL(/\/compras\/nueva$/);
@@ -143,20 +143,30 @@ test.describe('Slice 07 E2E: Registrar una compra y pagarla (desktop y móvil)',
 
     const creditFiscalCheckbox = page.getByTestId('purchase-credit-fiscal-checkbox');
     await expect(creditFiscalCheckbox).toBeChecked();
-
-    await page.getByTestId('purchase-pay-now-btn').click();
-    await page.getByTestId('purchase-method-003').click();
-    await page.getByTestId('purchase-account-select').selectOption(bankAccount?.id ?? '');
-    const refInput = page.getByTestId('purchase-reference-input');
-    if (await refInput.isVisible()) {
-      await refInput.fill(`OP-${tag}`);
-    }
+    await expect(page.getByTestId('cash-condition-notice')).toBeVisible();
 
     await page.getByTestId('purchase-submit-button').click();
     await expect(page).toHaveURL(/\/compras\/[^/]+\?created=1/, { timeout: 15_000 });
     await expect(page.getByTestId('purchase-detail-heading')).toHaveText('F001-00000045');
-    await expect(page.getByText('Pagada', { exact: true })).toBeVisible();
+    await expect(page.getByText('Pendiente', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Sirve para descontar IGV', { exact: true })).toBeVisible();
+
+    await page.getByTestId('purchase-pay-button').click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: /Transferencia/i })
+      .click();
+    await page.getByTestId('pay-purchase-account').selectOption(bankAccount?.id ?? '');
+    const refInput = page.locator('#pay-purchase-ref');
+    if (await refInput.isVisible()) {
+      await refInput.fill(`OP-${tag}`);
+    }
+    await page.getByTestId('confirm-pay-purchase-button').click();
+    await expect(page.getByTestId('payment-receipt-dialog')).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click();
+    await expect(page.getByText('Pagada', { exact: true }).first()).toBeVisible({
+      timeout: 15_000,
+    });
 
     // 4. Demo 2: Go back to Nueva compra, select Supplier A, check F001 suggestion, enter F001-47 -> non-blocking gap warning
     await page.goto('/compras/nueva');
@@ -172,7 +182,6 @@ test.describe('Slice 07 E2E: Registrar una compra y pagarla (desktop y móvil)',
     );
 
     await page.getByTestId('purchase-total-input').fill('118.00');
-    await page.getByTestId('purchase-pay-later-btn').click();
     await page.getByTestId('purchase-submit-button').click();
     await expect(page).toHaveURL(/\/compras\/[^/]+\?created=1/, { timeout: 15_000 });
     await expect(page.getByTestId('purchase-detail-heading')).toHaveText('F001-00000047');
@@ -198,7 +207,6 @@ test.describe('Slice 07 E2E: Registrar una compra y pagarla (desktop y móvil)',
     await expect(page.getByTestId('purchase-submit-button')).toBeEnabled();
 
     await page.getByTestId('purchase-total-input').fill('118.00');
-    await page.getByTestId('purchase-pay-later-btn').click();
     await page.getByTestId('purchase-submit-button').click();
     await expect(page).toHaveURL(/\/compras\/[^/]+\?created=1/, { timeout: 15_000 });
     await expect(page.getByTestId('purchase-detail-heading')).toHaveText('F001-00000045');

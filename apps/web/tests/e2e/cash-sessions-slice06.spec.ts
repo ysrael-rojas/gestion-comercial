@@ -121,14 +121,20 @@ test.describe('Slice 06 E2E: Abrir, continuar, contar billetes y monedas, difere
     await continueBtn.click();
     await expect(page.getByTestId('denom-bill-200')).toBeFocused();
 
-    // 3. Demo 2: Collect cash sales totaling S/ 1,300.00 (2 x S/ 650.00 under S/ 700 threshold) + S/ 50.00 outflow
+    // 3. Demo 2: Emit & collect cash sales totaling S/ 1,300.00 (2 x S/ 650.00 under S/ 700 threshold) + S/ 50.00 outflow
     for (let i = 0; i < 2; i += 1) {
-      await page.goto('/cobrar');
-      const totalInput = page.getByLabel('Total (S/)');
-      await expect(totalInput).toBeVisible();
-      await totalInput.fill('650');
-      await page.getByTestId('collect-method-008').click();
-      await expect(page.getByTestId('collect-success-card')).toBeVisible();
+      await page.goto('/ventas/nueva');
+      await page.getByLabel('Total', { exact: true }).fill('650');
+      await page.getByPlaceholder('Buscar cliente por nombre, RUC o DNI').fill('Sin identificar');
+      await page.getByRole('button', { name: /Sin identificar/i }).click();
+      await page.getByTestId('sale-submit-button').click();
+      await expect(page).toHaveURL(/\/ventas\/[0-9a-f-]+\?created=1$/, { timeout: 15_000 });
+      await page.getByRole('button', { name: 'Registrar pago' }).click();
+      await page.getByTestId('detail-collect-method-008').click();
+      await page.getByTestId('detail-collect-submit').click();
+      await expect(page.getByTestId('payment-receipt-dialog')).toBeVisible({ timeout: 15_000 });
+      await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click();
+      await expect(page.getByText('Cobrado', { exact: true })).toBeVisible({ timeout: 15_000 });
     }
 
     await page.goto('/movimientos');

@@ -199,15 +199,45 @@ describe('Slice 09 integration: Fiado (cuotas, abonos parciales/divididos, concu
     expect(supplierRes.status).toBe(201);
     const supplierA = (await supplierRes.json()) as { id: string };
 
-    // 2. Credit sale rejections: missing/unidentified customer, mismatched installments sum
-    const rejectNoCustomer = await fetch(`${baseUrl}/api/v1/sales/credit`, {
+    const cpListRes = await fetch(`${baseUrl}/api/v1/counterparties?role=customer`, {
+      headers: { Authorization: `Bearer ${tokenAdminA}` },
+    });
+    const cpList = (await cpListRes.json()) as {
+      items: Array<{ id: string; documentType: string }>;
+    };
+    let sinIdentificar = cpList.items.find((c) => c.documentType === '0');
+    if (!sinIdentificar) {
+      const createUnidRes = await fetch(`${baseUrl}/api/v1/counterparties`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tokenAdminA}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          isCustomer: true,
+          isSupplier: false,
+          documentType: '0',
+          documentNumber: '00000000',
+          legalName: 'Sin identificar',
+        }),
+      });
+      expect(createUnidRes.status).toBe(201);
+      sinIdentificar = (await createUnidRes.json()) as { id: string; documentType: string };
+    }
+
+    // 2. Credit sale rejections: unidentified customer, mismatched installments sum
+    const rejectNoCustomer = await fetch(`${baseUrl}/api/v1/sales`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${tokenSellerA}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
+        origin: 'this_system',
+        voucherType: '03',
+        counterpartyId: sinIdentificar.id,
         amount: '200.00',
+        includesIgv: true,
+        paymentCondition: 'credit',
+        creditDueDate: plus15,
+        installmentCount: 2,
         installments: [
           { dueDate: today, amount: '100.00' },
           { dueDate: plus15, amount: '100.00' },
@@ -216,15 +246,21 @@ describe('Slice 09 integration: Fiado (cuotas, abonos parciales/divididos, concu
     });
     expect(rejectNoCustomer.status).toBe(400);
 
-    const rejectMismatch = await fetch(`${baseUrl}/api/v1/sales/credit`, {
+    const rejectMismatch = await fetch(`${baseUrl}/api/v1/sales`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${tokenSellerA}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
+        origin: 'this_system',
+        voucherType: '03',
         amount: '200.00',
+        includesIgv: true,
         counterpartyId: customerA.id,
+        paymentCondition: 'credit',
+        creditDueDate: plus15,
+        installmentCount: 2,
         installments: [
           { dueDate: today, amount: '100.00' },
           { dueDate: plus15, amount: '99.00' },
@@ -233,28 +269,36 @@ describe('Slice 09 integration: Fiado (cuotas, abonos parciales/divididos, concu
     });
     expect(rejectMismatch.status).toBe(400);
 
-    // 3. Valid 2-installment Fiado credit sale by Seller (S/ 200.00 -> S/ 100.00 + S/ 100.00), ZERO ledger entries
-    const creditRes = await fetch(`${baseUrl}/api/v1/sales/credit`, {
+    // 3. Valid 2-installment credit sale by Seller (S/ 200.00 -> S/ 100.00 + S/ 100.00), ZERO ledger entries
+    const creditRes = await fetch(`${baseUrl}/api/v1/sales`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${tokenSellerA}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
+        origin: 'this_system',
+        voucherType: '03',
         amount: '200.00',
+        includesIgv: true,
         counterpartyId: customerA.id,
+        paymentCondition: 'credit',
+        creditDueDate: plus15,
+        installmentCount: 2,
         installments: [
-          { dueDate: yesterday, amount: '100.00' },
+          { dueDate: today, amount: '100.00' },
           { dueDate: plus15, amount: '100.00' },
         ],
       }),
     });
     expect(creditRes.status).toBe(201);
     const creditJson = (await creditRes.json()) as {
-      sale: { id: string; voucherNumber: string; total: string };
+      id: string;
+      voucherNumber: string;
+      total: string;
       obligations: Array<{ id: string; dueDate: string; expectedAmount: string; status: string }>;
     };
-    expect(creditJson.sale.total).toBe('200.00');
+    expect(creditJson.total).toBe('200.00');
     expect(creditJson.obligations).toHaveLength(2);
     expect(creditJson.obligations[0]?.status).toBe('pending');
     expect(creditJson.obligations[1]?.status).toBe('pending');
@@ -267,6 +311,15 @@ describe('Slice 09 integration: Fiado (cuotas, abonos parciales/divididos, concu
           .from(ledgerEntries)
           .where(eq(ledgerEntries.organizationId, seed.orgA.id));
         expect(ledgerRows).toHaveLength(0);
+
+        // Move installment #1 dueDate to yesterday to exercise dynamic overdue detection
+        const firstObId = creditJson.obligations[0]?.id;
+        if (firstObId) {
+          await tx
+            .update(paymentObligations)
+            .set({ dueDate: yesterday })
+            .where(eq(paymentObligations.id, firstObId));
+        }
       });
     } finally {
       await checkPool.end();
@@ -442,6 +495,9 @@ describe('Slice 09 integration: Fiado (cuotas, abonos parciales/divididos, concu
         amount: '300.00',
         includesIgv: true,
         isCreditFiscal: true,
+        paymentCondition: 'credit',
+        creditDueDate: plus15,
+        installmentCount: 2,
         installments: [
           { dueDate: today, amount: '150.00' },
           { dueDate: plus15, amount: '150.00' },

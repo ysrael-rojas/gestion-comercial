@@ -274,8 +274,51 @@ describe('Slice 11 integration: Setup wizard, config/users, role permissions, de
     const meBAfter = (await meBAfterRes.json()) as { isSetupComplete: boolean };
     expect(meBAfter.isSetupComplete).toBe(true);
 
-    // 5. Newly created Seller can collect a cash sale, but cannot read org config or reports
-    const sellerCollectRes = await fetch(`${baseUrl}/api/v1/sales/collect`, {
+    // 5. Newly created Seller can emit & collect a cash sale, but cannot read org config or reports
+    const custBRes = await fetch(`${baseUrl}/api/v1/counterparties?role=customer`, {
+      headers: { Authorization: `Bearer ${tokenSellerB}` },
+    });
+    expect(custBRes.status).toBe(200);
+    const custBList = (await custBRes.json()) as {
+      items: Array<{ id: string; documentType: string }>;
+    };
+    let sinIdentificarB = custBList.items.find((c) => c.documentType === '0');
+    if (!sinIdentificarB) {
+      const createUnidBRes = await fetch(`${baseUrl}/api/v1/counterparties`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tokenSellerB}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          isCustomer: true,
+          isSupplier: false,
+          documentType: '0',
+          documentNumber: '00000000',
+          legalName: 'Sin identificar',
+        }),
+      });
+      expect(createUnidBRes.status).toBe(201);
+      sinIdentificarB = (await createUnidBRes.json()) as { id: string; documentType: string };
+    }
+
+    const sellerSaleRes = await fetch(`${baseUrl}/api/v1/sales`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenSellerB}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        origin: 'this_system',
+        voucherType: '03',
+        counterpartyId: sinIdentificarB.id,
+        currency: 'PEN',
+        amount: '35.00',
+        includesIgv: true,
+        paymentCondition: 'cash',
+      }),
+    });
+    expect(sellerSaleRes.status).toBe(201);
+    const sellerSale = (await sellerSaleRes.json()) as { id: string };
+
+    const sellerCollectRes = await fetch(`${baseUrl}/api/v1/payments`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${tokenSellerB}`,
@@ -283,9 +326,8 @@ describe('Slice 11 integration: Setup wizard, config/users, role permissions, de
         'idempotency-key': 'slice11-seller-collect-1',
       },
       body: JSON.stringify({
+        saleId: sellerSale.id,
         amount: '35.00',
-        currency: 'PEN',
-        includesIgv: true,
         method: '008',
       }),
     });

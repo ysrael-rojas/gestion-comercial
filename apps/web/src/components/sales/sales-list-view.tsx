@@ -2,6 +2,8 @@
 
 import {
   DOCUMENT_STATUS_LABELS,
+  PAYMENT_CONDITION_LABELS,
+  SALE_PAYMENT_STATUS_LABELS,
   SUNAT_STATUS_LABELS,
   UI_COPY,
   VOUCHER_TYPE_LABELS,
@@ -65,6 +67,23 @@ function sunatBadgeVariant(
   }
 }
 
+function paymentStatusVariant(
+  status: Sale['paymentStatus'],
+): 'success' | 'warning' | 'destructive' | 'neutral' {
+  switch (status) {
+    case 'paid':
+      return 'success';
+    case 'partial':
+    case 'pending':
+      return 'warning';
+    case 'overdue':
+    case 'voided':
+      return 'destructive';
+    default:
+      return 'neutral';
+  }
+}
+
 export function SalesListView({ me }: { me: MeResponse }) {
   const copy = UI_COPY.sales;
   const canCreate = me.role !== 'accountant';
@@ -72,19 +91,35 @@ export function SalesListView({ me }: { me: MeResponse }) {
 
   const [searchInput, setSearchInput] = useState('');
   const [statusFilter, setStatusFilter] = useState<'' | 'confirmed' | 'voided'>('');
+  const [conditionFilter, setConditionFilter] = useState<'' | 'cash' | 'credit'>('');
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState<
+    '' | 'pending' | 'partial' | 'paid' | 'overdue' | 'voided'
+  >('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
 
   const trimmedSearch = searchInput.trim();
-  const hasFilters = Boolean(trimmedSearch || statusFilter || fromDate || toDate);
+  const hasFilters = Boolean(
+    trimmedSearch || statusFilter || conditionFilter || paymentStatusFilter || fromDate || toDate,
+  );
 
   const salesQuery = useInfiniteQuery({
-    queryKey: ['sales', trimmedSearch, statusFilter, fromDate, toDate],
+    queryKey: [
+      'sales',
+      trimmedSearch,
+      statusFilter,
+      conditionFilter,
+      paymentStatusFilter,
+      fromDate,
+      toDate,
+    ],
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) =>
       fetchSales({
         q: trimmedSearch || undefined,
         status: statusFilter || undefined,
+        paymentCondition: conditionFilter || undefined,
+        paymentStatus: paymentStatusFilter || undefined,
         from: fromDate || undefined,
         to: toDate || undefined,
         limit: 25,
@@ -98,6 +133,8 @@ export function SalesListView({ me }: { me: MeResponse }) {
   function clearFilters() {
     setSearchInput('');
     setStatusFilter('');
+    setConditionFilter('');
+    setPaymentStatusFilter('');
     setFromDate('');
     setToDate('');
   }
@@ -162,7 +199,40 @@ export function SalesListView({ me }: { me: MeResponse }) {
               </Select>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="sales-condition-filter">{copy.paymentConditionLabel}</Label>
+              <Select
+                id="sales-condition-filter"
+                value={conditionFilter}
+                onChange={(e) => setConditionFilter(e.target.value as '' | 'cash' | 'credit')}
+              >
+                <option value="">{copy.allConditionsOption}</option>
+                <option value="cash">{PAYMENT_CONDITION_LABELS.cash}</option>
+                <option value="credit">{PAYMENT_CONDITION_LABELS.credit}</option>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="sales-payment-status-filter">{copy.paymentStatusFilterLabel}</Label>
+              <Select
+                id="sales-payment-status-filter"
+                value={paymentStatusFilter}
+                onChange={(e) =>
+                  setPaymentStatusFilter(
+                    e.target.value as '' | 'pending' | 'partial' | 'paid' | 'overdue' | 'voided',
+                  )
+                }
+              >
+                <option value="">{copy.allPaymentStatusesOption}</option>
+                <option value="pending">{SALE_PAYMENT_STATUS_LABELS.pending}</option>
+                <option value="partial">{SALE_PAYMENT_STATUS_LABELS.partial}</option>
+                <option value="paid">{SALE_PAYMENT_STATUS_LABELS.paid}</option>
+                <option value="overdue">{SALE_PAYMENT_STATUS_LABELS.overdue}</option>
+                <option value="voided">{SALE_PAYMENT_STATUS_LABELS.voided}</option>
+              </Select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 md:col-span-2">
               <div className="space-y-1.5">
                 <Label htmlFor="sales-from-date">{copy.fromDateLabel}</Label>
                 <Input
@@ -306,15 +376,29 @@ export function SalesListView({ me }: { me: MeResponse }) {
                       )}
                     </TableCell>
                     <TableCell>
-                      <Badge variant={statusBadgeVariant(item.status)}>
-                        {DOCUMENT_STATUS_LABELS[item.status]}
-                      </Badge>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant={item.paymentCondition === 'credit' ? 'info' : 'neutral'}>
+                          {PAYMENT_CONDITION_LABELS[item.paymentCondition]}
+                        </Badge>
+                        <Badge variant={paymentStatusVariant(item.paymentStatus)}>
+                          {SALE_PAYMENT_STATUS_LABELS[item.paymentStatus]}
+                        </Badge>
+                        {item.status === 'voided' ? (
+                          <Badge variant={statusBadgeVariant(item.status)}>
+                            {DOCUMENT_STATUS_LABELS[item.status]}
+                          </Badge>
+                        ) : null}
+                      </div>
                     </TableCell>
                     <TableCell className="text-right">
                       <p className="font-mono text-sm font-bold text-foreground tabular-nums">
                         {formatMoneyDisplay(item.total, item.currency)}
                       </p>
-                      {item.currency === 'USD' ? (
+                      {item.status === 'confirmed' && item.paymentStatus !== 'paid' ? (
+                        <p className="font-mono text-xs text-muted-foreground tabular-nums">
+                          Falta {formatMoneyDisplay(item.remainingAmount, item.currency)}
+                        </p>
+                      ) : item.currency === 'USD' ? (
                         <p className="font-mono text-xs text-muted-foreground tabular-nums">
                           {formatMoneyDisplay(item.totalPen, 'PEN')}
                         </p>
@@ -371,8 +455,11 @@ export function SalesListView({ me }: { me: MeResponse }) {
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge variant={statusBadgeVariant(item.status)}>
-                      {DOCUMENT_STATUS_LABELS[item.status]}
+                    <Badge variant={item.paymentCondition === 'credit' ? 'info' : 'neutral'}>
+                      {PAYMENT_CONDITION_LABELS[item.paymentCondition]}
+                    </Badge>
+                    <Badge variant={paymentStatusVariant(item.paymentStatus)}>
+                      {SALE_PAYMENT_STATUS_LABELS[item.paymentStatus]}
                     </Badge>
                     {item.sunatStatus !== 'not_applicable' ? (
                       <Badge variant={sunatBadgeVariant(item.sunatStatus)}>

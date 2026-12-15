@@ -4,12 +4,15 @@ import {
   DOCUMENT_ORIGIN_LABELS,
   DOCUMENT_STATUS_LABELS,
   DOCUMENT_TYPE_LABELS,
+  OBLIGATION_STATUS_LABELS,
+  PAYMENT_CONDITION_LABELS,
   PAYMENT_STATUS_LABELS,
+  SALE_PAYMENT_STATUS_LABELS,
   SUNAT_STATUS_LABELS,
   UI_COPY,
   VOUCHER_TYPE_LABELS,
 } from '@gestion-comercial/copy';
-import { evaluateBankingLaw, type LegalThresholdRuleInput, Money } from '@gestion-comercial/domain';
+import { Money } from '@gestion-comercial/domain';
 import {
   Alert,
   Badge,
@@ -28,24 +31,33 @@ import {
   Label,
 } from '@gestion-comercial/ui-web';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Ban, Banknote, ChevronDown, ChevronUp, RotateCcw } from 'lucide-react';
+import {
+  ArrowLeft,
+  Ban,
+  Banknote,
+  ChevronDown,
+  ChevronUp,
+  FileText,
+  RotateCcw,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import {
   ApiError,
-  createPaymentItem,
-  fetchPaymentMethodsConfig,
+  fetchPaymentReceipt,
   fetchPayments,
   fetchSale,
   type MeResponse,
   type Payment,
-  type PaymentMethodConfigItem,
+  type PaymentReceipt,
   reversePaymentItem,
-  type Sale,
+  type SaleDetail,
   voidSaleItem,
 } from '../../lib/api';
 import { PaymentMethodIcon } from '../payments/payment-method-icon';
+import { PaymentReceiptDialog } from '../payments/payment-receipt-dialog';
+import { RecordPaymentDialog } from '../payments/record-payment-dialog';
 
 function formatMoneyDisplay(amount: string, currency: 'PEN' | 'USD'): string {
   const prefix = currency === 'USD' ? 'US$' : 'S/';
@@ -59,10 +71,27 @@ function formatMoneyDisplay(amount: string, currency: 'PEN' | 'USD'): string {
   })}`;
 }
 
-function statusBadgeVariant(status: Sale['status']): 'success' | 'destructive' | 'neutral' {
+function statusBadgeVariant(status: SaleDetail['status']): 'success' | 'destructive' | 'neutral' {
   if (status === 'confirmed') return 'success';
   if (status === 'voided') return 'destructive';
   return 'neutral';
+}
+
+function paymentStatusVariant(
+  status: SaleDetail['paymentStatus'],
+): 'success' | 'warning' | 'destructive' | 'neutral' {
+  switch (status) {
+    case 'paid':
+      return 'success';
+    case 'partial':
+    case 'pending':
+      return 'warning';
+    case 'overdue':
+    case 'voided':
+      return 'destructive';
+    default:
+      return 'neutral';
+  }
 }
 
 function formatIgvPct(rate: string): string {
@@ -81,6 +110,7 @@ function createIdempotencyKey(): string {
 export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse }) {
   const copy = UI_COPY.sales;
   const paymentsCopy = UI_COPY.salePayments;
+  const receiptCopy = UI_COPY.paymentReceipt;
   const searchParams = useSearchParams();
   const justCreated = searchParams.get('created') === '1';
   const queryClient = useQueryClient();
@@ -92,11 +122,9 @@ export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse 
   const [reverseReason, setReverseReason] = useState('');
   const [reverseIdempotencyKey, setReverseIdempotencyKey] = useState(() => createIdempotencyKey());
   const [collectDialogOpen, setCollectDialogOpen] = useState(false);
-  const [collectAmount, setCollectAmount] = useState('');
-  const [collectMethod, setCollectMethod] = useState<PaymentMethodConfigItem | null>(null);
-  const [collectRef, setCollectRef] = useState('');
-  const [collectIdempotencyKey, setCollectIdempotencyKey] = useState(() => createIdempotencyKey());
-  const [collectError, setCollectError] = useState<string | null>(null);
+  const [activeReceipt, setActiveReceipt] = useState<PaymentReceipt | null>(null);
+  const [receiptDialogOpen, setReceiptDialogOpen] = useState(false);
+  const [loadingReceiptId, setLoadingReceiptId] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -111,17 +139,29 @@ export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse 
     enabled: Boolean(saleQuery.data),
   });
 
-  const methodsQuery = useQuery({
-    queryKey: ['config', 'payment-methods'],
-    queryFn: fetchPaymentMethodsConfig,
-    enabled: me.role !== 'accountant' && saleQuery.data?.status === 'confirmed',
-  });
+  async function handleViewReceipt(receiptId: string) {
+    setActionError(null);
+    setLoadingReceiptId(receiptId);
+    try {
+      const receipt = await fetchPaymentReceipt(receiptId);
+      setActiveReceipt(receipt);
+      setReceiptDialogOpen(true);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'No pudimos cargar el recibo de pago.');
+    } finally {
+      setLoadingReceiptId(null);
+    }
+  }
 
   const voidMutation = useMutation({
     mutationFn: () => voidSaleItem(saleId, voidReason),
     onSuccess: (updated) => {
-      queryClient.setQueryData(['sales', 'detail', saleId], updated);
+      queryClient.setQueryData<SaleDetail | undefined>(['sales', 'detail', saleId], (prev) =>
+        prev ? { ...prev, ...updated } : { ...updated, obligations: [] },
+      );
       queryClient.invalidateQueries({ queryKey: ['sales'] });
+      queryClient.invalidateQueries({ queryKey: ['obligations'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       setVoidDialogOpen(false);
       setVoidReason('');
       setActionError(null);
@@ -140,14 +180,23 @@ export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse 
     mutationFn: (paymentId: string) =>
       reversePaymentItem(paymentId, reverseIdempotencyKey, reverseReason),
     onSuccess: async () => {
+      const reversedReceiptId = reversingPayment?.receiptId ?? null;
       setReversingPayment(null);
       setReverseReason('');
       setReverseIdempotencyKey(createIdempotencyKey());
       setActionError(null);
       setActionMessage(paymentsCopy.reverseSuccess);
+      if (reversedReceiptId && activeReceipt?.id === reversedReceiptId) {
+        fetchPaymentReceipt(reversedReceiptId)
+          .then(setActiveReceipt)
+          .catch(() => {});
+      }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['payments', 'by-sale', saleId] }),
+        queryClient.invalidateQueries({ queryKey: ['sales', 'detail', saleId] }),
         queryClient.invalidateQueries({ queryKey: ['sales'] }),
+        queryClient.invalidateQueries({ queryKey: ['obligations'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
         queryClient.invalidateQueries({ queryKey: ['accounts'] }),
         queryClient.invalidateQueries({ queryKey: ['ledger'] }),
         queryClient.invalidateQueries({ queryKey: ['seller', 'today'] }),
@@ -159,39 +208,6 @@ export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse 
       } else {
         setActionError('No pudimos revertir el cobro.');
       }
-    },
-  });
-
-  const createPaymentMutation = useMutation({
-    mutationFn: () => {
-      if (!collectMethod) {
-        throw new Error('Selecciona una forma de pago.');
-      }
-      return createPaymentItem(collectIdempotencyKey, {
-        saleId,
-        method: collectMethod.method,
-        amount: collectAmount.trim(),
-        referenceNumber: collectMethod.requiresReference ? collectRef.trim() : null,
-      });
-    },
-    onSuccess: async () => {
-      setCollectDialogOpen(false);
-      setCollectAmount('');
-      setCollectRef('');
-      setCollectError(null);
-      setCollectIdempotencyKey(createIdempotencyKey());
-      setActionError(null);
-      setActionMessage(paymentsCopy.collectSuccess);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['payments', 'by-sale', saleId] }),
-        queryClient.invalidateQueries({ queryKey: ['sales'] }),
-        queryClient.invalidateQueries({ queryKey: ['accounts'] }),
-        queryClient.invalidateQueries({ queryKey: ['ledger'] }),
-        queryClient.invalidateQueries({ queryKey: ['seller', 'today'] }),
-      ]);
-    },
-    onError: (err) => {
-      setCollectError(err instanceof Error ? err.message : 'No pudimos registrar el cobro.');
     },
   });
 
@@ -211,31 +227,6 @@ export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse 
     const diff = Money.fromString(saleQuery.data.total).sub(settledTotal);
     return diff.lt(Money.zero()) ? Money.zero() : diff;
   }, [saleQuery.data, settledTotal]);
-
-  const thresholdsList = useMemo<LegalThresholdRuleInput[]>(() => {
-    const t = methodsQuery.data?.thresholds;
-    if (!t) return [];
-    return [t.bankingLawPen, t.bankingLawUsd, t.unidentifiedBoletaPen]
-      .filter((x): x is NonNullable<typeof x> => x !== null)
-      .map((item) => ({
-        kind: item.kind,
-        amount: item.amount,
-        currency: item.currency,
-        validFrom: item.validFrom,
-        validTo: item.validTo,
-        legalReference: item.legalReference,
-      }));
-  }, [methodsQuery.data]);
-
-  const bankingCheck = useMemo(() => {
-    if (!saleQuery.data) return { requiresBankingMethod: false, thresholdAmount: '2000.00' };
-    return evaluateBankingLaw({
-      amount: saleQuery.data.total,
-      currency: saleQuery.data.currency,
-      thresholds: thresholdsList,
-      issueDate: saleQuery.data.issueDate,
-    });
-  }, [saleQuery.data, thresholdsList]);
 
   if (saleQuery.isLoading) {
     return (
@@ -272,9 +263,6 @@ export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse 
   const canVoid = me.role === 'admin' && sale.status !== 'voided' && !hasSettledPayments;
   const canCollectRemaining =
     me.role !== 'accountant' && sale.status === 'confirmed' && remainingMoney.isPositive();
-  const enabledPaymentMethods = (methodsQuery.data?.items ?? []).filter(
-    (item) => item.isEnabled && !item.isCreditDeferred,
-  );
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -320,6 +308,15 @@ export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse 
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle>{copy.detailTitle}</CardTitle>
           <div className="flex flex-wrap items-center gap-2">
+            <Badge variant={sale.paymentCondition === 'credit' ? 'info' : 'neutral'}>
+              {PAYMENT_CONDITION_LABELS[sale.paymentCondition]}
+              {sale.paymentCondition === 'credit' && sale.installmentCount > 1
+                ? ` · ${sale.installmentCount} cuotas`
+                : ''}
+            </Badge>
+            <Badge variant={paymentStatusVariant(sale.paymentStatus)}>
+              {SALE_PAYMENT_STATUS_LABELS[sale.paymentStatus]}
+            </Badge>
             <Badge variant={statusBadgeVariant(sale.status)}>
               {DOCUMENT_STATUS_LABELS[sale.status]}
             </Badge>
@@ -426,6 +423,12 @@ export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse 
                 {copy.registeredByLabel}:{' '}
                 <span className="font-semibold text-foreground">{sale.createdByName}</span>
               </p>
+              {sale.paymentCondition === 'credit' && sale.creditDueDate ? (
+                <p className="mt-1 text-foreground">
+                  {copy.creditDueDateLabel}:{' '}
+                  <strong className="font-mono tabular-nums">{sale.creditDueDate}</strong>
+                </p>
+              ) : null}
               {sale.notes ? <p className="mt-1 whitespace-pre-line">{sale.notes}</p> : null}
             </div>
 
@@ -438,6 +441,68 @@ export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse 
           </div>
         </CardContent>
       </Card>
+
+      {sale.obligations.length > 0 && sale.status !== 'voided' ? (
+        <Card data-testid="sale-obligations-section">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+            <CardTitle>{copy.scheduleTitle}</CardTitle>
+            {sale.paymentCondition === 'credit' && sale.creditDueDate ? (
+              <span className="text-xs font-semibold text-muted-foreground">
+                {copy.creditDueDateLabel}:{' '}
+                <strong className="font-mono text-foreground tabular-nums">
+                  {sale.creditDueDate}
+                </strong>
+              </span>
+            ) : null}
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y divide-border">
+              {sale.obligations.map((ob, idx) => (
+                <li
+                  key={ob.id}
+                  data-testid={`sale-obligation-row-${idx}`}
+                  className="flex flex-wrap items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+                >
+                  <div className="space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-foreground">
+                        {sale.obligations.length > 1
+                          ? `Cuota ${idx + 1} de ${sale.obligations.length}`
+                          : 'Pago único'}
+                      </span>
+                      <Badge
+                        variant={
+                          ob.status === 'settled'
+                            ? 'success'
+                            : ob.status === 'partial'
+                              ? 'warning'
+                              : 'neutral'
+                        }
+                      >
+                        {OBLIGATION_STATUS_LABELS[ob.status]}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Vence el <span className="font-mono tabular-nums">{ob.dueDate}</span>
+                    </p>
+                  </div>
+
+                  <div className="text-right">
+                    <p className="font-mono text-sm font-bold text-foreground tabular-nums">
+                      {formatMoneyDisplay(ob.expectedAmount, sale.currency)}
+                    </p>
+                    {ob.status !== 'settled' ? (
+                      <p className="font-mono text-xs text-muted-foreground tabular-nums">
+                        Falta {formatMoneyDisplay(ob.remainingAmount, sale.currency)}
+                      </p>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <Card data-testid="sale-payments-section">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
@@ -485,6 +550,11 @@ export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse 
                         <Badge variant={payment.status === 'settled' ? 'success' : 'destructive'}>
                           {PAYMENT_STATUS_LABELS[payment.status]}
                         </Badge>
+                        {payment.receiptNumber ? (
+                          <Badge variant="neutral" className="font-mono">
+                            {payment.receiptNumber}
+                          </Badge>
+                        ) : null}
                         {payment.referenceNumber ? (
                           <span className="font-mono text-xs text-muted-foreground tabular-nums">
                             {paymentsCopy.referencePrefix} {payment.referenceNumber}
@@ -497,10 +567,27 @@ export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse 
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-3 sm:justify-end">
+                  <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
                     <span className="font-mono text-base font-bold text-foreground tabular-nums">
                       {formatMoneyDisplay(payment.amount, payment.currency)}
                     </span>
+
+                    {payment.receiptId ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        data-testid={`view-receipt-${payment.receiptId}`}
+                        disabled={loadingReceiptId === payment.receiptId}
+                        onClick={() => {
+                          if (payment.receiptId) {
+                            void handleViewReceipt(payment.receiptId);
+                          }
+                        }}
+                      >
+                        <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{receiptCopy.viewReceiptButton}</span>
+                      </Button>
+                    ) : null}
 
                     {me.role === 'admin' && payment.status === 'settled' ? (
                       <Button
@@ -528,20 +615,8 @@ export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse 
             <div>
               <Button
                 type="button"
-                onClick={() => {
-                  setCollectError(null);
-                  setCollectAmount(remainingMoney.toFixed());
-                  setCollectRef('');
-                  setCollectIdempotencyKey(createIdempotencyKey());
-                  const defaultMethod =
-                    enabledPaymentMethods.find(
-                      (m) =>
-                        m.hasCompatibleAccount &&
-                        (!bankingCheck.requiresBankingMethod || m.isBankingLawCompliant),
-                    ) ?? null;
-                  setCollectMethod(defaultMethod);
-                  setCollectDialogOpen(true);
-                }}
+                data-testid="sale-collect-button"
+                onClick={() => setCollectDialogOpen(true)}
               >
                 <Banknote className="h-4 w-4" aria-hidden="true" />
                 <span>{paymentsCopy.collectRemainingButton}</span>
@@ -594,117 +669,46 @@ export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse 
         </DialogContent>
       </Dialog>
 
-      <Dialog open={collectDialogOpen} onOpenChange={setCollectDialogOpen}>
-        <DialogContent className="bg-card sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{paymentsCopy.collectRemainingButton}</DialogTitle>
-            <DialogDescription>
-              {paymentsCopy.pendingBalanceLabel}:{' '}
-              {formatMoneyDisplay(remainingMoney.toFixed(), sale.currency)}
-            </DialogDescription>
-          </DialogHeader>
+      <RecordPaymentDialog
+        open={collectDialogOpen}
+        onOpenChange={setCollectDialogOpen}
+        mode="sale"
+        documentId={sale.id}
+        documentLabel={sale.voucherNumber ?? sale.id}
+        issueDate={sale.issueDate}
+        currency={sale.currency}
+        maxAmount={remainingMoney.toFixed()}
+        documentTotal={sale.total}
+        obligations={sale.obligations.map((ob, idx) => ({
+          id: ob.id,
+          installmentNumber: idx + 1,
+          dueDate: ob.dueDate,
+          remainingAmount: ob.remainingAmount,
+        }))}
+        me={me}
+        onSuccess={async (receipt) => {
+          setActionError(null);
+          setActionMessage(paymentsCopy.collectSuccess);
+          setActiveReceipt(receipt);
+          setReceiptDialogOpen(true);
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: ['payments', 'by-sale', saleId] }),
+            queryClient.invalidateQueries({ queryKey: ['sales', 'detail', saleId] }),
+            queryClient.invalidateQueries({ queryKey: ['sales'] }),
+            queryClient.invalidateQueries({ queryKey: ['obligations'] }),
+            queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+            queryClient.invalidateQueries({ queryKey: ['accounts'] }),
+            queryClient.invalidateQueries({ queryKey: ['ledger'] }),
+            queryClient.invalidateQueries({ queryKey: ['seller', 'today'] }),
+          ]);
+        }}
+      />
 
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              setCollectError(null);
-              createPaymentMutation.mutate();
-            }}
-            className="space-y-4"
-          >
-            {collectError ? <Alert tone="error">{collectError}</Alert> : null}
-
-            <div className="space-y-1.5">
-              <Label htmlFor="detail-collect-amount">Importe ({sale.currency})</Label>
-              <Input
-                id="detail-collect-amount"
-                inputMode="decimal"
-                value={collectAmount}
-                onChange={(e) => setCollectAmount(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label>{UI_COPY.collect.methodQuestion}</Label>
-              {enabledPaymentMethods.every((m) => !m.hasCompatibleAccount) ? (
-                <Alert tone="warning" className="space-y-2">
-                  <p>{UI_COPY.collect.missingCashBoxMessage}</p>
-                  {me.role === 'admin' ? (
-                    <Link
-                      href="/configuracion/cuentas"
-                      className="inline-flex min-h-11 items-center rounded-lg border border-amber-800/40 bg-white px-3 py-1.5 text-sm font-semibold text-amber-950 hover:bg-amber-100"
-                    >
-                      {UI_COPY.collect.goToAccountsButton}
-                    </Link>
-                  ) : null}
-                </Alert>
-              ) : null}
-              <div className="grid grid-cols-2 gap-2">
-                {enabledPaymentMethods.map((item) => {
-                  const blockedByBanking =
-                    bankingCheck.requiresBankingMethod && !item.isBankingLawCompliant;
-                  const disabled = blockedByBanking || !item.hasCompatibleAccount;
-                  const selected = collectMethod?.method === item.method;
-                  return (
-                    <button
-                      key={item.method}
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => setCollectMethod(item)}
-                      className={`flex min-h-11 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold ${
-                        disabled
-                          ? 'cursor-not-allowed border-border bg-muted text-muted-foreground opacity-60'
-                          : selected
-                            ? 'cursor-pointer border-primary bg-primary text-primary-foreground'
-                            : 'cursor-pointer border-border bg-card text-foreground hover:bg-muted'
-                      }`}
-                    >
-                      <PaymentMethodIcon method={item.method} className="h-4 w-4 shrink-0" />
-                      <span>{item.effectiveLabel}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              {bankingCheck.requiresBankingMethod ? (
-                <p className="text-xs text-amber-800">
-                  {UI_COPY.collect.bankingLawPrefix} {bankingCheck.thresholdAmount}{' '}
-                  {UI_COPY.collect.bankingLawSuffix}
-                </p>
-              ) : null}
-            </div>
-
-            {collectMethod?.requiresReference ? (
-              <div className="space-y-1.5">
-                <Label htmlFor="detail-collect-ref">{UI_COPY.collect.referenceLabel}</Label>
-                <Input
-                  id="detail-collect-ref"
-                  value={collectRef}
-                  onChange={(e) => setCollectRef(e.target.value)}
-                  placeholder={UI_COPY.collect.referencePlaceholder}
-                  required
-                />
-              </div>
-            ) : null}
-
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setCollectDialogOpen(false)}
-                disabled={createPaymentMutation.isPending}
-              >
-                Cancelar
-              </Button>
-              <Button type="submit" disabled={createPaymentMutation.isPending || !collectMethod}>
-                {createPaymentMutation.isPending
-                  ? UI_COPY.collect.submittingButton
-                  : paymentsCopy.collectRemainingButton}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <PaymentReceiptDialog
+        receipt={activeReceipt}
+        open={receiptDialogOpen}
+        onOpenChange={setReceiptDialogOpen}
+      />
 
       <Dialog open={voidDialogOpen} onOpenChange={setVoidDialogOpen}>
         <DialogContent>

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   assertInstallmentsSumEqualsTotal,
   buildInstallmentSchedule,
+  buildInstallmentScheduleByDueDate,
   splitIntoInstallments,
 } from '../src/installments.js';
 import { Money } from '../src/money.js';
@@ -51,5 +52,47 @@ describe('installments exact splitting & schedule', () => {
 
     expect(() => assertInstallmentsSumEqualsTotal('100.00', schedule)).not.toThrow();
     expect(() => assertInstallmentsSumEqualsTotal('100.01', schedule)).toThrow(RangeError);
+  });
+
+  it('distributes installments evenly up to finalDueDate and validates date order', () => {
+    const single = buildInstallmentScheduleByDueDate({
+      total: '150.00',
+      count: 1,
+      issueDate: '2026-12-01',
+      finalDueDate: '2026-12-31',
+    });
+    expect(single).toEqual([{ installmentNumber: 1, dueDate: '2026-12-31', amount: '150.00' }]);
+
+    const three = buildInstallmentScheduleByDueDate({
+      total: '100.00',
+      count: 3,
+      issueDate: '2026-12-01',
+      finalDueDate: '2026-12-31',
+    });
+    expect(three).toEqual([
+      { installmentNumber: 1, dueDate: '2026-12-11', amount: '33.33' },
+      { installmentNumber: 2, dueDate: '2026-12-21', amount: '33.33' },
+      { installmentNumber: 3, dueDate: '2026-12-31', amount: '33.34' },
+    ]);
+
+    const sameDay = buildInstallmentScheduleByDueDate({
+      total: '50.00',
+      count: 2,
+      issueDate: '2026-12-15',
+      finalDueDate: '2026-12-15',
+    });
+    expect(sameDay).toEqual([
+      { installmentNumber: 1, dueDate: '2026-12-15', amount: '25.00' },
+      { installmentNumber: 2, dueDate: '2026-12-15', amount: '25.00' },
+    ]);
+
+    expect(() =>
+      buildInstallmentScheduleByDueDate({
+        total: '100.00',
+        count: 2,
+        issueDate: '2026-12-15',
+        finalDueDate: '2026-12-14',
+      }),
+    ).toThrow(RangeError);
   });
 });

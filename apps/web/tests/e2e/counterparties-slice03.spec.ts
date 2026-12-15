@@ -104,7 +104,6 @@ test.describe('Slice 03 E2E: Clientes y proveedores', () => {
     await page.getByLabel('Tipo de documento').selectOption('6');
     await page.getByLabel('Número de documento').fill(ids.customerRuc);
     await page.getByLabel('Nombre o razón social').fill(customerRucName);
-    await page.getByLabel('Plazo de pago (días)').fill('15');
     await page.getByRole('button', { name: 'Guardar registro' }).click();
 
     await expect(page.getByText(/Ya existe como cliente/i)).toBeVisible();
@@ -114,17 +113,15 @@ test.describe('Slice 03 E2E: Clientes y proveedores', () => {
     ).toBeVisible();
     await expect(page.getByTestId(`counterparty-row-${ids.customerRuc}`)).toBeVisible();
 
-    // Create new supplier with 30 days credit
+    // Create new supplier
     await page.getByLabel('Tipo de documento').selectOption('6');
     await page.getByLabel('Número de documento').fill(ids.supplierRuc);
     await page.getByLabel('Nombre o razón social').fill(supplierRucName);
-    await page.getByLabel('Plazo de pago (días)').fill('30');
     await page.getByRole('button', { name: 'Guardar registro' }).click();
     await expect(page.getByText('Listo, registramos al proveedor.')).toBeVisible();
 
     const supplierRow = page.getByTestId(`counterparty-row-${ids.supplierRuc}`);
     await expect(supplierRow).toBeVisible();
-    await expect(supplierRow.getByText('30 días')).toBeVisible();
 
     // Duplicate supplier document triggers RFC 9457 error and keeps typed input
     const draftName = `Intento Duplicado ${ids.tag}`;

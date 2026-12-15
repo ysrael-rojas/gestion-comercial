@@ -10,6 +10,7 @@ import {
   ListSalesQuerySchema,
   type ListSalesResponse,
   type Sale,
+  type SaleDetail,
   type SaleFormContextResponse,
   type VoidGapSaleBody,
   VoidGapSaleBodySchema,
@@ -87,7 +88,7 @@ export class SalesController {
   async getSale(
     @Tenant() tenant: TenantContext,
     @Param('id', new ParseUUIDPipe()) id: string,
-  ): Promise<Sale> {
+  ): Promise<SaleDetail> {
     return this.salesService.getById(tenant, id);
   }
 

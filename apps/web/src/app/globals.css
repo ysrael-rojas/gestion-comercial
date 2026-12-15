@@ -58,3 +58,34 @@
     scroll-behavior: auto !important;
   }
 }
+
+@media print {
+  @page {
+    size: 80mm auto;
+    margin: 4mm;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  [data-print-receipt="true"],
+  [data-print-receipt="true"] * {
+    visibility: visible;
+  }
+
+  [data-print-receipt="true"] {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 72mm;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    box-shadow: none;
+    background: #ffffff;
+    color: #000000;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+}

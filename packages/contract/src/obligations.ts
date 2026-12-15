@@ -1,19 +1,16 @@
-import { assertInstallmentsSumEqualsTotal, Money } from '@gestion-comercial/domain';
 import { z } from 'zod';
 import { CurrencySchema, LedgerEntrySchema, PositiveMoneyStringSchema } from './accounts.js';
 import { CursorPageQuerySchema } from './common.js';
 import { IsoDateSchema, VoucherTypeSchema } from './config.js';
+import { PaymentReceiptSchema } from './payment-receipts.js';
 import {
-  InlineCollectCustomerSchema,
   ObligationKindSchema,
   ObligationStatusSchema,
   PaymentAllocationSchema,
   PaymentMethodSchema,
-  PaymentObligationSchema,
   PaymentSchema,
   PaymentStatusSchema,
 } from './payments.js';
-import { ExchangeRateStringSchema, SaleSchema } from './sales.js';
 
 const OptionalTrimmedText = z
   .union([z.string(), z.null()])
@@ -30,66 +27,11 @@ export const InstallmentInputSchema = z.object({
   amount: PositiveMoneyStringSchema,
 });
 
-export const CreateCreditSaleBodySchema = z
-  .object({
-    amount: PositiveMoneyStringSchema,
-    currency: CurrencySchema.default('PEN'),
-    exchangeRate: ExchangeRateStringSchema.optional().nullable(),
-    includesIgv: z.boolean().default(true),
-    counterpartyId: z.string().uuid().nullable().optional(),
-    customer: InlineCollectCustomerSchema.nullable().optional(),
-    voucherType: z.enum(['01', '03']).optional(),
-    note: OptionalTrimmedText,
-    installments: z
-      .array(InstallmentInputSchema)
-      .min(1, 'Agrega al menos una cuota para vender al Fiado.')
-      .max(60, 'Puedes programar como máximo 60 cuotas.'),
-  })
-  .superRefine((data, ctx) => {
-    if (!data.counterpartyId && !data.customer) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['counterpartyId'],
-        message: 'Para vender al Fiado debes seleccionar o registrar un cliente identificado.',
-      });
-    }
-    if (data.counterpartyId && data.customer) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['counterpartyId'],
-        message: 'Elige un cliente existente o registra uno nuevo, no ambos a la vez.',
-      });
-    }
-    if (data.currency === 'USD' && !data.exchangeRate) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['exchangeRate'],
-        message: 'Ingresa el tipo de cambio para ventas en dólares.',
-      });
-    }
-    try {
-      const normalized = Money.fromString(data.amount).toFixed();
-      assertInstallmentsSumEqualsTotal(normalized, data.installments);
-    } catch (error) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['installments'],
-        message:
-          error instanceof Error
-            ? error.message
-            : 'La suma de las cuotas debe coincidir con el total de la venta.',
-      });
-    }
-  });
-
-export const CreateCreditSaleResponseSchema = z.object({
-  sale: SaleSchema,
-  obligations: z.array(PaymentObligationSchema),
-});
-
 export const ObligationPaymentSummarySchema = z.object({
   id: z.string().uuid(),
   paymentId: z.string().uuid(),
+  receiptId: z.string().uuid().nullable(),
+  receiptNumber: z.string().nullable(),
   allocatedAmount: z.string(),
   paymentAmount: z.string(),
   method: PaymentMethodSchema,
@@ -177,6 +119,8 @@ export const PayObligationBodySchema = z.object({
     .array(ObligationPaymentPartSchema)
     .min(1, 'Agrega al menos un medio de pago.')
     .max(10, 'Puedes dividir el cobro en como máximo 10 partes.'),
+  paymentDate: IsoDateSchema.optional(),
+  cashTendered: PositiveMoneyStringSchema.optional(),
   note: OptionalTrimmedText,
 });
 
@@ -185,11 +129,10 @@ export const PayObligationResponseSchema = z.object({
   payments: z.array(PaymentSchema),
   allocations: z.array(PaymentAllocationSchema),
   ledgerEntries: z.array(LedgerEntrySchema),
+  receipt: PaymentReceiptSchema,
 });
 
 export type InstallmentInput = z.infer<typeof InstallmentInputSchema>;
-export type CreateCreditSaleBody = z.infer<typeof CreateCreditSaleBodySchema>;
-export type CreateCreditSaleResponse = z.infer<typeof CreateCreditSaleResponseSchema>;
 export type ObligationPaymentSummary = z.infer<typeof ObligationPaymentSummarySchema>;
 export type ObligationListItem = z.infer<typeof ObligationListItemSchema>;
 export type ListObligationsQuery = z.infer<typeof ListObligationsQuerySchema>;

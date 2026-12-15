@@ -6,6 +6,7 @@ import {
   DEFAULT_IGV_RATE,
   deriveSaleAmounts,
   formatVoucherId,
+  type InstallmentScheduleItem,
   isValidSeriesCodeForType,
   Money,
   normalizeSeriesCode,
@@ -42,6 +43,7 @@ import {
   voidGapSaleItem,
 } from '../../lib/api';
 import { CounterpartySelector } from '../counterparties/counterparty-selector';
+import { CreditScheduleEditor } from '../payments/credit-schedule-editor';
 
 const HISTORICAL_SUNAT_STATUSES: readonly SunatStatus[] = SUNAT_STATUSES.filter(
   (s) => s !== 'not_applicable',
@@ -91,6 +93,10 @@ export function NewSaleForm({ me }: { me: MeResponse }) {
   const [includesIgv, setIncludesIgv] = useState(true);
   const [showBreakdown, setShowBreakdown] = useState(false);
   const [notes, setNotes] = useState('');
+  const [paymentCondition, setPaymentCondition] = useState<'cash' | 'credit'>('cash');
+  const [creditDueDate, setCreditDueDate] = useState('');
+  const [installmentCount, setInstallmentCount] = useState(1);
+  const [installmentRows, setInstallmentRows] = useState<InstallmentScheduleItem[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
   const [gapMessage, setGapMessage] = useState<string | null>(null);
 
@@ -104,10 +110,13 @@ export function NewSaleForm({ me }: { me: MeResponse }) {
     if (!issueDate) {
       setIssueDate(ctx.today);
     }
+    if (!creditDueDate) {
+      setCreditDueDate(ctx.today);
+    }
     if (!userPickedVoucherType) {
       setVoucherType(ctx.defaultVoucherType);
     }
-  }, [ctx, issueDate, userPickedVoucherType]);
+  }, [ctx, issueDate, creditDueDate, userPickedVoucherType]);
 
   const activeSeriesForType = useMemo(() => {
     if (!ctx) return [] as VoucherSeries[];
@@ -228,6 +237,9 @@ export function NewSaleForm({ me }: { me: MeResponse }) {
     mutationFn: createSaleItem,
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ['sales'] });
+      queryClient.invalidateQueries({ queryKey: ['obligations'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['seller', 'today'] });
       queryClient.invalidateQueries({ queryKey: ['config', 'voucher-series'] });
       router.push(`/ventas/${created.id}?created=1`);
     },
@@ -277,6 +289,9 @@ export function NewSaleForm({ me }: { me: MeResponse }) {
   const invoiceNeedsRucError =
     voucherType === '01' && selectedCustomer !== null && selectedCustomer.documentType !== '6';
 
+  const creditNeedsIdentifiedCustomerError =
+    paymentCondition === 'credit' && (!selectedCustomer || selectedCustomer.documentType === '0');
+
   const thresholdWarning = useMemo(() => {
     if (!ctx?.unidentifiedBoletaThreshold || voucherType !== '03' || !selectedCustomer) return null;
     if (selectedCustomer.documentType !== '0') return null;
@@ -322,6 +337,77 @@ export function NewSaleForm({ me }: { me: MeResponse }) {
       return;
     }
 
+    const effectiveIssueDate = origin === 'this_system' ? (ctx?.today ?? issueDate) : issueDate;
+
+    let creditPayload:
+      | {
+          paymentCondition: 'credit';
+          creditDueDate: string;
+          installmentCount: number;
+          installments: Array<{ dueDate: string; amount: string }>;
+        }
+      | { paymentCondition: 'cash' };
+
+    if (paymentCondition === 'credit') {
+      if (selectedCustomer.documentType === '0') {
+        setFormError(copy.creditRequiresIdentifiedCustomer);
+        return;
+      }
+      if (!creditDueDate) {
+        setFormError('Ingresa la fecha límite de pago para ventas al crédito.');
+        return;
+      }
+      if (effectiveIssueDate && creditDueDate < effectiveIssueDate) {
+        setFormError('La fecha límite de pago no puede ser anterior a la fecha de emisión.');
+        return;
+      }
+      let sum = Money.zero();
+      const normalizedRows: Array<{ dueDate: string; amount: string }> = [];
+      for (let i = 0; i < installmentRows.length; i += 1) {
+        const row = installmentRows[i];
+        if (!row) continue;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(row.dueDate)) {
+          setFormError(`La cuota #${i + 1} no tiene una fecha válida.`);
+          return;
+        }
+        if (
+          (effectiveIssueDate && row.dueDate < effectiveIssueDate) ||
+          row.dueDate > creditDueDate
+        ) {
+          setFormError(
+            `La cuota #${i + 1} debe vencer entre ${effectiveIssueDate} y ${creditDueDate}.`,
+          );
+          return;
+        }
+        try {
+          const m = Money.fromString(row.amount.trim());
+          if (!m.isPositive()) {
+            setFormError(`El monto de la cuota #${i + 1} debe ser mayor a cero.`);
+            return;
+          }
+          sum = sum.add(m);
+          normalizedRows.push({ dueDate: row.dueDate, amount: m.toFixed() });
+        } catch {
+          setFormError(`El monto de la cuota #${i + 1} no es válido.`);
+          return;
+        }
+      }
+      if (normalizedRows.length === 0 || !sum.equals(Money.fromString(derivedPreview.total))) {
+        setFormError(
+          `La suma de las cuotas debe coincidir exactamente con el total (${derivedPreview.total}).`,
+        );
+        return;
+      }
+      creditPayload = {
+        paymentCondition: 'credit',
+        creditDueDate,
+        installmentCount: normalizedRows.length,
+        installments: normalizedRows,
+      };
+    } else {
+      creditPayload = { paymentCondition: 'cash' };
+    }
+
     if (origin === 'this_system') {
       if (!selectedSeriesObj) {
         setFormError(copy.seriesMissingWarning);
@@ -345,6 +431,7 @@ export function NewSaleForm({ me }: { me: MeResponse }) {
         exchangeRate: currency === 'USD' ? exchangeRate.trim() : undefined,
         amount: amountInput.trim(),
         includesIgv,
+        ...creditPayload,
         notes: notes.trim() || undefined,
       });
       return;
@@ -378,6 +465,7 @@ export function NewSaleForm({ me }: { me: MeResponse }) {
       exchangeRate: currency === 'USD' ? exchangeRate.trim() : undefined,
       amount: amountInput.trim(),
       includesIgv,
+      ...creditPayload,
       notes: notes.trim() || undefined,
     });
   }
@@ -884,6 +972,24 @@ export function NewSaleForm({ me }: { me: MeResponse }) {
             </CardContent>
           </Card>
 
+          <CreditScheduleEditor
+            condition={paymentCondition}
+            onConditionChange={setPaymentCondition}
+            totalAmount={derivedPreview?.total ?? null}
+            currency={currency}
+            issueDate={origin === 'this_system' ? (ctx?.today ?? issueDate) : issueDate}
+            creditDueDate={creditDueDate}
+            onCreditDueDateChange={setCreditDueDate}
+            installmentCount={installmentCount}
+            onInstallmentCountChange={setInstallmentCount}
+            rows={installmentRows}
+            onRowsChange={setInstallmentRows}
+            disabledCreditReason={
+              creditNeedsIdentifiedCustomerError ? copy.creditRequiresIdentifiedCustomer : null
+            }
+            cashNotice={copy.cashEmitNotice}
+          />
+
           {formError ? <Alert tone="error">{formError}</Alert> : null}
 
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
@@ -895,10 +1001,12 @@ export function NewSaleForm({ me }: { me: MeResponse }) {
             </Link>
             <Button
               type="submit"
+              data-testid="sale-submit-button"
               disabled={
                 createMutation.isPending ||
                 isDuplicateBlocked ||
                 invoiceNeedsRucError ||
+                creditNeedsIdentifiedCustomerError ||
                 (origin === 'this_system' && !selectedSeriesObj)
               }
               className="text-base"

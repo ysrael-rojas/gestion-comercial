@@ -97,13 +97,6 @@ function getDocumentPlaceholder(documentType: CounterpartyDocumentType): string 
   }
 }
 
-function formatPaymentTerms(days: number): string {
-  if (days <= 0) {
-    return UI_COPY.directoryShared.cashTermsBadge;
-  }
-  return `${days} ${UI_COPY.directoryShared.daysTermsSuffix}`;
-}
-
 export function CounterpartyDirectoryView({ mode, me }: { mode: DirectoryMode; me: MeResponse }) {
   const queryClient = useQueryClient();
   const modeCopy = mode === 'customer' ? UI_COPY.customers : UI_COPY.suppliers;
@@ -124,7 +117,6 @@ export function CounterpartyDirectoryView({ mode, me }: { mode: DirectoryMode; m
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [address, setAddress] = useState('');
-  const [paymentTermsDays, setPaymentTermsDays] = useState('0');
   const [alsoOtherRole, setAlsoOtherRole] = useState(false);
 
   const [createMessage, setCreateMessage] = useState<{
@@ -153,7 +145,6 @@ export function CounterpartyDirectoryView({ mode, me }: { mode: DirectoryMode; m
   const [editPhone, setEditPhone] = useState('');
   const [editEmail, setEditEmail] = useState('');
   const [editAddress, setEditAddress] = useState('');
-  const [editPaymentTerms, setEditPaymentTerms] = useState('0');
   const [editIsCustomer, setEditIsCustomer] = useState(true);
   const [editIsSupplier, setEditIsSupplier] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
@@ -184,12 +175,10 @@ export function CounterpartyDirectoryView({ mode, me }: { mode: DirectoryMode; m
     setPhone('');
     setEmail('');
     setAddress('');
-    setPaymentTermsDays('0');
     setAlsoOtherRole(false);
   }
 
   function buildCreatePayload(unifyIfExists?: boolean) {
-    const parsedDays = Number.parseInt(paymentTermsDays.trim() || '0', 10);
     return {
       isCustomer: mode === 'customer' ? true : canMarkDualRole && alsoOtherRole,
       isSupplier: mode === 'supplier' ? true : canMarkDualRole && alsoOtherRole,
@@ -200,7 +189,7 @@ export function CounterpartyDirectoryView({ mode, me }: { mode: DirectoryMode; m
       phone: phone.trim() || null,
       email: email.trim() || null,
       address: address.trim() || null,
-      paymentTermsDays: Number.isNaN(parsedDays) ? 0 : Math.max(0, parsedDays),
+      paymentTermsDays: 0,
       ...(unifyIfExists ? { unifyIfExists: true } : {}),
     };
   }
@@ -253,7 +242,6 @@ export function CounterpartyDirectoryView({ mode, me }: { mode: DirectoryMode; m
     setEditPhone(item.phone ?? '');
     setEditEmail(item.email ?? '');
     setEditAddress(item.address ?? '');
-    setEditPaymentTerms(String(item.paymentTermsDays));
     setEditIsCustomer(item.isCustomer);
     setEditIsSupplier(item.isSupplier);
     setEditError(null);
@@ -269,7 +257,6 @@ export function CounterpartyDirectoryView({ mode, me }: { mode: DirectoryMode; m
       return;
     }
 
-    const parsedDays = Number.parseInt(editPaymentTerms.trim() || '0', 10);
     updateMutation.mutate(
       {
         id: editing.id,
@@ -283,7 +270,6 @@ export function CounterpartyDirectoryView({ mode, me }: { mode: DirectoryMode; m
           phone: editPhone.trim() || null,
           email: editEmail.trim() || null,
           address: editAddress.trim() || null,
-          paymentTermsDays: Number.isNaN(parsedDays) ? 0 : Math.max(0, parsedDays),
         },
       },
       {
@@ -468,21 +454,6 @@ export function CounterpartyDirectoryView({ mode, me }: { mode: DirectoryMode; m
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="cp-payment-terms">{shared.paymentTermsLabel}</Label>
-                <Input
-                  id="cp-payment-terms"
-                  type="number"
-                  min={0}
-                  max={365}
-                  inputMode="numeric"
-                  className="font-mono tabular-nums"
-                  value={paymentTermsDays}
-                  onChange={(e) => setPaymentTermsDays(e.target.value)}
-                />
-                <p className="text-xs text-muted-foreground">{shared.paymentTermsHint}</p>
-              </div>
-
               <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="cp-address">{shared.addressLabel}</Label>
                 <Input
@@ -619,7 +590,7 @@ export function CounterpartyDirectoryView({ mode, me }: { mode: DirectoryMode; m
               <TableHeader>
                 <TableRow>
                   <TableHead>{mode === 'customer' ? 'Cliente' : 'Proveedor'}</TableHead>
-                  <TableHead>Documento y plazo</TableHead>
+                  <TableHead>Documento</TableHead>
                   {canEdit ? <TableHead className="text-right">Acciones</TableHead> : null}
                 </TableRow>
               </TableHeader>
@@ -627,7 +598,6 @@ export function CounterpartyDirectoryView({ mode, me }: { mode: DirectoryMode; m
                 {items.map((item) => {
                   const hasOtherRole = mode === 'customer' ? item.isSupplier : item.isCustomer;
                   const docLabel = DOCUMENT_TYPE_LABELS[item.documentType];
-                  const termsText = formatPaymentTerms(item.paymentTermsDays);
 
                   return (
                     <TableRow key={item.id} data-testid={`counterparty-row-${item.documentNumber}`}>
@@ -657,7 +627,6 @@ export function CounterpartyDirectoryView({ mode, me }: { mode: DirectoryMode; m
                         <div className="font-mono text-sm font-semibold text-foreground tabular-nums">
                           {docLabel} {item.documentNumber}
                         </div>
-                        <div className="mt-0.5 text-xs text-muted-foreground">{termsText}</div>
                       </TableCell>
 
                       {canEdit ? (
@@ -753,25 +722,12 @@ export function CounterpartyDirectoryView({ mode, me }: { mode: DirectoryMode; m
                 />
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="edit-cp-trade-name">{shared.tradeNameLabel}</Label>
                 <Input
                   id="edit-cp-trade-name"
                   value={editTradeName}
                   onChange={(e) => setEditTradeName(e.target.value)}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-cp-payment-terms">{shared.paymentTermsLabel}</Label>
-                <Input
-                  id="edit-cp-payment-terms"
-                  type="number"
-                  min={0}
-                  max={365}
-                  className="font-mono tabular-nums"
-                  value={editPaymentTerms}
-                  onChange={(e) => setEditPaymentTerms(e.target.value)}
                 />
               </div>
 
