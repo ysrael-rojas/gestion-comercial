@@ -1154,16 +1154,21 @@ export class ReportsQueryService {
       saleIds.length > 0
         ? await tx
             .select({
-              saleId: payments.saleId,
-              amount: payments.amount,
+              saleId: paymentObligations.saleId,
+              amount: paymentAllocations.allocatedAmount,
               currency: payments.currency,
               exchangeRate: payments.exchangeRate,
             })
-            .from(payments)
+            .from(paymentAllocations)
+            .innerJoin(payments, eq(paymentAllocations.paymentId, payments.id))
+            .innerJoin(
+              paymentObligations,
+              eq(paymentAllocations.obligationId, paymentObligations.id),
+            )
             .where(
               and(
-                eq(payments.organizationId, organizationId),
-                inArray(payments.saleId, saleIds),
+                eq(paymentAllocations.organizationId, organizationId),
+                inArray(paymentObligations.saleId, saleIds),
                 eq(payments.status, 'settled'),
               ),
             )
@@ -1386,16 +1391,21 @@ export class ReportsQueryService {
       purchaseIds.length > 0
         ? await tx
             .select({
-              purchaseId: payments.purchaseId,
-              amount: payments.amount,
+              purchaseId: paymentObligations.purchaseId,
+              amount: paymentAllocations.allocatedAmount,
               currency: payments.currency,
               exchangeRate: payments.exchangeRate,
             })
-            .from(payments)
+            .from(paymentAllocations)
+            .innerJoin(payments, eq(paymentAllocations.paymentId, payments.id))
+            .innerJoin(
+              paymentObligations,
+              eq(paymentAllocations.obligationId, paymentObligations.id),
+            )
             .where(
               and(
-                eq(payments.organizationId, organizationId),
-                inArray(payments.purchaseId, purchaseIds),
+                eq(paymentAllocations.organizationId, organizationId),
+                inArray(paymentObligations.purchaseId, purchaseIds),
                 eq(payments.status, 'settled'),
               ),
             )

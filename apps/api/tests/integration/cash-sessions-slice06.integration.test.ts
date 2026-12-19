@@ -318,7 +318,63 @@ describe('Slice 06 integration: Sesiones de caja, conteo PEN, cierre atómico, a
     }
 
     // 4. Register Slice 5 cash sale (S/ 1,300.00 in cash), non-cash Yape sale (S/ 500.00), and cash outflow (S/ 50.00)
-    const cashCollectRes = await fetch(`${baseUrl}/api/v1/sales/collect`, {
+    const custRes = await fetch(`${baseUrl}/api/v1/counterparties`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenAdminA}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        isCustomer: true,
+        isSupplier: false,
+        documentType: '1',
+        documentNumber: '41234567',
+        legalName: 'Juan Pérez Prueba',
+      }),
+    });
+    expect(custRes.status).toBe(201);
+    const identifiedCust = (await custRes.json()) as { id: string };
+
+    const cpListRes = await fetch(`${baseUrl}/api/v1/counterparties?role=customer`, {
+      headers: { Authorization: `Bearer ${tokenAdminA}` },
+    });
+    const cpList = (await cpListRes.json()) as {
+      items: Array<{ id: string; documentType: string }>;
+    };
+    let sinIdentificar = cpList.items.find((c) => c.documentType === '0');
+    if (!sinIdentificar) {
+      const createUnidRes = await fetch(`${baseUrl}/api/v1/counterparties`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tokenAdminA}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          isCustomer: true,
+          isSupplier: false,
+          documentType: '0',
+          documentNumber: '00000000',
+          legalName: 'Sin identificar',
+        }),
+      });
+      expect(createUnidRes.status).toBe(201);
+      sinIdentificar = (await createUnidRes.json()) as { id: string; documentType: string };
+    }
+
+    const cashSaleRes = await fetch(`${baseUrl}/api/v1/sales`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminA}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        origin: 'this_system',
+        voucherType: '03',
+        counterpartyId: identifiedCust.id,
+        currency: 'PEN',
+        amount: '1300.00',
+        includesIgv: true,
+        paymentCondition: 'cash',
+      }),
+    });
+    expect(cashSaleRes.status).toBe(201);
+    const cashSale = (await cashSaleRes.json()) as { id: string };
+
+    const cashCollectRes = await fetch(`${baseUrl}/api/v1/payments`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${tokenAdminA}`,
@@ -326,19 +382,34 @@ describe('Slice 06 integration: Sesiones de caja, conteo PEN, cierre atómico, a
         'Idempotency-Key': 'collect-cash-1300',
       },
       body: JSON.stringify({
+        saleId: cashSale.id,
         amount: '1300.00',
-        currency: 'PEN',
         method: '008',
-        customer: {
-          documentType: '1',
-          documentNumber: '41234567',
-          legalName: 'Juan Pérez Prueba',
-        },
+        accountId: cashBoxA.id,
       }),
     });
     expect(cashCollectRes.status).toBe(201);
 
-    const yapeCollectRes = await fetch(`${baseUrl}/api/v1/sales/collect`, {
+    const yapeSaleRes = await fetch(`${baseUrl}/api/v1/sales`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminA}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        origin: 'this_system',
+        voucherType: '03',
+        counterpartyId: sinIdentificar.id,
+        currency: 'PEN',
+        amount: '500.00',
+        includesIgv: true,
+        paymentCondition: 'cash',
+      }),
+    });
+    expect(yapeSaleRes.status).toBe(201);
+    const yapeSale = (await yapeSaleRes.json()) as { id: string };
+
+    const yapeCollectRes = await fetch(`${baseUrl}/api/v1/payments`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${tokenAdminA}`,
@@ -346,8 +417,8 @@ describe('Slice 06 integration: Sesiones de caja, conteo PEN, cierre atómico, a
         'Idempotency-Key': 'collect-yape-500',
       },
       body: JSON.stringify({
+        saleId: yapeSale.id,
         amount: '500.00',
-        currency: 'PEN',
         method: 'yape',
         referenceNumber: '998877',
       }),

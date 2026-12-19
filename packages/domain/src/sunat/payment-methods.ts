@@ -20,6 +20,9 @@ export const PAYMENT_METHODS = [
 
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
+export const PAYMENT_CONDITIONS = ['cash', 'credit'] as const;
+export type PaymentCondition = (typeof PAYMENT_CONDITIONS)[number];
+
 export const PAYMENT_DIRECTIONS = ['in', 'out'] as const;
 export type PaymentDirection = (typeof PAYMENT_DIRECTIONS)[number];
 

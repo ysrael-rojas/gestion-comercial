@@ -2311,6 +2311,8 @@ export type ListSalesData = {
         from?: string;
         to?: string;
         status?: 'draft' | 'confirmed' | 'voided';
+        paymentCondition?: 'cash' | 'credit';
+        paymentStatus?: 'paid' | 'partial' | 'pending' | 'overdue' | 'voided';
         q?: string;
         limit?: number;
         cursor?: string;
@@ -2383,6 +2385,12 @@ export type ListSalesResponses = {
             otherTaxesAmount: string;
             total: string;
             totalPen: string;
+            paymentCondition: 'cash' | 'credit';
+            creditDueDate: string | null;
+            installmentCount: number;
+            paymentStatus: 'paid' | 'partial' | 'pending' | 'overdue' | 'voided';
+            paidAmount: string;
+            remainingAmount: string;
             status: 'draft' | 'confirmed' | 'voided';
             notes: string | null;
             origin: 'this_system' | 'external';
@@ -2412,6 +2420,13 @@ export type CreateSaleData = {
         exchangeRate?: string | null;
         amount: string;
         includesIgv?: boolean;
+        paymentCondition?: 'cash' | 'credit';
+        creditDueDate?: string | null;
+        installmentCount?: number;
+        installments?: Array<{
+            dueDate: string;
+            amount: string;
+        }>;
         sunatStatus?: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
         notes?: string | null;
     };
@@ -2514,6 +2529,12 @@ export type CreateSaleResponses = {
         otherTaxesAmount: string;
         total: string;
         totalPen: string;
+        paymentCondition: 'cash' | 'credit';
+        creditDueDate: string | null;
+        installmentCount: number;
+        paymentStatus: 'paid' | 'partial' | 'pending' | 'overdue' | 'voided';
+        paidAmount: string;
+        remainingAmount: string;
         status: 'draft' | 'confirmed' | 'voided';
         notes: string | null;
         origin: 'this_system' | 'external';
@@ -2523,6 +2544,20 @@ export type CreateSaleResponses = {
         createdByName: string;
         updatedAt: string | null;
         updatedBy: string | null;
+        obligations: Array<{
+            id: string;
+            organizationId: string;
+            kind: 'receivable' | 'payable';
+            saleId: string | null;
+            purchaseId: string | null;
+            dueDate: string;
+            expectedAmount: string;
+            settledAmount: string;
+            remainingAmount: string;
+            status: 'pending' | 'partial' | 'settled';
+            createdAt: string;
+            createdBy: string;
+        }>;
         warnings: Array<{
             code: 'gap' | 'closed_series' | 'out_of_range';
             message: string;
@@ -2641,6 +2676,12 @@ export type VoidGapSaleResponses = {
         otherTaxesAmount: string;
         total: string;
         totalPen: string;
+        paymentCondition: 'cash' | 'credit';
+        creditDueDate: string | null;
+        installmentCount: number;
+        paymentStatus: 'paid' | 'partial' | 'pending' | 'overdue' | 'voided';
+        paidAmount: string;
+        remainingAmount: string;
         status: 'draft' | 'confirmed' | 'voided';
         notes: string | null;
         origin: 'this_system' | 'external';
@@ -2773,6 +2814,12 @@ export type GetSaleResponses = {
         otherTaxesAmount: string;
         total: string;
         totalPen: string;
+        paymentCondition: 'cash' | 'credit';
+        creditDueDate: string | null;
+        installmentCount: number;
+        paymentStatus: 'paid' | 'partial' | 'pending' | 'overdue' | 'voided';
+        paidAmount: string;
+        remainingAmount: string;
         status: 'draft' | 'confirmed' | 'voided';
         notes: string | null;
         origin: 'this_system' | 'external';
@@ -2782,6 +2829,20 @@ export type GetSaleResponses = {
         createdByName: string;
         updatedAt: string | null;
         updatedBy: string | null;
+        obligations: Array<{
+            id: string;
+            organizationId: string;
+            kind: 'receivable' | 'payable';
+            saleId: string | null;
+            purchaseId: string | null;
+            dueDate: string;
+            expectedAmount: string;
+            settledAmount: string;
+            remainingAmount: string;
+            status: 'pending' | 'partial' | 'settled';
+            createdAt: string;
+            createdBy: string;
+        }>;
     };
 };
 
@@ -2907,6 +2968,12 @@ export type VoidSaleResponses = {
         otherTaxesAmount: string;
         total: string;
         totalPen: string;
+        paymentCondition: 'cash' | 'credit';
+        creditDueDate: string | null;
+        installmentCount: number;
+        paymentStatus: 'paid' | 'partial' | 'pending' | 'overdue' | 'voided';
+        paidAmount: string;
+        remainingAmount: string;
         status: 'draft' | 'confirmed' | 'voided';
         notes: string | null;
         origin: 'this_system' | 'external';
@@ -3176,204 +3243,6 @@ export type UpdatePaymentMethodsConfigResponses = {
 
 export type UpdatePaymentMethodsConfigResponse = UpdatePaymentMethodsConfigResponses[keyof UpdatePaymentMethodsConfigResponses];
 
-export type CollectSaleData = {
-    body: {
-        amount: string;
-        currency?: 'PEN' | 'USD';
-        exchangeRate?: string | null;
-        includesIgv?: boolean;
-        method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
-        referenceNumber?: string | null;
-        counterpartyId?: string | null;
-        customer?: {
-            documentType: '0' | '1' | '4' | '6' | '7';
-            documentNumber: string;
-            legalName: string;
-            tradeName?: string | null;
-            phone?: string | null;
-        } | null;
-        accountId?: string;
-        note?: string | null;
-    };
-    headers: {
-        'idempotency-key': string;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v1/sales/collect';
-};
-
-export type CollectSaleErrors = {
-    /**
-     * Solicitud inválida o validación fallida
-     */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Conflicto con el estado actual
-     */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type CollectSaleError = CollectSaleErrors[keyof CollectSaleErrors];
-
-export type CollectSaleResponses = {
-    /**
-     * Venta cobrada y registrada
-     */
-    201: {
-        sale: {
-            id: string;
-            organizationId: string;
-            voucherType: '12' | '01' | '03' | '07' | '08';
-            series: string | null;
-            correlativo: number | null;
-            voucherNumber: string | null;
-            issueDate: string;
-            counterpartyId: string | null;
-            counterparty: {
-                id: string;
-                documentType: '0' | '1' | '4' | '6' | '7';
-                documentNumber: string;
-                legalName: string;
-                tradeName: string | null;
-            } | null;
-            currency: 'PEN' | 'USD';
-            exchangeRate: string | null;
-            subtotal: string;
-            discountAmount: string;
-            igvRate: string;
-            igvAmount: string;
-            otherTaxesAmount: string;
-            total: string;
-            totalPen: string;
-            status: 'draft' | 'confirmed' | 'voided';
-            notes: string | null;
-            origin: 'this_system' | 'external';
-            sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
-            createdAt: string;
-            createdBy: string;
-            createdByName: string;
-            updatedAt: string | null;
-            updatedBy: string | null;
-        };
-        obligation: {
-            id: string;
-            organizationId: string;
-            kind: 'receivable' | 'payable';
-            saleId: string | null;
-            purchaseId: string | null;
-            dueDate: string;
-            expectedAmount: string;
-            settledAmount: string;
-            remainingAmount: string;
-            status: 'pending' | 'partial' | 'settled';
-            createdAt: string;
-            createdBy: string;
-        };
-        payment: {
-            id: string;
-            organizationId: string;
-            direction: 'in' | 'out';
-            kind: 'sale' | 'purchase';
-            saleId: string | null;
-            purchaseId: string | null;
-            accountId: string;
-            accountName: string;
-            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
-            methodLabel: string;
-            referenceNumber: string | null;
-            amount: string;
-            currency: 'PEN' | 'USD';
-            exchangeRate: string | null;
-            paymentDate: string;
-            status: 'settled' | 'reversed';
-            note: string | null;
-            createdAt: string;
-            createdBy: string;
-            createdByName: string;
-        };
-        allocation: {
-            id: string;
-            organizationId: string;
-            paymentId: string;
-            obligationId: string;
-            allocatedAmount: string;
-            createdAt: string;
-        };
-        ledgerEntry: {
-            id: string;
-            organizationId: string;
-            accountId: string;
-            accountName: string;
-            accountKind: 'cash_box' | 'bank' | 'wallet' | 'card';
-            direction: 'in' | 'out';
-            amount: string;
-            currency: 'PEN' | 'USD';
-            occurredAt: string;
-            businessDate: string;
-            sourceType: 'payment' | 'cash_session' | 'adjustment' | 'manual';
-            note: string | null;
-            createdAt: string;
-            createdBy: string;
-            createdByName: string;
-        };
-    };
-};
-
-export type CollectSaleResponse = CollectSaleResponses[keyof CollectSaleResponses];
-
 export type ListPaymentsData = {
     body?: never;
     path?: never;
@@ -3435,6 +3304,9 @@ export type ListPaymentsResponses = {
             kind: 'sale' | 'purchase';
             saleId: string | null;
             purchaseId: string | null;
+            counterpartyId?: string | null;
+            receiptId: string | null;
+            receiptNumber: string | null;
             accountId: string;
             accountName: string;
             method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
@@ -3459,10 +3331,18 @@ export type ListPaymentsResponse = ListPaymentsResponses[keyof ListPaymentsRespo
 export type CreatePaymentData = {
     body: {
         saleId: string;
-        method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
-        amount: string;
+        method?: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+        amount?: string;
         referenceNumber?: string | null;
         accountId?: string;
+        parts?: Array<{
+            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+            amount: string;
+            referenceNumber?: string | null;
+            accountId?: string;
+        }>;
+        paymentDate?: string;
+        cashTendered?: string;
         note?: string | null;
     };
     headers: {
@@ -3565,6 +3445,9 @@ export type CreatePaymentResponses = {
             kind: 'sale' | 'purchase';
             saleId: string | null;
             purchaseId: string | null;
+            counterpartyId?: string | null;
+            receiptId: string | null;
+            receiptNumber: string | null;
             accountId: string;
             accountName: string;
             method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
@@ -3580,6 +3463,31 @@ export type CreatePaymentResponses = {
             createdBy: string;
             createdByName: string;
         };
+        payments: Array<{
+            id: string;
+            organizationId: string;
+            direction: 'in' | 'out';
+            kind: 'sale' | 'purchase';
+            saleId: string | null;
+            purchaseId: string | null;
+            counterpartyId?: string | null;
+            receiptId: string | null;
+            receiptNumber: string | null;
+            accountId: string;
+            accountName: string;
+            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+            methodLabel: string;
+            referenceNumber: string | null;
+            amount: string;
+            currency: 'PEN' | 'USD';
+            exchangeRate: string | null;
+            paymentDate: string;
+            status: 'settled' | 'reversed';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        }>;
         obligation: {
             id: string;
             organizationId: string;
@@ -3618,6 +3526,56 @@ export type CreatePaymentResponses = {
             createdAt: string;
             createdBy: string;
             createdByName: string;
+        };
+        receipt: {
+            id: string;
+            organizationId: string;
+            receiptNumber: string;
+            sequenceNumber: number;
+            direction: 'in' | 'out';
+            saleId: string | null;
+            purchaseId: string | null;
+            counterpartyId?: string | null;
+            paymentDate: string;
+            currency: 'PEN' | 'USD';
+            totalAmount: string;
+            status: 'issued' | 'voided';
+            voidedAt: string | null;
+            voidedReason: string | null;
+            snapshot: {
+                organizationName: string;
+                organizationRuc: string;
+                organizationAddress: string | null;
+                voucherType: '12' | '01' | '03' | '07' | '08' | null;
+                voucherNumber: string | null;
+                counterpartyName: string | null;
+                counterpartyDocument: string | null;
+                recordedByName: string;
+                cashTendered: string | null;
+                cashChange: string | null;
+                remainingBalanceAfter: string;
+                note: string | null;
+                parts: Array<{
+                    paymentId: string;
+                    method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+                    methodLabel: string;
+                    accountName: string;
+                    amount: string;
+                    referenceNumber: string | null;
+                }>;
+                allocations: Array<{
+                    obligationId: string;
+                    voucherType?: '12' | '01' | '03' | '07' | '08' | null;
+                    voucherNumber?: string | null;
+                    installmentNumber: number;
+                    totalInstallments: number;
+                    dueDate: string;
+                    allocatedAmount: string;
+                    remainingAfter: string;
+                }>;
+            };
+            createdAt: string;
+            createdBy: string;
         };
     };
 };
@@ -3730,6 +3688,9 @@ export type ReversePaymentResponses = {
             kind: 'sale' | 'purchase';
             saleId: string | null;
             purchaseId: string | null;
+            counterpartyId?: string | null;
+            receiptId: string | null;
+            receiptNumber: string | null;
             accountId: string;
             accountName: string;
             method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
@@ -3780,6 +3741,303 @@ export type ReversePaymentResponses = {
 };
 
 export type ReversePaymentResponse = ReversePaymentResponses[keyof ReversePaymentResponses];
+
+export type ListPaymentReceiptsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        cursor?: string;
+        limit?: number;
+        saleId?: string;
+        purchaseId?: string;
+        direction?: 'in' | 'out';
+        status?: 'issued' | 'voided';
+    };
+    url: '/api/v1/payment-receipts';
+};
+
+export type ListPaymentReceiptsErrors = {
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type ListPaymentReceiptsError = ListPaymentReceiptsErrors[keyof ListPaymentReceiptsErrors];
+
+export type ListPaymentReceiptsResponses = {
+    /**
+     * Listado de recibos de pago
+     */
+    200: {
+        items: Array<{
+            id: string;
+            organizationId: string;
+            receiptNumber: string;
+            sequenceNumber: number;
+            direction: 'in' | 'out';
+            saleId: string | null;
+            purchaseId: string | null;
+            counterpartyId?: string | null;
+            paymentDate: string;
+            currency: 'PEN' | 'USD';
+            totalAmount: string;
+            status: 'issued' | 'voided';
+            voidedAt: string | null;
+            voidedReason: string | null;
+            snapshot: {
+                organizationName: string;
+                organizationRuc: string;
+                organizationAddress: string | null;
+                voucherType: '12' | '01' | '03' | '07' | '08' | null;
+                voucherNumber: string | null;
+                counterpartyName: string | null;
+                counterpartyDocument: string | null;
+                recordedByName: string;
+                cashTendered: string | null;
+                cashChange: string | null;
+                remainingBalanceAfter: string;
+                note: string | null;
+                parts: Array<{
+                    paymentId: string;
+                    method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+                    methodLabel: string;
+                    accountName: string;
+                    amount: string;
+                    referenceNumber: string | null;
+                }>;
+                allocations: Array<{
+                    obligationId: string;
+                    voucherType?: '12' | '01' | '03' | '07' | '08' | null;
+                    voucherNumber?: string | null;
+                    installmentNumber: number;
+                    totalInstallments: number;
+                    dueDate: string;
+                    allocatedAmount: string;
+                    remainingAfter: string;
+                }>;
+            };
+            createdAt: string;
+            createdBy: string;
+        }>;
+        nextCursor: string | null;
+    };
+};
+
+export type ListPaymentReceiptsResponse = ListPaymentReceiptsResponses[keyof ListPaymentReceiptsResponses];
+
+export type GetPaymentReceiptData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/payment-receipts/{id}';
+};
+
+export type GetPaymentReceiptErrors = {
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Recibo de pago no encontrado
+     */
+    404: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type GetPaymentReceiptError = GetPaymentReceiptErrors[keyof GetPaymentReceiptErrors];
+
+export type GetPaymentReceiptResponses = {
+    /**
+     * Detalle del recibo de pago
+     */
+    200: {
+        id: string;
+        organizationId: string;
+        receiptNumber: string;
+        sequenceNumber: number;
+        direction: 'in' | 'out';
+        saleId: string | null;
+        purchaseId: string | null;
+        counterpartyId?: string | null;
+        paymentDate: string;
+        currency: 'PEN' | 'USD';
+        totalAmount: string;
+        status: 'issued' | 'voided';
+        voidedAt: string | null;
+        voidedReason: string | null;
+        snapshot: {
+            organizationName: string;
+            organizationRuc: string;
+            organizationAddress: string | null;
+            voucherType: '12' | '01' | '03' | '07' | '08' | null;
+            voucherNumber: string | null;
+            counterpartyName: string | null;
+            counterpartyDocument: string | null;
+            recordedByName: string;
+            cashTendered: string | null;
+            cashChange: string | null;
+            remainingBalanceAfter: string;
+            note: string | null;
+            parts: Array<{
+                paymentId: string;
+                method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+                methodLabel: string;
+                accountName: string;
+                amount: string;
+                referenceNumber: string | null;
+            }>;
+            allocations: Array<{
+                obligationId: string;
+                voucherType?: '12' | '01' | '03' | '07' | '08' | null;
+                voucherNumber?: string | null;
+                installmentNumber: number;
+                totalInstallments: number;
+                dueDate: string;
+                allocatedAmount: string;
+                remainingAfter: string;
+            }>;
+        };
+        createdAt: string;
+        createdBy: string;
+    };
+};
+
+export type GetPaymentReceiptResponse = GetPaymentReceiptResponses[keyof GetPaymentReceiptResponses];
+
+export type DownloadPaymentReceiptPdfData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        download?: '0' | '1';
+    };
+    url: '/api/v1/payment-receipts/{id}/pdf';
+};
+
+export type DownloadPaymentReceiptPdfErrors = {
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Recibo de pago no encontrado
+     */
+    404: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type DownloadPaymentReceiptPdfError = DownloadPaymentReceiptPdfErrors[keyof DownloadPaymentReceiptPdfErrors];
+
+export type DownloadPaymentReceiptPdfResponses = {
+    /**
+     * PDF del recibo de pago en formato 80mm
+     */
+    200: Blob | File;
+};
+
+export type DownloadPaymentReceiptPdfResponse = DownloadPaymentReceiptPdfResponses[keyof DownloadPaymentReceiptPdfResponses];
 
 export type GetSellerTodayData = {
     body?: never;
@@ -4726,6 +4984,8 @@ export type ListPurchasesData = {
         to?: string;
         supplierId?: string;
         status?: 'draft' | 'confirmed' | 'voided';
+        paymentCondition?: 'cash' | 'credit';
+        paymentStatus?: 'paid' | 'partial' | 'pending' | 'overdue' | 'voided';
         q?: string;
         limit?: number;
         cursor?: string;
@@ -4798,12 +5058,15 @@ export type ListPurchasesResponses = {
             otherTaxesAmount: string;
             total: string;
             totalPen: string;
+            paymentCondition: 'cash' | 'credit';
+            creditDueDate: string | null;
+            installmentCount: number;
             isCreditFiscal: boolean;
             status: 'draft' | 'confirmed' | 'voided';
             notes: string | null;
             origin: 'this_system' | 'external';
             sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
-            paymentStatus: 'paid' | 'partial' | 'pending' | 'voided';
+            paymentStatus: 'paid' | 'partial' | 'pending' | 'overdue' | 'voided';
             paidAmount: string;
             remainingAmount: string;
             createdAt: string;
@@ -4830,23 +5093,15 @@ export type CreatePurchaseData = {
         amount: string;
         includesIgv?: boolean;
         isCreditFiscal?: boolean;
+        paymentCondition?: 'cash' | 'credit';
+        creditDueDate?: string | null;
+        installmentCount?: number;
         sunatStatus?: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
         notes?: string | null;
-        payment?: {
-            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
-            amount?: string;
-            referenceNumber?: string | null;
-            accountId?: string;
-            paymentDate?: string;
-            note?: string | null;
-        } | null;
         installments?: Array<{
             dueDate: string;
             amount: string;
         }>;
-    };
-    headers?: {
-        'idempotency-key'?: string;
     };
     path?: never;
     query?: never;
@@ -4948,12 +5203,15 @@ export type CreatePurchaseResponses = {
             otherTaxesAmount: string;
             total: string;
             totalPen: string;
+            paymentCondition: 'cash' | 'credit';
+            creditDueDate: string | null;
+            installmentCount: number;
             isCreditFiscal: boolean;
             status: 'draft' | 'confirmed' | 'voided';
             notes: string | null;
             origin: 'this_system' | 'external';
             sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
-            paymentStatus: 'paid' | 'partial' | 'pending' | 'voided';
+            paymentStatus: 'paid' | 'partial' | 'pending' | 'overdue' | 'voided';
             paidAmount: string;
             remainingAmount: string;
             createdAt: string;
@@ -4962,7 +5220,7 @@ export type CreatePurchaseResponses = {
             updatedAt: string | null;
             updatedBy: string | null;
         };
-        obligation: {
+        obligations: Array<{
             id: string;
             organizationId: string;
             kind: 'receivable' | 'payable';
@@ -4975,54 +5233,7 @@ export type CreatePurchaseResponses = {
             status: 'pending' | 'partial' | 'settled';
             createdAt: string;
             createdBy: string;
-        };
-        payment: {
-            id: string;
-            organizationId: string;
-            direction: 'in' | 'out';
-            kind: 'sale' | 'purchase';
-            saleId: string | null;
-            purchaseId: string | null;
-            accountId: string;
-            accountName: string;
-            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
-            methodLabel: string;
-            referenceNumber: string | null;
-            amount: string;
-            currency: 'PEN' | 'USD';
-            exchangeRate: string | null;
-            paymentDate: string;
-            status: 'settled' | 'reversed';
-            note: string | null;
-            createdAt: string;
-            createdBy: string;
-            createdByName: string;
-        } | null;
-        allocation: {
-            id: string;
-            organizationId: string;
-            paymentId: string;
-            obligationId: string;
-            allocatedAmount: string;
-            createdAt: string;
-        } | null;
-        ledgerEntry: {
-            id: string;
-            organizationId: string;
-            accountId: string;
-            accountName: string;
-            accountKind: 'cash_box' | 'bank' | 'wallet' | 'card';
-            direction: 'in' | 'out';
-            amount: string;
-            currency: 'PEN' | 'USD';
-            occurredAt: string;
-            businessDate: string;
-            sourceType: 'payment' | 'cash_session' | 'adjustment' | 'manual';
-            note: string | null;
-            createdAt: string;
-            createdBy: string;
-            createdByName: string;
-        } | null;
+        }>;
         warnings: Array<{
             code: 'gap';
             message: string;
@@ -5152,12 +5363,15 @@ export type GetPurchaseResponses = {
         otherTaxesAmount: string;
         total: string;
         totalPen: string;
+        paymentCondition: 'cash' | 'credit';
+        creditDueDate: string | null;
+        installmentCount: number;
         isCreditFiscal: boolean;
         status: 'draft' | 'confirmed' | 'voided';
         notes: string | null;
         origin: 'this_system' | 'external';
         sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
-        paymentStatus: 'paid' | 'partial' | 'pending' | 'voided';
+        paymentStatus: 'paid' | 'partial' | 'pending' | 'overdue' | 'voided';
         paidAmount: string;
         remainingAmount: string;
         createdAt: string;
@@ -5179,6 +5393,20 @@ export type GetPurchaseResponses = {
             createdAt: string;
             createdBy: string;
         } | null;
+        obligations: Array<{
+            id: string;
+            organizationId: string;
+            kind: 'receivable' | 'payable';
+            saleId: string | null;
+            purchaseId: string | null;
+            dueDate: string;
+            expectedAmount: string;
+            settledAmount: string;
+            remainingAmount: string;
+            status: 'pending' | 'partial' | 'settled';
+            createdAt: string;
+            createdBy: string;
+        }>;
         payments: Array<{
             id: string;
             organizationId: string;
@@ -5186,6 +5414,9 @@ export type GetPurchaseResponses = {
             kind: 'sale' | 'purchase';
             saleId: string | null;
             purchaseId: string | null;
+            counterpartyId?: string | null;
+            receiptId: string | null;
+            receiptNumber: string | null;
             accountId: string;
             accountName: string;
             method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
@@ -5208,11 +5439,18 @@ export type GetPurchaseResponse = GetPurchaseResponses[keyof GetPurchaseResponse
 
 export type PayPurchaseData = {
     body: {
-        method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+        method?: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
         amount?: string;
         referenceNumber?: string | null;
         accountId?: string;
+        parts?: Array<{
+            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+            amount: string;
+            referenceNumber?: string | null;
+            accountId?: string;
+        }>;
         paymentDate?: string;
+        cashTendered?: string;
         note?: string | null;
     };
     headers: {
@@ -5335,12 +5573,15 @@ export type PayPurchaseResponses = {
             otherTaxesAmount: string;
             total: string;
             totalPen: string;
+            paymentCondition: 'cash' | 'credit';
+            creditDueDate: string | null;
+            installmentCount: number;
             isCreditFiscal: boolean;
             status: 'draft' | 'confirmed' | 'voided';
             notes: string | null;
             origin: 'this_system' | 'external';
             sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
-            paymentStatus: 'paid' | 'partial' | 'pending' | 'voided';
+            paymentStatus: 'paid' | 'partial' | 'pending' | 'overdue' | 'voided';
             paidAmount: string;
             remainingAmount: string;
             createdAt: string;
@@ -5356,6 +5597,9 @@ export type PayPurchaseResponses = {
             kind: 'sale' | 'purchase';
             saleId: string | null;
             purchaseId: string | null;
+            counterpartyId?: string | null;
+            receiptId: string | null;
+            receiptNumber: string | null;
             accountId: string;
             accountName: string;
             method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
@@ -5371,6 +5615,31 @@ export type PayPurchaseResponses = {
             createdBy: string;
             createdByName: string;
         };
+        payments: Array<{
+            id: string;
+            organizationId: string;
+            direction: 'in' | 'out';
+            kind: 'sale' | 'purchase';
+            saleId: string | null;
+            purchaseId: string | null;
+            counterpartyId?: string | null;
+            receiptId: string | null;
+            receiptNumber: string | null;
+            accountId: string;
+            accountName: string;
+            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+            methodLabel: string;
+            referenceNumber: string | null;
+            amount: string;
+            currency: 'PEN' | 'USD';
+            exchangeRate: string | null;
+            paymentDate: string;
+            status: 'settled' | 'reversed';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        }>;
         obligation: {
             id: string;
             organizationId: string;
@@ -5409,6 +5678,56 @@ export type PayPurchaseResponses = {
             createdAt: string;
             createdBy: string;
             createdByName: string;
+        };
+        receipt: {
+            id: string;
+            organizationId: string;
+            receiptNumber: string;
+            sequenceNumber: number;
+            direction: 'in' | 'out';
+            saleId: string | null;
+            purchaseId: string | null;
+            counterpartyId?: string | null;
+            paymentDate: string;
+            currency: 'PEN' | 'USD';
+            totalAmount: string;
+            status: 'issued' | 'voided';
+            voidedAt: string | null;
+            voidedReason: string | null;
+            snapshot: {
+                organizationName: string;
+                organizationRuc: string;
+                organizationAddress: string | null;
+                voucherType: '12' | '01' | '03' | '07' | '08' | null;
+                voucherNumber: string | null;
+                counterpartyName: string | null;
+                counterpartyDocument: string | null;
+                recordedByName: string;
+                cashTendered: string | null;
+                cashChange: string | null;
+                remainingBalanceAfter: string;
+                note: string | null;
+                parts: Array<{
+                    paymentId: string;
+                    method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+                    methodLabel: string;
+                    accountName: string;
+                    amount: string;
+                    referenceNumber: string | null;
+                }>;
+                allocations: Array<{
+                    obligationId: string;
+                    voucherType?: '12' | '01' | '03' | '07' | '08' | null;
+                    voucherNumber?: string | null;
+                    installmentNumber: number;
+                    totalInstallments: number;
+                    dueDate: string;
+                    allocatedAmount: string;
+                    remainingAfter: string;
+                }>;
+            };
+            createdAt: string;
+            createdBy: string;
         };
     };
 };
@@ -5536,12 +5855,15 @@ export type VoidPurchaseResponses = {
             otherTaxesAmount: string;
             total: string;
             totalPen: string;
+            paymentCondition: 'cash' | 'credit';
+            creditDueDate: string | null;
+            installmentCount: number;
             isCreditFiscal: boolean;
             status: 'draft' | 'confirmed' | 'voided';
             notes: string | null;
             origin: 'this_system' | 'external';
             sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
-            paymentStatus: 'paid' | 'partial' | 'pending' | 'voided';
+            paymentStatus: 'paid' | 'partial' | 'pending' | 'overdue' | 'voided';
             paidAmount: string;
             remainingAmount: string;
             createdAt: string;
@@ -5563,6 +5885,20 @@ export type VoidPurchaseResponses = {
                 createdAt: string;
                 createdBy: string;
             } | null;
+            obligations: Array<{
+                id: string;
+                organizationId: string;
+                kind: 'receivable' | 'payable';
+                saleId: string | null;
+                purchaseId: string | null;
+                dueDate: string;
+                expectedAmount: string;
+                settledAmount: string;
+                remainingAmount: string;
+                status: 'pending' | 'partial' | 'settled';
+                createdAt: string;
+                createdBy: string;
+            }>;
             payments: Array<{
                 id: string;
                 organizationId: string;
@@ -5570,6 +5906,9 @@ export type VoidPurchaseResponses = {
                 kind: 'sale' | 'purchase';
                 saleId: string | null;
                 purchaseId: string | null;
+                counterpartyId?: string | null;
+                receiptId: string | null;
+                receiptNumber: string | null;
                 accountId: string;
                 accountName: string;
                 method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
@@ -5757,156 +6096,6 @@ export type ListDashboardMovementsResponses = {
 
 export type ListDashboardMovementsResponse = ListDashboardMovementsResponses[keyof ListDashboardMovementsResponses];
 
-export type CreateCreditSaleData = {
-    body: {
-        amount: string;
-        currency?: 'PEN' | 'USD';
-        exchangeRate?: string | null;
-        includesIgv?: boolean;
-        counterpartyId?: string | null;
-        customer?: {
-            documentType: '0' | '1' | '4' | '6' | '7';
-            documentNumber: string;
-            legalName: string;
-            tradeName?: string | null;
-            phone?: string | null;
-        } | null;
-        voucherType?: '01' | '03';
-        note?: string | null;
-        installments: Array<{
-            dueDate: string;
-            amount: string;
-        }>;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v1/sales/credit';
-};
-
-export type CreateCreditSaleErrors = {
-    /**
-     * Solicitud inválida o validación fallida
-     */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Conflicto con el estado actual
-     */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type CreateCreditSaleError = CreateCreditSaleErrors[keyof CreateCreditSaleErrors];
-
-export type CreateCreditSaleResponses = {
-    /**
-     * Venta al Fiado registrada
-     */
-    201: {
-        sale: {
-            id: string;
-            organizationId: string;
-            voucherType: '12' | '01' | '03' | '07' | '08';
-            series: string | null;
-            correlativo: number | null;
-            voucherNumber: string | null;
-            issueDate: string;
-            counterpartyId: string | null;
-            counterparty: {
-                id: string;
-                documentType: '0' | '1' | '4' | '6' | '7';
-                documentNumber: string;
-                legalName: string;
-                tradeName: string | null;
-            } | null;
-            currency: 'PEN' | 'USD';
-            exchangeRate: string | null;
-            subtotal: string;
-            discountAmount: string;
-            igvRate: string;
-            igvAmount: string;
-            otherTaxesAmount: string;
-            total: string;
-            totalPen: string;
-            status: 'draft' | 'confirmed' | 'voided';
-            notes: string | null;
-            origin: 'this_system' | 'external';
-            sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
-            createdAt: string;
-            createdBy: string;
-            createdByName: string;
-            updatedAt: string | null;
-            updatedBy: string | null;
-        };
-        obligations: Array<{
-            id: string;
-            organizationId: string;
-            kind: 'receivable' | 'payable';
-            saleId: string | null;
-            purchaseId: string | null;
-            dueDate: string;
-            expectedAmount: string;
-            settledAmount: string;
-            remainingAmount: string;
-            status: 'pending' | 'partial' | 'settled';
-            createdAt: string;
-            createdBy: string;
-        }>;
-    };
-};
-
-export type CreateCreditSaleResponse = CreateCreditSaleResponses[keyof CreateCreditSaleResponses];
-
 export type ListObligationsData = {
     body?: never;
     path?: never;
@@ -5997,6 +6186,8 @@ export type ListObligationsResponses = {
             allocations: Array<{
                 id: string;
                 paymentId: string;
+                receiptId: string | null;
+                receiptNumber: string | null;
                 allocatedAmount: string;
                 paymentAmount: string;
                 method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
@@ -6024,6 +6215,8 @@ export type PayObligationData = {
             accountId?: string;
             note?: string | null;
         }>;
+        paymentDate?: string;
+        cashTendered?: string;
         note?: string | null;
     };
     headers: {
@@ -6148,6 +6341,8 @@ export type PayObligationResponses = {
             allocations: Array<{
                 id: string;
                 paymentId: string;
+                receiptId: string | null;
+                receiptNumber: string | null;
                 allocatedAmount: string;
                 paymentAmount: string;
                 method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
@@ -6167,6 +6362,9 @@ export type PayObligationResponses = {
             kind: 'sale' | 'purchase';
             saleId: string | null;
             purchaseId: string | null;
+            counterpartyId?: string | null;
+            receiptId: string | null;
+            receiptNumber: string | null;
             accountId: string;
             accountName: string;
             method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
@@ -6207,10 +6405,295 @@ export type PayObligationResponses = {
             createdBy: string;
             createdByName: string;
         }>;
+        receipt: {
+            id: string;
+            organizationId: string;
+            receiptNumber: string;
+            sequenceNumber: number;
+            direction: 'in' | 'out';
+            saleId: string | null;
+            purchaseId: string | null;
+            counterpartyId?: string | null;
+            paymentDate: string;
+            currency: 'PEN' | 'USD';
+            totalAmount: string;
+            status: 'issued' | 'voided';
+            voidedAt: string | null;
+            voidedReason: string | null;
+            snapshot: {
+                organizationName: string;
+                organizationRuc: string;
+                organizationAddress: string | null;
+                voucherType: '12' | '01' | '03' | '07' | '08' | null;
+                voucherNumber: string | null;
+                counterpartyName: string | null;
+                counterpartyDocument: string | null;
+                recordedByName: string;
+                cashTendered: string | null;
+                cashChange: string | null;
+                remainingBalanceAfter: string;
+                note: string | null;
+                parts: Array<{
+                    paymentId: string;
+                    method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+                    methodLabel: string;
+                    accountName: string;
+                    amount: string;
+                    referenceNumber: string | null;
+                }>;
+                allocations: Array<{
+                    obligationId: string;
+                    voucherType?: '12' | '01' | '03' | '07' | '08' | null;
+                    voucherNumber?: string | null;
+                    installmentNumber: number;
+                    totalInstallments: number;
+                    dueDate: string;
+                    allocatedAmount: string;
+                    remainingAfter: string;
+                }>;
+            };
+            createdAt: string;
+            createdBy: string;
+        };
     };
 };
 
 export type PayObligationResponse = PayObligationResponses[keyof PayObligationResponses];
+
+export type BatchPayObligationsData = {
+    body: {
+        kind: 'receivable' | 'payable';
+        counterpartyId: string;
+        currency: 'PEN' | 'USD';
+        allocationMode?: 'fifo' | 'manual';
+        obligationIds?: Array<string>;
+        allocations?: Array<{
+            obligationId: string;
+            amount: string;
+        }>;
+        parts: Array<{
+            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+            amount: string;
+            referenceNumber?: string | null;
+            accountId?: string;
+            note?: string | null;
+        }>;
+        paymentDate?: string;
+        cashTendered?: string;
+        exchangeRate?: string;
+        note?: string | null;
+    };
+    headers: {
+        'idempotency-key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/obligations/batch-payments';
+};
+
+export type BatchPayObligationsErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * No autenticado
+     */
+    401: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Cliente, proveedor o cuotas no encontradas
+     */
+    404: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+    /**
+     * Conflicto con el estado actual
+     */
+    409: {
+        type: string;
+        title: string;
+        status: number;
+        detail?: string;
+        instance?: string;
+        openSessionId?: string;
+        errors?: Array<{
+            path: string;
+            message: string;
+        }>;
+    };
+};
+
+export type BatchPayObligationsError = BatchPayObligationsErrors[keyof BatchPayObligationsErrors];
+
+export type BatchPayObligationsResponses = {
+    /**
+     * Pago multi-comprobante registrado correctamente
+     */
+    201: {
+        payments: Array<{
+            id: string;
+            organizationId: string;
+            direction: 'in' | 'out';
+            kind: 'sale' | 'purchase';
+            saleId: string | null;
+            purchaseId: string | null;
+            counterpartyId?: string | null;
+            receiptId: string | null;
+            receiptNumber: string | null;
+            accountId: string;
+            accountName: string;
+            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+            methodLabel: string;
+            referenceNumber: string | null;
+            amount: string;
+            currency: 'PEN' | 'USD';
+            exchangeRate: string | null;
+            paymentDate: string;
+            status: 'settled' | 'reversed';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        }>;
+        allocations: Array<{
+            id: string;
+            organizationId: string;
+            paymentId: string;
+            obligationId: string;
+            allocatedAmount: string;
+            createdAt: string;
+        }>;
+        obligations: Array<{
+            id: string;
+            organizationId: string;
+            kind: 'receivable' | 'payable';
+            saleId: string | null;
+            purchaseId: string | null;
+            dueDate: string;
+            expectedAmount: string;
+            settledAmount: string;
+            remainingAmount: string;
+            status: 'pending' | 'partial' | 'settled';
+            createdAt: string;
+            createdBy: string;
+        }>;
+        ledgerEntries: Array<{
+            id: string;
+            organizationId: string;
+            accountId: string;
+            accountName: string;
+            accountKind: 'cash_box' | 'bank' | 'wallet' | 'card';
+            direction: 'in' | 'out';
+            amount: string;
+            currency: 'PEN' | 'USD';
+            occurredAt: string;
+            businessDate: string;
+            sourceType: 'payment' | 'cash_session' | 'adjustment' | 'manual';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        }>;
+        receipt: {
+            id: string;
+            organizationId: string;
+            receiptNumber: string;
+            sequenceNumber: number;
+            direction: 'in' | 'out';
+            saleId: string | null;
+            purchaseId: string | null;
+            counterpartyId?: string | null;
+            paymentDate: string;
+            currency: 'PEN' | 'USD';
+            totalAmount: string;
+            status: 'issued' | 'voided';
+            voidedAt: string | null;
+            voidedReason: string | null;
+            snapshot: {
+                organizationName: string;
+                organizationRuc: string;
+                organizationAddress: string | null;
+                voucherType: '12' | '01' | '03' | '07' | '08' | null;
+                voucherNumber: string | null;
+                counterpartyName: string | null;
+                counterpartyDocument: string | null;
+                recordedByName: string;
+                cashTendered: string | null;
+                cashChange: string | null;
+                remainingBalanceAfter: string;
+                note: string | null;
+                parts: Array<{
+                    paymentId: string;
+                    method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+                    methodLabel: string;
+                    accountName: string;
+                    amount: string;
+                    referenceNumber: string | null;
+                }>;
+                allocations: Array<{
+                    obligationId: string;
+                    voucherType?: '12' | '01' | '03' | '07' | '08' | null;
+                    voucherNumber?: string | null;
+                    installmentNumber: number;
+                    totalInstallments: number;
+                    dueDate: string;
+                    allocatedAmount: string;
+                    remainingAfter: string;
+                }>;
+            };
+            createdAt: string;
+            createdBy: string;
+        };
+    };
+};
+
+export type BatchPayObligationsResponse = BatchPayObligationsResponses[keyof BatchPayObligationsResponses];
 
 export type GetReportData = {
     body?: never;

@@ -13,12 +13,15 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { accounts } from './accounts.js';
+import { counterparties } from './counterparties.js';
 import { organizations } from './organizations.js';
+import { paymentDirectionEnum } from './payment-enums.js';
 import { paymentMethodEnum } from './payment-method-configs.js';
+import { paymentReceipts } from './payment-receipts.js';
 import { purchases } from './purchases.js';
 import { sales } from './sales.js';
 
-export const paymentDirectionEnum = pgEnum('payment_direction', ['in', 'out']);
+export { paymentDirectionEnum };
 
 export const paymentKindEnum = pgEnum('payment_kind', ['sale', 'purchase']);
 
@@ -36,6 +39,8 @@ export const payments = pgTable(
     kind: paymentKindEnum('kind').notNull(),
     saleId: uuid('sale_id').references(() => sales.id),
     purchaseId: uuid('purchase_id').references(() => purchases.id),
+    counterpartyId: uuid('counterparty_id').references(() => counterparties.id),
+    receiptId: uuid('receipt_id').references(() => paymentReceipts.id),
     accountId: uuid('account_id')
       .notNull()
       .references(() => accounts.id),
@@ -56,14 +61,20 @@ export const payments = pgTable(
     index('payments_org_date_idx').on(table.organizationId, table.paymentDate.desc()),
     index('payments_org_sale_idx').on(table.organizationId, table.saleId),
     index('payments_org_purchase_idx').on(table.organizationId, table.purchaseId),
+    index('payments_org_counterparty_idx').on(table.organizationId, table.counterpartyId),
+    index('payments_org_receipt_idx').on(table.organizationId, table.receiptId),
     index('payments_org_creator_date_idx').on(
       table.organizationId,
       table.createdBy,
       table.paymentDate.desc(),
     ),
     check(
-      'payments_exactly_one_doc_check',
-      sql`(${table.saleId} IS NULL) <> (${table.purchaseId} IS NULL)`,
+      'payments_at_most_one_doc_check',
+      sql`NOT (${table.saleId} IS NOT NULL AND ${table.purchaseId} IS NOT NULL)`,
+    ),
+    check(
+      'payments_doc_or_counterparty_check',
+      sql`${table.saleId} IS NOT NULL OR ${table.purchaseId} IS NOT NULL OR ${table.counterpartyId} IS NOT NULL`,
     ),
     check('payments_amount_positive_check', sql`${table.amount} > 0`),
     check('payments_currency_check', sql`${table.currency} IN ('PEN', 'USD')`),

@@ -298,7 +298,24 @@ async function ensurePaymentMethodConfigs(
   }
 }
 
+const PRODUCTION_ENV_VALUES = new Set(['production', 'prod']);
+
+export function assertNotProductionEnvironment(
+  env: Record<string, string | undefined> = process.env,
+): void {
+  const envVars = ['NODE_ENV', 'APP_ENV', 'ENVIRONMENT'] as const;
+  for (const key of envVars) {
+    const value = env[key]?.trim().toLowerCase();
+    if (value && PRODUCTION_ENV_VALUES.has(value)) {
+      throw new Error(
+        `Refusing to run development seed when ${key}=${env[key]}. Seeds with test data are strictly forbidden in production.`,
+      );
+    }
+  }
+}
+
 export async function seedDatabase(adminConnectionString: string): Promise<SeedResult> {
+  assertNotProductionEnvironment();
   const { pool, db } = createDb(adminConnectionString);
 
   try {

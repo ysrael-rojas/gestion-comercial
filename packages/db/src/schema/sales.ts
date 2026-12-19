@@ -33,6 +33,8 @@ export const sunatStatusEnum = pgEnum('sunat_status', [
   'voided',
 ]);
 
+export const paymentConditionEnum = pgEnum('payment_condition', ['cash', 'credit']);
+
 export const sales = pgTable(
   'sales',
   {
@@ -58,6 +60,9 @@ export const sales = pgTable(
       .notNull()
       .default('0.00'),
     total: numeric('total', { precision: 16, scale: 2 }).notNull(),
+    paymentCondition: paymentConditionEnum('payment_condition').notNull().default('cash'),
+    creditDueDate: date('credit_due_date', { mode: 'string' }),
+    installmentCount: integer('installment_count').notNull().default(1),
     status: documentStatusEnum('status').notNull().default('draft'),
     notes: text('notes'),
 
@@ -108,6 +113,14 @@ export const sales = pgTable(
     check(
       'sales_correlativo_positive_check',
       sql`${table.correlativo} IS NULL OR ${table.correlativo} >= 1`,
+    ),
+    check(
+      'sales_installment_count_range_check',
+      sql`${table.installmentCount} >= 1 AND ${table.installmentCount} <= 60`,
+    ),
+    check(
+      'sales_payment_condition_consistent_check',
+      sql`(${table.paymentCondition} = 'cash' AND ${table.installmentCount} = 1 AND ${table.creditDueDate} IS NULL) OR (${table.paymentCondition} = 'credit' AND ${table.creditDueDate} IS NOT NULL AND ${table.creditDueDate} >= ${table.issueDate})`,
     ),
   ],
 );

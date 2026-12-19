@@ -2,7 +2,7 @@
 
 import { client } from './client.gen.js';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.js';
-import type { CheckPurchaseNumberData, CheckPurchaseNumberErrors, CheckPurchaseNumberResponses, CheckSaleNumberData, CheckSaleNumberErrors, CheckSaleNumberResponses, CloseCashSessionData, CloseCashSessionErrors, CloseCashSessionResponses, CloseVoucherSeriesData, CloseVoucherSeriesErrors, CloseVoucherSeriesResponses, CollectSaleData, CollectSaleErrors, CollectSaleResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, CreateAccountData, CreateAccountErrors, CreateAccountResponses, CreateCounterpartyData, CreateCounterpartyErrors, CreateCounterpartyResponses, CreateCreditSaleData, CreateCreditSaleErrors, CreateCreditSaleResponses, CreateLedgerEntryData, CreateLedgerEntryErrors, CreateLedgerEntryResponses, CreateLegalThresholdData, CreateLegalThresholdErrors, CreateLegalThresholdResponses, CreateOrganizationUserData, CreateOrganizationUserErrors, CreateOrganizationUserResponses, CreatePaymentData, CreatePaymentErrors, CreatePaymentResponses, CreatePurchaseData, CreatePurchaseErrors, CreatePurchaseResponses, CreateSaleData, CreateSaleErrors, CreateSaleResponses, CreateTaxRateData, CreateTaxRateErrors, CreateTaxRateResponses, CreateVoucherSeriesData, CreateVoucherSeriesErrors, CreateVoucherSeriesResponses, DownloadReportJobData, DownloadReportJobErrors, DownloadReportJobResponses, GetCounterpartyData, GetCounterpartyErrors, GetCounterpartyResponses, GetCurrentCashSessionData, GetCurrentCashSessionErrors, GetCurrentCashSessionResponses, GetDashboardTodayData, GetDashboardTodayErrors, GetDashboardTodayResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetOrganizationConfigData, GetOrganizationConfigErrors, GetOrganizationConfigResponses, GetPaymentMethodsConfigData, GetPaymentMethodsConfigErrors, GetPaymentMethodsConfigResponses, GetPurchaseData, GetPurchaseErrors, GetPurchaseFormContextData, GetPurchaseFormContextErrors, GetPurchaseFormContextResponses, GetPurchaseResponses, GetReportData, GetReportErrors, GetReportJobStatusData, GetReportJobStatusErrors, GetReportJobStatusResponses, GetReportResponses, GetSaleData, GetSaleErrors, GetSaleFormContextData, GetSaleFormContextErrors, GetSaleFormContextResponses, GetSaleResponses, GetSellerTodayData, GetSellerTodayErrors, GetSellerTodayResponses, GetSetupStatusData, GetSetupStatusErrors, GetSetupStatusResponses, ListAccountsData, ListAccountsErrors, ListAccountsResponses, ListCashSessionsData, ListCashSessionsErrors, ListCashSessionsResponses, ListConfigAuditLogData, ListConfigAuditLogErrors, ListConfigAuditLogResponses, ListCounterpartiesData, ListCounterpartiesErrors, ListCounterpartiesResponses, ListDashboardMovementsData, ListDashboardMovementsErrors, ListDashboardMovementsResponses, ListLedgerEntriesData, ListLedgerEntriesErrors, ListLedgerEntriesResponses, ListLegalThresholdsData, ListLegalThresholdsErrors, ListLegalThresholdsResponses, ListObligationsData, ListObligationsErrors, ListObligationsResponses, ListOrganizationUsersData, ListOrganizationUsersErrors, ListOrganizationUsersResponses, ListPaymentsData, ListPaymentsErrors, ListPaymentsResponses, ListPurchasesData, ListPurchasesErrors, ListPurchasesResponses, ListSalesData, ListSalesErrors, ListSalesResponses, ListSupplierPurchaseSeriesData, ListSupplierPurchaseSeriesErrors, ListSupplierPurchaseSeriesResponses, ListTaxRatesData, ListTaxRatesErrors, ListTaxRatesResponses, ListVoucherSeriesData, ListVoucherSeriesErrors, ListVoucherSeriesResponses, OpenCashSessionData, OpenCashSessionErrors, OpenCashSessionResponses, PayObligationData, PayObligationErrors, PayObligationResponses, PayPurchaseData, PayPurchaseErrors, PayPurchaseResponses, ReversePaymentData, ReversePaymentErrors, ReversePaymentResponses, RevertConfigAuditLogData, RevertConfigAuditLogErrors, RevertConfigAuditLogResponses, StartReportExportData, StartReportExportErrors, StartReportExportResponses, UpdateAccountData, UpdateAccountErrors, UpdateAccountResponses, UpdateCounterpartyData, UpdateCounterpartyErrors, UpdateCounterpartyResponses, UpdateOrganizationConfigData, UpdateOrganizationConfigErrors, UpdateOrganizationConfigResponses, UpdateOrganizationUserData, UpdateOrganizationUserErrors, UpdateOrganizationUserResponses, UpdatePaymentMethodsConfigData, UpdatePaymentMethodsConfigErrors, UpdatePaymentMethodsConfigResponses, UpdateVoucherSeriesData, UpdateVoucherSeriesErrors, UpdateVoucherSeriesResponses, VoidGapSaleData, VoidGapSaleErrors, VoidGapSaleResponses, VoidPurchaseData, VoidPurchaseErrors, VoidPurchaseResponses, VoidSaleData, VoidSaleErrors, VoidSaleResponses } from './types.gen.js';
+import type { BatchPayObligationsData, BatchPayObligationsErrors, BatchPayObligationsResponses, CheckPurchaseNumberData, CheckPurchaseNumberErrors, CheckPurchaseNumberResponses, CheckSaleNumberData, CheckSaleNumberErrors, CheckSaleNumberResponses, CloseCashSessionData, CloseCashSessionErrors, CloseCashSessionResponses, CloseVoucherSeriesData, CloseVoucherSeriesErrors, CloseVoucherSeriesResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, CreateAccountData, CreateAccountErrors, CreateAccountResponses, CreateCounterpartyData, CreateCounterpartyErrors, CreateCounterpartyResponses, CreateLedgerEntryData, CreateLedgerEntryErrors, CreateLedgerEntryResponses, CreateLegalThresholdData, CreateLegalThresholdErrors, CreateLegalThresholdResponses, CreateOrganizationUserData, CreateOrganizationUserErrors, CreateOrganizationUserResponses, CreatePaymentData, CreatePaymentErrors, CreatePaymentResponses, CreatePurchaseData, CreatePurchaseErrors, CreatePurchaseResponses, CreateSaleData, CreateSaleErrors, CreateSaleResponses, CreateTaxRateData, CreateTaxRateErrors, CreateTaxRateResponses, CreateVoucherSeriesData, CreateVoucherSeriesErrors, CreateVoucherSeriesResponses, DownloadPaymentReceiptPdfData, DownloadPaymentReceiptPdfErrors, DownloadPaymentReceiptPdfResponses, DownloadReportJobData, DownloadReportJobErrors, DownloadReportJobResponses, GetCounterpartyData, GetCounterpartyErrors, GetCounterpartyResponses, GetCurrentCashSessionData, GetCurrentCashSessionErrors, GetCurrentCashSessionResponses, GetDashboardTodayData, GetDashboardTodayErrors, GetDashboardTodayResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetOrganizationConfigData, GetOrganizationConfigErrors, GetOrganizationConfigResponses, GetPaymentMethodsConfigData, GetPaymentMethodsConfigErrors, GetPaymentMethodsConfigResponses, GetPaymentReceiptData, GetPaymentReceiptErrors, GetPaymentReceiptResponses, GetPurchaseData, GetPurchaseErrors, GetPurchaseFormContextData, GetPurchaseFormContextErrors, GetPurchaseFormContextResponses, GetPurchaseResponses, GetReportData, GetReportErrors, GetReportJobStatusData, GetReportJobStatusErrors, GetReportJobStatusResponses, GetReportResponses, GetSaleData, GetSaleErrors, GetSaleFormContextData, GetSaleFormContextErrors, GetSaleFormContextResponses, GetSaleResponses, GetSellerTodayData, GetSellerTodayErrors, GetSellerTodayResponses, GetSetupStatusData, GetSetupStatusErrors, GetSetupStatusResponses, ListAccountsData, ListAccountsErrors, ListAccountsResponses, ListCashSessionsData, ListCashSessionsErrors, ListCashSessionsResponses, ListConfigAuditLogData, ListConfigAuditLogErrors, ListConfigAuditLogResponses, ListCounterpartiesData, ListCounterpartiesErrors, ListCounterpartiesResponses, ListDashboardMovementsData, ListDashboardMovementsErrors, ListDashboardMovementsResponses, ListLedgerEntriesData, ListLedgerEntriesErrors, ListLedgerEntriesResponses, ListLegalThresholdsData, ListLegalThresholdsErrors, ListLegalThresholdsResponses, ListObligationsData, ListObligationsErrors, ListObligationsResponses, ListOrganizationUsersData, ListOrganizationUsersErrors, ListOrganizationUsersResponses, ListPaymentReceiptsData, ListPaymentReceiptsErrors, ListPaymentReceiptsResponses, ListPaymentsData, ListPaymentsErrors, ListPaymentsResponses, ListPurchasesData, ListPurchasesErrors, ListPurchasesResponses, ListSalesData, ListSalesErrors, ListSalesResponses, ListSupplierPurchaseSeriesData, ListSupplierPurchaseSeriesErrors, ListSupplierPurchaseSeriesResponses, ListTaxRatesData, ListTaxRatesErrors, ListTaxRatesResponses, ListVoucherSeriesData, ListVoucherSeriesErrors, ListVoucherSeriesResponses, OpenCashSessionData, OpenCashSessionErrors, OpenCashSessionResponses, PayObligationData, PayObligationErrors, PayObligationResponses, PayPurchaseData, PayPurchaseErrors, PayPurchaseResponses, ReversePaymentData, ReversePaymentErrors, ReversePaymentResponses, RevertConfigAuditLogData, RevertConfigAuditLogErrors, RevertConfigAuditLogResponses, StartReportExportData, StartReportExportErrors, StartReportExportResponses, UpdateAccountData, UpdateAccountErrors, UpdateAccountResponses, UpdateCounterpartyData, UpdateCounterpartyErrors, UpdateCounterpartyResponses, UpdateOrganizationConfigData, UpdateOrganizationConfigErrors, UpdateOrganizationConfigResponses, UpdateOrganizationUserData, UpdateOrganizationUserErrors, UpdateOrganizationUserResponses, UpdatePaymentMethodsConfigData, UpdatePaymentMethodsConfigErrors, UpdatePaymentMethodsConfigResponses, UpdateVoucherSeriesData, UpdateVoucherSeriesErrors, UpdateVoucherSeriesResponses, VoidGapSaleData, VoidGapSaleErrors, VoidGapSaleResponses, VoidPurchaseData, VoidPurchaseErrors, VoidPurchaseResponses, VoidSaleData, VoidSaleErrors, VoidSaleResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -431,7 +431,7 @@ export const voidGapSale = <ThrowOnError extends boolean = false>(options: Optio
 });
 
 /**
- * Obtener el detalle de un comprobante de venta
+ * Obtener el detalle de un comprobante de venta y su cronograma de cuotas
  */
 export const getSale = <ThrowOnError extends boolean = false>(options: Options<GetSaleData, ThrowOnError>): RequestResult<GetSaleResponses, GetSaleErrors, ThrowOnError> => (options.client ?? client).get<GetSaleResponses, GetSaleErrors, ThrowOnError>({
     security: [{
@@ -491,23 +491,6 @@ export const updatePaymentMethodsConfig = <ThrowOnError extends boolean = false>
 });
 
 /**
- * Cobro atómico en 3 toques (idempotente): cliente, comprobante automático, obligación, pago, asignación y movimiento
- */
-export const collectSale = <ThrowOnError extends boolean = false>(options: Options<CollectSaleData, ThrowOnError>): RequestResult<CollectSaleResponses, CollectSaleErrors, ThrowOnError> => (options.client ?? client).post<CollectSaleResponses, CollectSaleErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'better-auth.session_token',
-            type: 'apiKey'
-        }, { scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/sales/collect',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
  * Listar cobros registrados (filtrable por venta)
  */
 export const listPayments = <ThrowOnError extends boolean = false>(options?: Options<ListPaymentsData, ThrowOnError>): RequestResult<ListPaymentsResponses, ListPaymentsErrors, ThrowOnError> => (options?.client ?? client).get<ListPaymentsResponses, ListPaymentsErrors, ThrowOnError>({
@@ -552,6 +535,45 @@ export const reversePayment = <ThrowOnError extends boolean = false>(options: Op
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * Listar recibos de pago emitidos o anulados
+ */
+export const listPaymentReceipts = <ThrowOnError extends boolean = false>(options?: Options<ListPaymentReceiptsData, ThrowOnError>): RequestResult<ListPaymentReceiptsResponses, ListPaymentReceiptsErrors, ThrowOnError> => (options?.client ?? client).get<ListPaymentReceiptsResponses, ListPaymentReceiptsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payment-receipts',
+    ...options
+});
+
+/**
+ * Obtener detalle completo de un recibo de pago por ID
+ */
+export const getPaymentReceipt = <ThrowOnError extends boolean = false>(options: Options<GetPaymentReceiptData, ThrowOnError>): RequestResult<GetPaymentReceiptResponses, GetPaymentReceiptErrors, ThrowOnError> => (options.client ?? client).get<GetPaymentReceiptResponses, GetPaymentReceiptErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payment-receipts/{id}',
+    ...options
+});
+
+/**
+ * Descargar o visualizar el ticket PDF 80mm de un recibo de pago
+ */
+export const downloadPaymentReceiptPdf = <ThrowOnError extends boolean = false>(options: Options<DownloadPaymentReceiptPdfData, ThrowOnError>): RequestResult<DownloadPaymentReceiptPdfResponses, DownloadPaymentReceiptPdfErrors, ThrowOnError> => (options.client ?? client).get<DownloadPaymentReceiptPdfResponses, DownloadPaymentReceiptPdfErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/payment-receipts/{id}/pdf',
+    ...options
 });
 
 /**
@@ -680,7 +702,7 @@ export const listPurchases = <ThrowOnError extends boolean = false>(options?: Op
 });
 
 /**
- * Registrar una compra de proveedor (validando unicidad por proveedor, IGV y pago inmediato opcional idempotente)
+ * Registrar una compra de proveedor al contado o crédito (validando unicidad por proveedor e IGV)
  */
 export const createPurchase = <ThrowOnError extends boolean = false>(options: Options<CreatePurchaseData, ThrowOnError>): RequestResult<CreatePurchaseResponses, CreatePurchaseErrors, ThrowOnError> => (options.client ?? client).post<CreatePurchaseResponses, CreatePurchaseErrors, ThrowOnError>({
     security: [{
@@ -770,23 +792,6 @@ export const listDashboardMovements = <ThrowOnError extends boolean = false>(opt
 });
 
 /**
- * Registrar una venta al Fiado con 1 o N cuotas en payment_obligations sin generar ingreso aún
- */
-export const createCreditSale = <ThrowOnError extends boolean = false>(options: Options<CreateCreditSaleData, ThrowOnError>): RequestResult<CreateCreditSaleResponses, CreateCreditSaleErrors, ThrowOnError> => (options.client ?? client).post<CreateCreditSaleResponses, CreateCreditSaleErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'better-auth.session_token',
-            type: 'apiKey'
-        }, { scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/sales/credit',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
  * Listar cuotas Por cobrar o Por pagar con vencimiento dinámico y desglose de abonos
  */
 export const listObligations = <ThrowOnError extends boolean = false>(options: Options<ListObligationsData, ThrowOnError>): RequestResult<ListObligationsResponses, ListObligationsErrors, ThrowOnError> => (options.client ?? client).get<ListObligationsResponses, ListObligationsErrors, ThrowOnError>({
@@ -809,6 +814,23 @@ export const payObligation = <ThrowOnError extends boolean = false>(options: Opt
             type: 'apiKey'
         }, { scheme: 'bearer', type: 'http' }],
     url: '/api/v1/obligations/{id}/payments',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Registrar un cobro o pago único distribuido entre múltiples comprobantes o cuotas de un mismo cliente o proveedor
+ */
+export const batchPayObligations = <ThrowOnError extends boolean = false>(options: Options<BatchPayObligationsData, ThrowOnError>): RequestResult<BatchPayObligationsResponses, BatchPayObligationsErrors, ThrowOnError> => (options.client ?? client).post<BatchPayObligationsResponses, BatchPayObligationsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/obligations/batch-payments',
     ...options,
     headers: {
         'Content-Type': 'application/json',

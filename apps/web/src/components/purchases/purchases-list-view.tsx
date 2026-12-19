@@ -2,6 +2,7 @@
 
 import {
   DOCUMENT_STATUS_LABELS,
+  PAYMENT_CONDITION_LABELS,
   PURCHASE_PAYMENT_STATUS_LABELS,
   UI_COPY,
   VOUCHER_TYPE_LABELS,
@@ -51,6 +52,7 @@ function paymentStatusVariant(
     case 'partial':
     case 'pending':
       return 'warning';
+    case 'overdue':
     case 'voided':
       return 'destructive';
     default:
@@ -66,11 +68,23 @@ export function PurchasesListView({ me }: { me: MeResponse }) {
   const [searchInput, setSearchInput] = useState('');
   const [supplierFilter, setSupplierFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState<'' | 'confirmed' | 'voided'>('');
+  const [conditionFilter, setConditionFilter] = useState<'' | 'cash' | 'credit'>('');
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState<
+    '' | 'pending' | 'partial' | 'paid' | 'overdue' | 'voided'
+  >('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
 
   const trimmedSearch = searchInput.trim();
-  const hasFilters = Boolean(trimmedSearch || supplierFilter || statusFilter || fromDate || toDate);
+  const hasFilters = Boolean(
+    trimmedSearch ||
+      supplierFilter ||
+      statusFilter ||
+      conditionFilter ||
+      paymentStatusFilter ||
+      fromDate ||
+      toDate,
+  );
 
   const suppliersQuery = useQuery({
     queryKey: ['counterparties', 'suppliers', 'filter'],
@@ -78,13 +92,24 @@ export function PurchasesListView({ me }: { me: MeResponse }) {
   });
 
   const purchasesQuery = useInfiniteQuery({
-    queryKey: ['purchases', trimmedSearch, supplierFilter, statusFilter, fromDate, toDate],
+    queryKey: [
+      'purchases',
+      trimmedSearch,
+      supplierFilter,
+      statusFilter,
+      conditionFilter,
+      paymentStatusFilter,
+      fromDate,
+      toDate,
+    ],
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) =>
       fetchPurchases({
         q: trimmedSearch || undefined,
         supplierId: supplierFilter || undefined,
         status: statusFilter || undefined,
+        paymentCondition: conditionFilter || undefined,
+        paymentStatus: paymentStatusFilter || undefined,
         from: fromDate || undefined,
         to: toDate || undefined,
         limit: 25,
@@ -100,6 +125,8 @@ export function PurchasesListView({ me }: { me: MeResponse }) {
     setSearchInput('');
     setSupplierFilter('');
     setStatusFilter('');
+    setConditionFilter('');
+    setPaymentStatusFilter('');
     setFromDate('');
     setToDate('');
   }
@@ -177,6 +204,41 @@ export function PurchasesListView({ me }: { me: MeResponse }) {
                 <option value="">{copy.allStatusesOption}</option>
                 <option value="confirmed">{DOCUMENT_STATUS_LABELS.confirmed}</option>
                 <option value="voided">{DOCUMENT_STATUS_LABELS.voided}</option>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="purchases-condition-filter">{copy.paymentConditionLabel}</Label>
+              <Select
+                id="purchases-condition-filter"
+                value={conditionFilter}
+                onChange={(e) => setConditionFilter(e.target.value as '' | 'cash' | 'credit')}
+              >
+                <option value="">{copy.allConditionsOption}</option>
+                <option value="cash">{PAYMENT_CONDITION_LABELS.cash}</option>
+                <option value="credit">{PAYMENT_CONDITION_LABELS.credit}</option>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="purchases-payment-status-filter">
+                {copy.paymentStatusFilterLabel}
+              </Label>
+              <Select
+                id="purchases-payment-status-filter"
+                value={paymentStatusFilter}
+                onChange={(e) =>
+                  setPaymentStatusFilter(
+                    e.target.value as '' | 'pending' | 'partial' | 'paid' | 'overdue' | 'voided',
+                  )
+                }
+              >
+                <option value="">{copy.allPaymentStatusesOption}</option>
+                <option value="pending">{PURCHASE_PAYMENT_STATUS_LABELS.pending}</option>
+                <option value="partial">{PURCHASE_PAYMENT_STATUS_LABELS.partial}</option>
+                <option value="paid">{PURCHASE_PAYMENT_STATUS_LABELS.paid}</option>
+                <option value="overdue">{PURCHASE_PAYMENT_STATUS_LABELS.overdue}</option>
+                <option value="voided">{PURCHASE_PAYMENT_STATUS_LABELS.voided}</option>
               </Select>
             </div>
 
@@ -309,6 +371,9 @@ export function PurchasesListView({ me }: { me: MeResponse }) {
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant={item.paymentCondition === 'credit' ? 'info' : 'neutral'}>
+                          {PAYMENT_CONDITION_LABELS[item.paymentCondition]}
+                        </Badge>
                         <Badge variant={paymentStatusVariant(item.paymentStatus)}>
                           {PURCHASE_PAYMENT_STATUS_LABELS[item.paymentStatus]}
                         </Badge>
@@ -321,6 +386,11 @@ export function PurchasesListView({ me }: { me: MeResponse }) {
                       <p className="font-mono text-sm font-bold text-foreground tabular-nums">
                         {formatMoneyDisplay(item.total, item.currency)}
                       </p>
+                      {item.status !== 'voided' && Number.parseFloat(item.remainingAmount) > 0 ? (
+                        <p className="font-mono text-xs text-amber-700 tabular-nums">
+                          Falta {formatMoneyDisplay(item.remainingAmount, item.currency)}
+                        </p>
+                      ) : null}
                       {item.currency === 'USD' ? (
                         <p className="font-mono text-xs text-muted-foreground tabular-nums">
                           {formatMoneyDisplay(item.totalPen, 'PEN')}
@@ -378,11 +448,19 @@ export function PurchasesListView({ me }: { me: MeResponse }) {
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge variant={item.paymentCondition === 'credit' ? 'info' : 'neutral'}>
+                      {PAYMENT_CONDITION_LABELS[item.paymentCondition]}
+                    </Badge>
                     <Badge variant={paymentStatusVariant(item.paymentStatus)}>
                       {PURCHASE_PAYMENT_STATUS_LABELS[item.paymentStatus]}
                     </Badge>
                     {item.isCreditFiscal ? (
                       <Badge variant="info">{copy.creditFiscalYesBadge}</Badge>
+                    ) : null}
+                    {item.status !== 'voided' && Number.parseFloat(item.remainingAmount) > 0 ? (
+                      <span className="font-mono text-xs font-semibold text-amber-700 tabular-nums">
+                        Falta {formatMoneyDisplay(item.remainingAmount, item.currency)}
+                      </span>
                     ) : null}
                   </div>
                   <Link

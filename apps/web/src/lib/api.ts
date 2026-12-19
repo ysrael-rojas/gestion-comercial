@@ -1,4 +1,7 @@
 import {
+  type BatchPayObligationsData,
+  type BatchPayObligationsResponse,
+  batchPayObligations,
   type CheckPurchaseNumberData,
   type CheckPurchaseNumberResponse,
   type CheckSaleNumberData,
@@ -6,13 +9,9 @@ import {
   type CloseCashSessionData,
   type CloseCashSessionResponse,
   type CloseVoucherSeriesData,
-  type CollectSaleData,
-  type CollectSaleResponse,
   type CompleteSetupResponse,
   type CreateAccountData,
   type CreateCounterpartyData,
-  type CreateCreditSaleData,
-  type CreateCreditSaleResponse,
   type CreateLedgerEntryData,
   type CreateLegalThresholdData,
   type CreateOrganizationUserData,
@@ -29,11 +28,9 @@ import {
   client,
   closeCashSession,
   closeVoucherSeries,
-  collectSale,
   completeSetup,
   createAccount,
   createCounterparty,
-  createCreditSale,
   createLedgerEntry,
   createLegalThreshold,
   createOrganizationUser,
@@ -49,6 +46,7 @@ import {
   type GetMeResponse,
   type GetOrganizationConfigResponse,
   type GetPaymentMethodsConfigResponse,
+  type GetPaymentReceiptResponse,
   type GetPurchaseFormContextResponse,
   type GetPurchaseResponse,
   type GetReportData,
@@ -65,6 +63,7 @@ import {
   getMe,
   getOrganizationConfig,
   getPaymentMethodsConfig,
+  getPaymentReceipt,
   getPurchase,
   getPurchaseFormContext,
   getReport,
@@ -84,6 +83,7 @@ import {
   type ListObligationsData,
   type ListObligationsResponse,
   type ListOrganizationUsersResponse,
+  type ListPaymentReceiptsResponse,
   type ListPaymentsResponse,
   type ListPurchasesResponse,
   type ListSalesResponse,
@@ -98,6 +98,7 @@ import {
   listLegalThresholds,
   listObligations,
   listOrganizationUsers,
+  listPaymentReceipts,
   listPayments,
   listPurchases,
   listSales,
@@ -146,14 +147,14 @@ export type ConfigAuditLogItem = ListConfigAuditLogResponse['items'][number];
 export type AccountWithBalance = ListAccountsResponse['items'][number];
 export type LedgerEntry = ListLedgerEntriesResponse['items'][number];
 export type Counterparty = GetCounterpartyResponse;
-export type Sale = GetSaleResponse;
+export type Sale = ListSalesResponse['items'][number];
+export type SaleDetail = GetSaleResponse;
 export type CreateSaleResult = CreateSaleResponse;
 export type SaleNumberWarning = CreateSaleResponse['warnings'][number];
 export type CheckSaleNumberResult = CheckSaleNumberResponse;
 export type SaleFormContext = GetSaleFormContextResponse;
 export type PaymentMethodsConfig = GetPaymentMethodsConfigResponse;
 export type PaymentMethodConfigItem = GetPaymentMethodsConfigResponse['items'][number];
-export type CollectSaleResult = CollectSaleResponse;
 export type Payment = ListPaymentsResponse['items'][number];
 export type CreatePaymentResult = CreatePaymentResponse;
 export type ReversePaymentResult = ReversePaymentResponse;
@@ -394,6 +395,8 @@ export async function fetchSales(params?: {
   from?: string;
   to?: string;
   status?: 'draft' | 'confirmed' | 'voided';
+  paymentCondition?: 'cash' | 'credit';
+  paymentStatus?: 'paid' | 'partial' | 'pending' | 'overdue' | 'voided';
   q?: string;
   limit?: number;
   cursor?: string;
@@ -405,6 +408,8 @@ export async function fetchSales(params?: {
         from: params?.from || undefined,
         to: params?.to || undefined,
         status: params?.status || undefined,
+        paymentCondition: params?.paymentCondition || undefined,
+        paymentStatus: params?.paymentStatus || undefined,
         q: params?.q?.trim() || undefined,
         limit: params?.limit ?? 25,
         cursor: params?.cursor,
@@ -413,7 +418,7 @@ export async function fetchSales(params?: {
   );
 }
 
-export async function fetchSale(id: string): Promise<Sale> {
+export async function fetchSale(id: string): Promise<SaleDetail> {
   return unwrap(await getSale({ client, path: { id } }));
 }
 
@@ -443,21 +448,6 @@ export async function savePaymentMethodsConfig(
   body: UpdatePaymentMethodsConfigData['body'],
 ): Promise<PaymentMethodsConfig> {
   return unwrap(await updatePaymentMethodsConfig({ client, body }));
-}
-
-export async function collectSaleItem(
-  idempotencyKey: string,
-  body: CollectSaleData['body'],
-): Promise<CollectSaleResult> {
-  return unwrap(
-    await collectSale({
-      client,
-      headers: {
-        'idempotency-key': idempotencyKey,
-      },
-      body,
-    }),
-  );
 }
 
 export async function fetchPayments(params?: {
@@ -517,6 +507,77 @@ export async function reversePaymentItem(
 
 export async function fetchSellerToday(): Promise<SellerToday> {
   return unwrap(await getSellerToday({ client }));
+}
+
+export type PaymentReceipt = GetPaymentReceiptResponse;
+export type ListPaymentReceiptsResult = ListPaymentReceiptsResponse;
+
+export async function fetchPaymentReceipts(params?: {
+  saleId?: string;
+  purchaseId?: string;
+  direction?: 'in' | 'out';
+  status?: 'issued' | 'voided';
+  limit?: number;
+  cursor?: string;
+}): Promise<ListPaymentReceiptsResult> {
+  return unwrap(
+    await listPaymentReceipts({
+      client,
+      query: {
+        saleId: params?.saleId,
+        purchaseId: params?.purchaseId,
+        direction: params?.direction,
+        status: params?.status,
+        limit: params?.limit ?? 25,
+        cursor: params?.cursor,
+      },
+    }),
+  );
+}
+
+export async function fetchPaymentReceipt(id: string): Promise<PaymentReceipt> {
+  return unwrap(await getPaymentReceipt({ client, path: { id } }));
+}
+
+export async function downloadPaymentReceiptPdf(
+  id: string,
+  fallbackFileName: string,
+): Promise<void> {
+  const response = await fetch(
+    `/api/v1/payment-receipts/${encodeURIComponent(id)}/pdf?download=1`,
+    {
+      method: 'GET',
+      credentials: 'include',
+    },
+  );
+
+  if (!response.ok) {
+    let problem: ProblemDetails | undefined;
+    try {
+      problem = (await response.json()) as ProblemDetails;
+    } catch {
+      problem = undefined;
+    }
+    throw new ApiError(
+      problem?.detail ?? problem?.title ?? 'No pudimos descargar el recibo en PDF.',
+      response.status,
+      problem,
+    );
+  }
+
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const match = /filename="?([^";]+)"?/i.exec(disposition);
+  const fileName = match?.[1] ?? fallbackFileName;
+  const blob = await response.blob();
+
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = fileName;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
 }
 
 export async function fetchCurrentCashSession(accountId?: string): Promise<CurrentCashSession> {
@@ -607,6 +668,8 @@ export async function fetchPurchases(params?: {
   to?: string;
   supplierId?: string;
   status?: 'draft' | 'confirmed' | 'voided';
+  paymentCondition?: 'cash' | 'credit';
+  paymentStatus?: 'paid' | 'partial' | 'pending' | 'overdue' | 'voided';
   q?: string;
   limit?: number;
   cursor?: string;
@@ -619,6 +682,8 @@ export async function fetchPurchases(params?: {
         to: params?.to || undefined,
         supplierId: params?.supplierId || undefined,
         status: params?.status || undefined,
+        paymentCondition: params?.paymentCondition || undefined,
+        paymentStatus: params?.paymentStatus || undefined,
         q: params?.q?.trim() || undefined,
         limit: params?.limit ?? 25,
         cursor: params?.cursor,
@@ -633,12 +698,10 @@ export async function fetchPurchase(id: string): Promise<PurchaseDetail> {
 
 export async function createPurchaseItem(
   body: CreatePurchaseData['body'],
-  idempotencyKey?: string,
 ): Promise<CreatePurchaseResult> {
   return unwrap(
     await createPurchase({
       client,
-      headers: idempotencyKey ? { 'idempotency-key': idempotencyKey } : undefined,
       body,
     }),
   );
@@ -690,22 +753,11 @@ export async function fetchDashboardMovements(
   );
 }
 
-export type CreditSaleResult = CreateCreditSaleResponse;
 export type ObligationListResponse = ListObligationsResponse;
 export type ObligationListItem = ListObligationsResponse['items'][number];
 export type ObligationPaymentSummary = ObligationListItem['allocations'][number];
 export type PayObligationResult = PayObligationResponse;
-
-export async function createCreditSaleItem(
-  body: CreateCreditSaleData['body'],
-): Promise<CreditSaleResult> {
-  return unwrap(
-    await createCreditSale({
-      client,
-      body,
-    }),
-  );
-}
+export type BatchPayObligationsResult = BatchPayObligationsResponse;
 
 export async function fetchObligations(
   query: ListObligationsData['query'],
@@ -727,6 +779,21 @@ export async function payObligationItem(
     await payObligation({
       client,
       path: { id },
+      headers: {
+        'idempotency-key': idempotencyKey,
+      },
+      body,
+    }),
+  );
+}
+
+export async function batchPayObligationsItem(
+  idempotencyKey: string,
+  body: BatchPayObligationsData['body'],
+): Promise<BatchPayObligationsResult> {
+  return unwrap(
+    await batchPayObligations({
+      client,
       headers: {
         'idempotency-key': idempotencyKey,
       },

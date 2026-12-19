@@ -55,16 +55,19 @@ import {
 import { HealthResponseSchema } from './health.js';
 import { MeResponseSchema } from './me.js';
 import {
-  CreateCreditSaleBodySchema,
-  CreateCreditSaleResponseSchema,
+  BatchPayObligationsBodySchema,
+  BatchPayObligationsResponseSchema,
   ListObligationsQuerySchema,
   ListObligationsResponseSchema,
   PayObligationBodySchema,
   PayObligationResponseSchema,
 } from './obligations.js';
 import {
-  CollectSaleBodySchema,
-  CollectSaleResponseSchema,
+  ListPaymentReceiptsQuerySchema,
+  ListPaymentReceiptsResponseSchema,
+  PaymentReceiptSchema,
+} from './payment-receipts.js';
+import {
   CreatePaymentBodySchema,
   CreatePaymentResponseSchema,
   ListPaymentsQuerySchema,
@@ -106,6 +109,7 @@ import {
   CreateSaleResponseSchema,
   ListSalesQuerySchema,
   ListSalesResponseSchema,
+  SaleDetailSchema,
   SaleFormContextResponseSchema,
   SaleSchema,
   VoidGapSaleBodySchema,
@@ -662,11 +666,11 @@ export function buildOpenApiDocument(): Record<string, unknown> {
         get: {
           operationId: 'getSale',
           tags: ['Ventas'],
-          summary: 'Obtener el detalle de un comprobante de venta',
+          summary: 'Obtener el detalle de un comprobante de venta y su cronograma de cuotas',
           security: secured,
           requestParams: { path: uuidPathParam },
           responses: {
-            '200': jsonResponse('Detalle de venta', SaleSchema),
+            '200': jsonResponse('Detalle de venta', SaleDetailSchema),
             '404': problemResponse('Venta no encontrada'),
             ...commonErrorResponses,
           },
@@ -729,32 +733,6 @@ export function buildOpenApiDocument(): Record<string, unknown> {
               'Configuración de formas de pago actualizada',
               PaymentMethodsConfigResponseSchema,
             ),
-            ...commonErrorResponses,
-          },
-        },
-      },
-      '/api/v1/sales/collect': {
-        post: {
-          operationId: 'collectSale',
-          tags: ['Cobros'],
-          summary:
-            'Cobro atómico en 3 toques (idempotente): cliente, comprobante automático, obligación, pago, asignación y movimiento',
-          security: secured,
-          requestParams: {
-            header: z.object({
-              'idempotency-key': z.string().trim().min(1),
-            }),
-          },
-          requestBody: {
-            required: true,
-            content: {
-              'application/json': {
-                schema: CollectSaleBodySchema,
-              },
-            },
-          },
-          responses: {
-            '201': jsonResponse('Venta cobrada y registrada', CollectSaleResponseSchema),
             ...commonErrorResponses,
           },
         },
@@ -822,6 +800,62 @@ export function buildOpenApiDocument(): Record<string, unknown> {
             '200': jsonResponse('Cobro revertido', ReversePaymentResponseSchema),
             '404': problemResponse('Cobro no encontrado'),
             ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/payment-receipts': {
+        get: {
+          operationId: 'listPaymentReceipts',
+          tags: ['Recibos de pago'],
+          summary: 'Listar recibos de pago emitidos o anulados',
+          security: secured,
+          requestParams: { query: ListPaymentReceiptsQuerySchema },
+          responses: {
+            '200': jsonResponse('Listado de recibos de pago', ListPaymentReceiptsResponseSchema),
+            '401': commonErrorResponses['401'],
+            '403': commonErrorResponses['403'],
+          },
+        },
+      },
+      '/api/v1/payment-receipts/{id}': {
+        get: {
+          operationId: 'getPaymentReceipt',
+          tags: ['Recibos de pago'],
+          summary: 'Obtener detalle completo de un recibo de pago por ID',
+          security: secured,
+          requestParams: { path: uuidPathParam },
+          responses: {
+            '200': jsonResponse('Detalle del recibo de pago', PaymentReceiptSchema),
+            '401': commonErrorResponses['401'],
+            '403': commonErrorResponses['403'],
+            '404': problemResponse('Recibo de pago no encontrado'),
+          },
+        },
+      },
+      '/api/v1/payment-receipts/{id}/pdf': {
+        get: {
+          operationId: 'downloadPaymentReceiptPdf',
+          tags: ['Recibos de pago'],
+          summary: 'Descargar o visualizar el ticket PDF 80mm de un recibo de pago',
+          security: secured,
+          requestParams: {
+            path: uuidPathParam,
+            query: z.object({
+              download: z.enum(['0', '1']).optional(),
+            }),
+          },
+          responses: {
+            '200': {
+              description: 'PDF del recibo de pago en formato 80mm',
+              content: {
+                'application/pdf': {
+                  schema: { type: 'string', format: 'binary' },
+                },
+              },
+            },
+            '401': commonErrorResponses['401'],
+            '403': commonErrorResponses['403'],
+            '404': problemResponse('Recibo de pago no encontrado'),
           },
         },
       },
@@ -995,13 +1029,8 @@ export function buildOpenApiDocument(): Record<string, unknown> {
           operationId: 'createPurchase',
           tags: ['Compras'],
           summary:
-            'Registrar una compra de proveedor (validando unicidad por proveedor, IGV y pago inmediato opcional idempotente)',
+            'Registrar una compra de proveedor al contado o crédito (validando unicidad por proveedor e IGV)',
           security: secured,
-          requestParams: {
-            header: z.object({
-              'idempotency-key': z.string().trim().min(1).optional(),
-            }),
-          },
           requestBody: {
             required: true,
             content: {
@@ -1109,27 +1138,6 @@ export function buildOpenApiDocument(): Record<string, unknown> {
           },
         },
       },
-      '/api/v1/sales/credit': {
-        post: {
-          operationId: 'createCreditSale',
-          tags: ['Fiado y Cuotas'],
-          summary:
-            'Registrar una venta al Fiado con 1 o N cuotas en payment_obligations sin generar ingreso aún',
-          security: secured,
-          requestBody: {
-            required: true,
-            content: {
-              'application/json': {
-                schema: CreateCreditSaleBodySchema,
-              },
-            },
-          },
-          responses: {
-            '201': jsonResponse('Venta al Fiado registrada', CreateCreditSaleResponseSchema),
-            ...commonErrorResponses,
-          },
-        },
-      },
       '/api/v1/obligations': {
         get: {
           operationId: 'listObligations',
@@ -1172,6 +1180,36 @@ export function buildOpenApiDocument(): Record<string, unknown> {
           responses: {
             '201': jsonResponse('Abono registrado correctamente', PayObligationResponseSchema),
             '404': problemResponse('Cuota no encontrada'),
+            ...commonErrorResponses,
+          },
+        },
+      },
+      '/api/v1/obligations/batch-payments': {
+        post: {
+          operationId: 'batchPayObligations',
+          tags: ['Fiado y Cuotas'],
+          summary:
+            'Registrar un cobro o pago único distribuido entre múltiples comprobantes o cuotas de un mismo cliente o proveedor',
+          security: secured,
+          requestParams: {
+            header: z.object({
+              'idempotency-key': z.string().trim().min(1),
+            }),
+          },
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: BatchPayObligationsBodySchema,
+              },
+            },
+          },
+          responses: {
+            '201': jsonResponse(
+              'Pago multi-comprobante registrado correctamente',
+              BatchPayObligationsResponseSchema,
+            ),
+            '404': problemResponse('Cliente, proveedor o cuotas no encontradas'),
             ...commonErrorResponses,
           },
         },

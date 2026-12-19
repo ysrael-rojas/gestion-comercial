@@ -1,8 +1,8 @@
 import { AbilitiesGuard, CheckAbilities } from '@gestion-comercial/auth';
 import {
-  type CreateCreditSaleBody,
-  CreateCreditSaleBodySchema,
-  type CreateCreditSaleResponse,
+  type BatchPayObligationsBody,
+  BatchPayObligationsBodySchema,
+  type BatchPayObligationsResponse,
   type ListObligationsQuery,
   ListObligationsQuerySchema,
   type ListObligationsResponse,
@@ -26,26 +26,6 @@ import { Tenant, TenantAbilityGuard, type TenantContext } from '../auth/tenant-c
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
 import { ObligationsService } from './obligations.service.js';
 
-@Controller('sales')
-@UseGuards(TenantAbilityGuard, AbilitiesGuard)
-export class SalesCreditController {
-  constructor(
-    @Inject(ObligationsService) private readonly obligationsService: ObligationsService,
-  ) {}
-
-  @Post('credit')
-  @CheckAbilities(
-    { action: 'create', subject: 'Sale' },
-    { action: 'create', subject: 'PaymentObligation' },
-  )
-  async createCreditSale(
-    @Tenant() tenant: TenantContext,
-    @Body(new ZodValidationPipe(CreateCreditSaleBodySchema)) body: CreateCreditSaleBody,
-  ): Promise<CreateCreditSaleResponse> {
-    return this.obligationsService.createCreditSale(tenant, body);
-  }
-}
-
 @Controller('obligations')
 @UseGuards(TenantAbilityGuard, AbilitiesGuard)
 export class ObligationsController {
@@ -60,6 +40,16 @@ export class ObligationsController {
     @Query(new ZodValidationPipe(ListObligationsQuerySchema)) query: ListObligationsQuery,
   ): Promise<ListObligationsResponse> {
     return this.obligationsService.listObligations(tenant, query);
+  }
+
+  @Post('batch-payments')
+  @CheckAbilities({ action: 'create', subject: 'Payment' })
+  async batchPayObligations(
+    @Tenant() tenant: TenantContext,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Body(new ZodValidationPipe(BatchPayObligationsBodySchema)) body: BatchPayObligationsBody,
+  ): Promise<BatchPayObligationsResponse> {
+    return this.obligationsService.batchPayObligations(tenant, idempotencyKey, body);
   }
 
   @Post(':id/payments')

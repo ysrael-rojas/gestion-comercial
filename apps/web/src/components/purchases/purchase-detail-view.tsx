@@ -3,17 +3,14 @@
 import {
   DOCUMENT_STATUS_LABELS,
   DOCUMENT_TYPE_LABELS,
+  OBLIGATION_STATUS_LABELS,
   OUTGOING_PAYMENT_STATUS_LABELS,
+  PAYMENT_CONDITION_LABELS,
   PURCHASE_PAYMENT_STATUS_LABELS,
   UI_COPY,
   VOUCHER_TYPE_LABELS,
 } from '@gestion-comercial/copy';
-import {
-  evaluateBankingLaw,
-  getCompatibleAccountKinds,
-  type LegalThresholdRuleInput,
-  Money,
-} from '@gestion-comercial/domain';
+import { Money } from '@gestion-comercial/domain';
 import {
   Alert,
   Badge,
@@ -30,28 +27,34 @@ import {
   DialogTitle,
   Input,
   Label,
-  Select,
 } from '@gestion-comercial/ui-web';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Ban, Banknote, ChevronDown, ChevronUp, Plus, RotateCcw } from 'lucide-react';
+import {
+  ArrowLeft,
+  Ban,
+  Banknote,
+  ChevronDown,
+  ChevronUp,
+  FileText,
+  Plus,
+  RotateCcw,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
-  type AccountWithBalance,
   ApiError,
-  fetchAccounts,
-  fetchPaymentMethodsConfig,
+  fetchPaymentReceipt,
   fetchPurchase,
   type MeResponse,
   type Payment,
-  type PaymentMethodConfigItem,
+  type PaymentReceipt,
   type Purchase,
-  payPurchaseItem,
   reversePaymentItem,
   voidPurchaseItem,
 } from '../../lib/api';
-import { PaymentMethodIcon } from '../payments/payment-method-icon';
+import { PaymentReceiptDialog } from '../payments/payment-receipt-dialog';
+import { RecordPaymentDialog } from '../payments/record-payment-dialog';
 
 function formatMoneyDisplay(amount: string, currency: 'PEN' | 'USD'): string {
   const prefix = currency === 'USD' ? 'US$' : 'S/';
@@ -86,6 +89,7 @@ function paymentStatusVariant(
     case 'partial':
     case 'pending':
       return 'warning';
+    case 'overdue':
     case 'voided':
       return 'destructive';
     default:
@@ -102,6 +106,7 @@ function createIdempotencyKey(): string {
 
 export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me: MeResponse }) {
   const copy = UI_COPY.purchases;
+  const receiptCopy = UI_COPY.paymentReceipt;
   const searchParams = useSearchParams();
   const justCreated = searchParams.get('created') === '1';
   const gapNotice = searchParams.get('gap');
@@ -112,12 +117,9 @@ export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me:
   const [voidReason, setVoidReason] = useState('');
 
   const [payDialogOpen, setPayDialogOpen] = useState(false);
-  const [payAmount, setPayAmount] = useState('');
-  const [payMethod, setPayMethod] = useState<PaymentMethodConfigItem | null>(null);
-  const [payAccountId, setPayAccountId] = useState('');
-  const [payRef, setPayRef] = useState('');
-  const [payIdempotencyKey, setPayIdempotencyKey] = useState(() => createIdempotencyKey());
-  const [payError, setPayError] = useState<string | null>(null);
+  const [activeReceipt, setActiveReceipt] = useState<PaymentReceipt | null>(null);
+  const [receiptDialogOpen, setReceiptDialogOpen] = useState(false);
+  const [loadingReceiptId, setLoadingReceiptId] = useState<string | null>(null);
 
   const [reversingPayment, setReversingPayment] = useState<Payment | null>(null);
   const [reverseReason, setReverseReason] = useState('');
@@ -132,121 +134,42 @@ export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me:
   });
 
   const canPayRole = me.role === 'admin' || me.role === 'cashier';
-  const methodsQuery = useQuery({
-    queryKey: ['config', 'payment-methods'],
-    queryFn: fetchPaymentMethodsConfig,
-    enabled: canPayRole && purchaseQuery.data?.status === 'confirmed',
-  });
-
-  const accountsQuery = useQuery({
-    queryKey: ['accounts'],
-    queryFn: fetchAccounts,
-    enabled: canPayRole && purchaseQuery.data?.status === 'confirmed',
-  });
-
   const purchase = purchaseQuery.data;
 
-  const activeCurrencyAccounts = useMemo<AccountWithBalance[]>(() => {
-    if (!purchase) return [];
-    return (accountsQuery.data?.items ?? []).filter(
-      (acc) => acc.isActive && acc.currency === purchase.currency,
-    );
-  }, [accountsQuery.data, purchase]);
-
-  const compatibleAccountsForPay = useMemo<AccountWithBalance[]>(() => {
-    if (!payMethod) return [];
-    const allowedKinds = getCompatibleAccountKinds(payMethod.method);
-    return activeCurrencyAccounts.filter((acc) => {
-      if (me.role === 'cashier' && acc.kind !== 'cash_box') return false;
-      return allowedKinds.includes(acc.kind);
-    });
-  }, [activeCurrencyAccounts, me.role, payMethod]);
-
-  useEffect(() => {
-    if (compatibleAccountsForPay.length === 0) {
-      setPayAccountId('');
-      return;
+  async function handleViewReceipt(receiptId: string) {
+    setActionError(null);
+    setLoadingReceiptId(receiptId);
+    try {
+      const receipt = await fetchPaymentReceipt(receiptId);
+      setActiveReceipt(receipt);
+      setReceiptDialogOpen(true);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'No pudimos cargar el recibo de pago.');
+    } finally {
+      setLoadingReceiptId(null);
     }
-    const stillValid = compatibleAccountsForPay.some((a) => a.id === payAccountId);
-    if (!stillValid) {
-      setPayAccountId(compatibleAccountsForPay[0]?.id ?? '');
-    }
-  }, [compatibleAccountsForPay, payAccountId]);
-
-  const thresholdsList = useMemo<LegalThresholdRuleInput[]>(() => {
-    const t = methodsQuery.data?.thresholds;
-    if (!t) return [];
-    return [t.bankingLawPen, t.bankingLawUsd, t.unidentifiedBoletaPen]
-      .filter((x): x is NonNullable<typeof x> => x !== null)
-      .map((item) => ({
-        kind: item.kind,
-        amount: item.amount,
-        currency: item.currency,
-        validFrom: item.validFrom,
-        validTo: item.validTo,
-        legalReference: item.legalReference,
-      }));
-  }, [methodsQuery.data]);
-
-  const bankingCheck = useMemo(() => {
-    if (!purchase) return { requiresBankingMethod: false, thresholdAmount: '2000.00' };
-    return evaluateBankingLaw({
-      amount: purchase.total,
-      currency: purchase.currency,
-      thresholds: thresholdsList,
-      issueDate: purchase.issueDate,
-    });
-  }, [purchase, thresholdsList]);
-
-  const payMutation = useMutation({
-    mutationFn: () => {
-      if (!payMethod) {
-        throw new Error('Selecciona una forma de pago.');
-      }
-      return payPurchaseItem(purchaseId, payIdempotencyKey, {
-        method: payMethod.method,
-        amount: payAmount.trim() || undefined,
-        accountId: payAccountId || undefined,
-        referenceNumber: payMethod.requiresReference ? payRef.trim() : null,
-      });
-    },
-    onSuccess: async () => {
-      setPayDialogOpen(false);
-      setPayAmount('');
-      setPayRef('');
-      setPayError(null);
-      setPayIdempotencyKey(createIdempotencyKey());
-      setActionError(null);
-      setActionMessage(copy.paySuccess);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['purchases', 'detail', purchaseId] }),
-        queryClient.invalidateQueries({ queryKey: ['purchases'] }),
-        queryClient.invalidateQueries({ queryKey: ['accounts'] }),
-        queryClient.invalidateQueries({ queryKey: ['ledger'] }),
-        queryClient.invalidateQueries({ queryKey: ['cash-sessions'] }),
-      ]);
-    },
-    onError: (err) => {
-      if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
-        setPayError(err.message);
-      } else {
-        setPayError(copy.payDialogNetworkError);
-      }
-    },
-  });
+  }
 
   const reverseMutation = useMutation({
     mutationFn: (paymentId: string) =>
       reversePaymentItem(paymentId, reverseIdempotencyKey, reverseReason),
     onSuccess: async () => {
+      const reversedReceiptId = reversingPayment?.receiptId ?? null;
       setReversingPayment(null);
       setReverseReason('');
       setReverseIdempotencyKey(createIdempotencyKey());
       setActionError(null);
       setActionMessage(copy.reverseSuccess);
+      if (reversedReceiptId && activeReceipt?.id === reversedReceiptId) {
+        fetchPaymentReceipt(reversedReceiptId)
+          .then(setActiveReceipt)
+          .catch(() => {});
+      }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['purchases', 'detail', purchaseId] }),
         queryClient.invalidateQueries({ queryKey: ['purchases'] }),
+        queryClient.invalidateQueries({ queryKey: ['obligations'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
         queryClient.invalidateQueries({ queryKey: ['accounts'] }),
         queryClient.invalidateQueries({ queryKey: ['ledger'] }),
         queryClient.invalidateQueries({ queryKey: ['cash-sessions'] }),
@@ -267,6 +190,8 @@ export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me:
       queryClient.setQueryData(['purchases', 'detail', purchaseId], res.purchase);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['purchases'] }),
+        queryClient.invalidateQueries({ queryKey: ['obligations'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
         queryClient.invalidateQueries({ queryKey: ['accounts'] }),
         queryClient.invalidateQueries({ queryKey: ['ledger'] }),
         queryClient.invalidateQueries({ queryKey: ['cash-sessions'] }),
@@ -319,26 +244,6 @@ export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me:
   const canPayRemaining =
     canPayRole && purchase.status === 'confirmed' && remainingMoney.isPositive();
   const canVoid = me.role === 'admin' && purchase.status !== 'voided';
-  const enabledPaymentMethods = (methodsQuery.data?.items ?? []).filter(
-    (item) => item.isEnabled && !item.isCreditDeferred,
-  );
-
-  function openPayDialog() {
-    setPayAmount(purchase?.remainingAmount ?? '');
-    setPayRef('');
-    setPayError(null);
-    setPayIdempotencyKey(createIdempotencyKey());
-    const validFirst = enabledPaymentMethods.find((m) => {
-      if (bankingCheck.requiresBankingMethod && !m.isBankingLawCompliant) return false;
-      const allowedKinds = getCompatibleAccountKinds(m.method);
-      return activeCurrencyAccounts.some((acc) => {
-        if (me.role === 'cashier' && acc.kind !== 'cash_box') return false;
-        return allowedKinds.includes(acc.kind);
-      });
-    });
-    setPayMethod(validFirst ?? null);
-    setPayDialogOpen(true);
-  }
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -377,13 +282,7 @@ export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me:
         </div>
       </div>
 
-      {justCreated && !actionMessage ? (
-        <Alert tone="success">
-          {purchase.payments.some((p) => p.status === 'settled')
-            ? copy.createWithPaymentSuccess
-            : copy.createSuccess}
-        </Alert>
-      ) : null}
+      {justCreated && !actionMessage ? <Alert tone="success">{copy.createSuccess}</Alert> : null}
       {gapNotice ? (
         <Alert tone="warning" data-testid="purchase-created-gap-notice">
           {gapNotice}
@@ -400,6 +299,9 @@ export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me:
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={statusBadgeVariant(purchase.status)}>
               {DOCUMENT_STATUS_LABELS[purchase.status]}
+            </Badge>
+            <Badge variant={purchase.paymentCondition === 'credit' ? 'info' : 'neutral'}>
+              {PAYMENT_CONDITION_LABELS[purchase.paymentCondition]}
             </Badge>
             <Badge variant={paymentStatusVariant(purchase.paymentStatus)}>
               {PURCHASE_PAYMENT_STATUS_LABELS[purchase.paymentStatus]}
@@ -496,6 +398,15 @@ export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me:
                 {copy.registeredByPrefix}:{' '}
                 <span className="font-semibold text-foreground">{purchase.createdByName}</span>
               </p>
+              {purchase.paymentCondition === 'credit' && purchase.creditDueDate ? (
+                <p className="mt-1">
+                  {copy.creditDueDateLabel}:{' '}
+                  <span className="font-mono font-semibold text-foreground tabular-nums">
+                    {purchase.creditDueDate}
+                  </span>
+                  {purchase.installmentCount > 1 ? ` · ${purchase.installmentCount} cuotas` : ''}
+                </p>
+              ) : null}
               {purchase.notes ? <p className="mt-1 whitespace-pre-line">{purchase.notes}</p> : null}
             </div>
 
@@ -513,6 +424,50 @@ export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me:
           </div>
         </CardContent>
       </Card>
+
+      {purchase.obligations.length > 0 ? (
+        <Card data-testid="purchase-obligations-section">
+          <CardHeader>
+            <CardTitle>{copy.scheduleTitle}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {purchase.obligations.map((ob, idx) => (
+              <div
+                key={ob.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5 text-sm"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-foreground">
+                    Cuota {idx + 1}/{purchase.obligations.length}
+                  </span>
+                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                    Vence {ob.dueDate}
+                  </span>
+                  <Badge variant={ob.status === 'settled' ? 'success' : 'warning'}>
+                    {OBLIGATION_STATUS_LABELS[ob.status]}
+                  </Badge>
+                </div>
+                <div className="flex flex-wrap items-center gap-4 font-mono text-xs tabular-nums">
+                  <span>
+                    Esperado:{' '}
+                    <strong>{formatMoneyDisplay(ob.expectedAmount, purchase.currency)}</strong>
+                  </span>
+                  <span>
+                    Pagado:{' '}
+                    <strong>{formatMoneyDisplay(ob.settledAmount, purchase.currency)}</strong>
+                  </span>
+                  <span>
+                    Pendiente:{' '}
+                    <strong className="text-foreground">
+                      {formatMoneyDisplay(ob.remainingAmount, purchase.currency)}
+                    </strong>
+                  </span>
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
 
       <Card data-testid="purchase-payments-section">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
@@ -554,6 +509,11 @@ export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me:
                       <Badge variant={payment.status === 'settled' ? 'success' : 'neutral'}>
                         {OUTGOING_PAYMENT_STATUS_LABELS[payment.status]}
                       </Badge>
+                      {payment.receiptNumber ? (
+                        <Badge variant="neutral" className="font-mono">
+                          {payment.receiptNumber}
+                        </Badge>
+                      ) : null}
                       <span className="text-xs text-muted-foreground">{payment.accountName}</span>
                     </div>
                     <p className="text-xs text-muted-foreground">
@@ -563,10 +523,28 @@ export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me:
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-base font-bold text-foreground tabular-nums">
                       {formatMoneyDisplay(payment.amount, payment.currency)}
                     </span>
+
+                    {payment.receiptId ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        data-testid={`view-receipt-${payment.receiptId}`}
+                        disabled={loadingReceiptId === payment.receiptId}
+                        onClick={() => {
+                          if (payment.receiptId) {
+                            void handleViewReceipt(payment.receiptId);
+                          }
+                        }}
+                      >
+                        <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{receiptCopy.viewReceiptButton}</span>
+                      </Button>
+                    ) : null}
 
                     {me.role === 'admin' &&
                     payment.status === 'settled' &&
@@ -597,7 +575,7 @@ export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me:
               <Button
                 type="button"
                 data-testid="purchase-pay-button"
-                onClick={openPayDialog}
+                onClick={() => setPayDialogOpen(true)}
                 className="min-h-11"
               >
                 <Banknote className="h-4 w-4" aria-hidden="true" />
@@ -608,138 +586,45 @@ export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me:
         </CardContent>
       </Card>
 
-      {/* Register outgoing payment dialog */}
-      <Dialog open={payDialogOpen} onOpenChange={setPayDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{copy.payNowButton}</DialogTitle>
-            <DialogDescription>
-              {copy.pendingBalanceLabel}:{' '}
-              {formatMoneyDisplay(purchase.remainingAmount, purchase.currency)}
-            </DialogDescription>
-          </DialogHeader>
+      <RecordPaymentDialog
+        open={payDialogOpen}
+        onOpenChange={setPayDialogOpen}
+        mode="purchase"
+        documentId={purchase.id}
+        documentLabel={purchase.voucherNumber}
+        issueDate={purchase.issueDate}
+        currency={purchase.currency}
+        maxAmount={purchase.remainingAmount}
+        documentTotal={purchase.total}
+        obligations={purchase.obligations.map((ob, idx) => ({
+          id: ob.id,
+          installmentNumber: idx + 1,
+          dueDate: ob.dueDate,
+          remainingAmount: ob.remainingAmount,
+        }))}
+        me={me}
+        onSuccess={async (receipt) => {
+          setActionError(null);
+          setActionMessage(copy.paySuccess);
+          setActiveReceipt(receipt);
+          setReceiptDialogOpen(true);
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: ['purchases', 'detail', purchaseId] }),
+            queryClient.invalidateQueries({ queryKey: ['purchases'] }),
+            queryClient.invalidateQueries({ queryKey: ['obligations'] }),
+            queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+            queryClient.invalidateQueries({ queryKey: ['accounts'] }),
+            queryClient.invalidateQueries({ queryKey: ['ledger'] }),
+            queryClient.invalidateQueries({ queryKey: ['cash-sessions'] }),
+          ]);
+        }}
+      />
 
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="pay-purchase-amount">{copy.paymentAmountLabel}</Label>
-              <Input
-                id="pay-purchase-amount"
-                data-testid="pay-purchase-amount-input"
-                type="text"
-                inputMode="decimal"
-                value={payAmount}
-                onChange={(e) => setPayAmount(e.target.value)}
-                className="font-mono text-lg font-bold tabular-nums"
-              />
-            </div>
-
-            {bankingCheck.requiresBankingMethod ? (
-              <Alert tone="warning">
-                {copy.bankingLawPrefix}{' '}
-                <strong className="font-mono">
-                  {purchase.currency === 'USD' ? 'US$' : 'S/'} {bankingCheck.thresholdAmount}
-                </strong>{' '}
-                {copy.bankingLawSuffix}
-              </Alert>
-            ) : null}
-
-            <div className="space-y-2">
-              <Label>{copy.paymentMethodLabel}</Label>
-              <div className="grid grid-cols-2 gap-2">
-                {enabledPaymentMethods.map((item) => {
-                  const allowedKinds = getCompatibleAccountKinds(item.method);
-                  const hasAccount = activeCurrencyAccounts.some((acc) => {
-                    if (me.role === 'cashier' && acc.kind !== 'cash_box') return false;
-                    return allowedKinds.includes(acc.kind);
-                  });
-                  const disabled =
-                    !hasAccount ||
-                    (bankingCheck.requiresBankingMethod && !item.isBankingLawCompliant);
-                  const isSelected = payMethod?.method === item.method;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => {
-                        setPayMethod(item);
-                        setPayError(null);
-                      }}
-                      className={`flex min-h-11 items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm font-semibold transition-colors ${
-                        disabled
-                          ? 'cursor-not-allowed border-border bg-muted text-muted-foreground opacity-60'
-                          : isSelected
-                            ? 'cursor-pointer border-primary bg-primary text-primary-foreground'
-                            : 'cursor-pointer border-border bg-card text-foreground hover:bg-muted'
-                      }`}
-                    >
-                      <PaymentMethodIcon method={item.method} className="h-4 w-4 shrink-0" />
-                      <span className="truncate">{item.effectiveLabel}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {payMethod ? (
-              <div className="space-y-1.5">
-                <Label htmlFor="pay-purchase-account">{copy.accountLabel}</Label>
-                <Select
-                  id="pay-purchase-account"
-                  value={payAccountId}
-                  onChange={(e) => setPayAccountId(e.target.value)}
-                >
-                  {compatibleAccountsForPay.map((acc) => (
-                    <option key={acc.id} value={acc.id}>
-                      {acc.name} ({formatMoneyDisplay(acc.balance, acc.currency)})
-                    </option>
-                  ))}
-                </Select>
-              </div>
-            ) : null}
-
-            {payMethod?.requiresReference ? (
-              <div className="space-y-1.5">
-                <Label htmlFor="pay-purchase-ref">{copy.referenceLabel}</Label>
-                <Input
-                  id="pay-purchase-ref"
-                  value={payRef}
-                  onChange={(e) => setPayRef(e.target.value)}
-                  placeholder={copy.referencePlaceholder}
-                  className="font-mono"
-                />
-              </div>
-            ) : null}
-
-            {payError ? <Alert tone="error">{payError}</Alert> : null}
-          </div>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setPayDialogOpen(false)}
-              disabled={payMutation.isPending}
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="button"
-              data-testid="confirm-pay-purchase-button"
-              onClick={() => payMutation.mutate()}
-              disabled={
-                payMutation.isPending ||
-                !payMethod ||
-                !payAccountId ||
-                !payAmount.trim() ||
-                (payMethod.requiresReference && !payRef.trim())
-              }
-            >
-              {payMutation.isPending ? copy.payingButton : copy.confirmPayButton}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <PaymentReceiptDialog
+        receipt={activeReceipt}
+        open={receiptDialogOpen}
+        onOpenChange={setReceiptDialogOpen}
+      />
 
       {/* Reverse outgoing payment dialog */}
       <Dialog
@@ -753,6 +638,12 @@ export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me:
             <DialogTitle>{copy.reverseDialogTitle}</DialogTitle>
             <DialogDescription>{copy.reverseDialogDescription}</DialogDescription>
           </DialogHeader>
+
+          {reversingPayment &&
+          reversingPayment.saleId === null &&
+          reversingPayment.purchaseId === null ? (
+            <Alert tone="warning">{UI_COPY.batchPayment.reverseMultiVoucherWarning}</Alert>
+          ) : null}
 
           <div className="space-y-1.5">
             <Label htmlFor="reverse-purchase-reason">

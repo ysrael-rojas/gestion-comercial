@@ -18,8 +18,29 @@ export interface BuildInstallmentScheduleInput {
   intervalDays?: number;
 }
 
+export interface BuildInstallmentScheduleByDueDateInput {
+  total: Money | string;
+  count: number;
+  issueDate: string;
+  finalDueDate: string;
+}
+
 function parseMoney(value: Money | string): Money {
   return typeof value === 'string' ? Money.fromString(value) : value;
+}
+
+function parseUtcIsoDateMs(isoDate: string): number {
+  if (!ISO_DATE_REGEX.test(isoDate)) {
+    throw new RangeError(`Fecha inválida (se esperaba YYYY-MM-DD): "${isoDate}"`);
+  }
+  const [yearPart, monthPart, dayPart] = isoDate.split('-').map((segment) => Number(segment));
+  return Date.UTC(yearPart ?? 2026, (monthPart ?? 1) - 1, dayPart ?? 1);
+}
+
+function diffUtcDays(startIso: string, endIso: string): number {
+  const startMs = parseUtcIsoDateMs(startIso);
+  const endMs = parseUtcIsoDateMs(endIso);
+  return Math.round((endMs - startMs) / 86_400_000);
 }
 
 function addDaysUtcIso(isoDate: string, days: number): string {
@@ -89,6 +110,40 @@ export function buildInstallmentSchedule(
     dueDate: addDaysUtcIso(input.firstDueDate, idx * intervalDays),
     amount,
   }));
+}
+
+/**
+ * Distribuye `count` cuotas entre `issueDate` y `finalDueDate` con montos exactos en céntimos.
+ * La última cuota coincide siempre con `finalDueDate`.
+ */
+export function buildInstallmentScheduleByDueDate(
+  input: BuildInstallmentScheduleByDueDateInput,
+): InstallmentScheduleItem[] {
+  const totalDays = diffUtcDays(input.issueDate, input.finalDueDate);
+  if (totalDays < 0) {
+    throw new RangeError('La fecha límite de pago no puede ser anterior a la fecha de emisión.');
+  }
+
+  const amounts = splitIntoInstallments(input.total, input.count);
+  if (amounts.length === 1) {
+    return [
+      {
+        installmentNumber: 1,
+        dueDate: input.finalDueDate,
+        amount: amounts[0] ?? '0.00',
+      },
+    ];
+  }
+
+  return amounts.map((amount, idx) => {
+    const offset =
+      idx === amounts.length - 1 ? totalDays : Math.round(((idx + 1) * totalDays) / amounts.length);
+    return {
+      installmentNumber: idx + 1,
+      dueDate: addDaysUtcIso(input.issueDate, offset),
+      amount,
+    };
+  });
 }
 
 /**

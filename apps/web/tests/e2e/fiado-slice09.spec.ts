@@ -73,35 +73,46 @@ test.describe('Slice 09 E2E: Fiado, Por cobrar, Por pagar, abonos divididos y re
     await page.getByRole('button', { name: 'Guardar registro' }).click();
     await expect(page.getByText('Listo, registramos al proveedor.')).toBeVisible();
 
-    // 2. Seller creates 2-installment Fiado sale in /cobrar (disabled for Sin identificar)
+    // 2. Seller creates 2-installment credit sale in /ventas/nueva (blocked for Sin identificar)
     await page.getByRole('button', { name: 'Cerrar sesión' }).click();
     await expect(page).toHaveURL(/\/login$/, { timeout: 15_000 });
     await loginAs(page, 'vendedor@elsol.pe', 'Vendedor1234!');
 
-    await page.goto('/cobrar');
-    await page.getByLabel('Total (S/)').fill('200');
-    await expect(page.getByTestId('collect-method-013')).toBeDisabled();
-    await expect(page.getByTestId('fiado-unidentified-hint')).toBeVisible();
+    await page.goto('/ventas/nueva');
+    await page.getByLabel('Total', { exact: true }).fill('200');
+    await page.locator('#selector-customer').fill('Sin identificar');
+    await page
+      .getByRole('button', { name: /Sin identificar/i })
+      .first()
+      .click();
 
-    await page.getByRole('button', { name: 'Elegir cliente' }).first().click();
+    await page.getByTestId('payment-condition-credit').click();
+    await expect(
+      page.getByText(
+        /Para emitir un comprobante al crédito debes seleccionar un cliente identificado/i,
+      ),
+    ).toBeVisible();
+    await expect(page.getByTestId('sale-submit-button')).toBeDisabled();
+
+    await page.getByRole('button', { name: 'Cambiar' }).click();
     await page.locator('#selector-customer').fill(customerDni);
     await page
       .getByRole('button', { name: new RegExp(customerName) })
       .first()
       .click();
 
-    await expect(page.getByTestId('collect-method-013')).toBeEnabled();
-    await page.getByTestId('collect-method-013').click();
-    await expect(page.getByTestId('fiado-schedule-panel')).toBeVisible();
+    await page.getByTestId('credit-preset-2').click();
+    await expect(page.getByTestId('credit-due-date-input')).toBeVisible();
     await expect(page.getByTestId('credit-installment-row-0')).toBeVisible();
     await expect(page.getByTestId('credit-installment-row-1')).toBeVisible();
+    await expect(page.getByTestId('sale-submit-button')).toBeEnabled();
 
-    await page.getByTestId('credit-confirm-button').click();
-    await expect(page.getByTestId('collect-credit-success-card')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText(/S\/ 200\.00/).first()).toBeVisible();
+    await page.getByTestId('sale-submit-button').click();
+    await expect(page).toHaveURL(/\/ventas\/[^/]+\?created=1/, { timeout: 15_000 });
+    await expect(page.getByTestId('sale-obligations-section')).toBeVisible();
 
     // 3. Seller opens Por cobrar and collects S/ 60.00 Yape + S/ 40.00 Efectivo on installment #1
-    await page.getByRole('link', { name: 'Ver en Por cobrar' }).click();
+    await page.goto('/por-cobrar');
     await expect(page).toHaveURL(/\/por-cobrar$/);
 
     const customerCard = page
@@ -111,18 +122,20 @@ test.describe('Slice 09 E2E: Fiado, Por cobrar, Por pagar, abonos divididos y re
     await expect(customerCard).toBeVisible();
     await customerCard.getByTestId('obligation-pay-btn').click();
 
-    await page.locator('#part-method-0').selectOption('yape');
     await page.locator('#part-amount-0').fill('60.00');
+    await page.getByTestId('add-payment-part-btn').click();
+    await page.locator('#part-method-0').selectOption('yape');
     const ref0 = page.locator('#part-ref-0');
     if (await ref0.isVisible()) {
       await ref0.fill(`YP-${numTag}`);
     }
 
-    await page.getByTestId('add-payment-part-btn').click();
     await expect(page.locator('#part-amount-1')).toHaveValue('40.00');
     await page.locator('#part-method-1').selectOption('008');
 
     await page.getByRole('button', { name: 'Confirmar cobro' }).click();
+    await expect(page.getByTestId('payment-receipt-dialog')).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click();
     await expect(page.getByText('Listo, registramos el abono')).toBeVisible({ timeout: 15_000 });
 
     // Verify installment #1 appears in Pagados with both allocations
@@ -152,8 +165,8 @@ test.describe('Slice 09 E2E: Fiado, Por cobrar, Por pagar, abonos divididos y re
     await page.getByTestId('purchase-series-input').fill(`F${numTag}`);
     await page.getByTestId('purchase-number-input').fill('10');
     await page.getByTestId('purchase-total-input').fill('300');
-    await page.getByTestId('purchase-pay-later-btn').click();
-    await page.getByRole('button', { name: '2 cuotas' }).click();
+    await page.getByTestId('payment-condition-credit').click();
+    await page.getByTestId('credit-preset-2').click();
     await page.getByTestId('purchase-submit-button').click();
     await expect(page).toHaveURL(/\/compras\/[^/]+\?created=1/, { timeout: 15_000 });
 
@@ -171,6 +184,8 @@ test.describe('Slice 09 E2E: Fiado, Por cobrar, Por pagar, abonos divididos y re
       await payRef0.fill(`OP-${numTag}`);
     }
     await page.getByRole('button', { name: 'Confirmar pago' }).click();
+    await expect(page.getByTestId('payment-receipt-dialog')).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click();
     await expect(page.getByText('Listo, registramos el pago de salida')).toBeVisible({
       timeout: 15_000,
     });

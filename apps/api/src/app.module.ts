@@ -13,6 +13,7 @@ import { HealthController } from './health/health.controller.js';
 import { LedgerModule } from './ledger/ledger.module.js';
 import { MeController } from './me/me.controller.js';
 import { ObligationsModule } from './obligations/obligations.module.js';
+import { PaymentReceiptsModule } from './payment-receipts/payment-receipts.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { PurchasesModule } from './purchases/purchases.module.js';
 import { ReportsModule } from './reports/reports.module.js';
@@ -31,6 +32,7 @@ import { SetupModule } from './setup/setup.module.js';
     SalesModule,
     PurchasesModule,
     PaymentsModule,
+    PaymentReceiptsModule,
     ObligationsModule,
     CashSessionsModule,
     ReportsModule,

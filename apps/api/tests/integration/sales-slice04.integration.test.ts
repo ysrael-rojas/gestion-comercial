@@ -597,6 +597,224 @@ describe('Slice 04 integration: Registrar ventas + concurrencia FOR UPDATE + IGV
     });
     expect(accCreate.status).toBe(403);
 
+    // 6b. Corte Vertical 1: Contado vs Crédito con cuotas y fecha límite de pago
+    const cpListRes = await fetch(`${baseUrl}/api/v1/counterparties?role=customer`, {
+      headers: { Authorization: `Bearer ${tokenAdminA}` },
+    });
+    expect(cpListRes.status).toBe(200);
+    const cpList = (await cpListRes.json()) as {
+      items: Array<{ id: string; documentType: string }>;
+    };
+    let sinIdentificar = cpList.items.find((c) => c.documentType === '0');
+    if (!sinIdentificar) {
+      const createUnidRes = await fetch(`${baseUrl}/api/v1/counterparties`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tokenAdminA}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          isCustomer: true,
+          isSupplier: false,
+          documentType: '0',
+          documentNumber: '00000000',
+          legalName: 'Sin identificar',
+        }),
+      });
+      expect(createUnidRes.status).toBe(201);
+      sinIdentificar = (await createUnidRes.json()) as { id: string; documentType: string };
+    }
+
+    // Cash sale creates 1 pending obligation (dueDate = issueDate) and 0 payments
+    const cashCreateRes = await fetch(`${baseUrl}/api/v1/sales`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenSellerA}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        origin: 'this_system',
+        voucherType: '03',
+        counterpartyId: custDni.id,
+        currency: 'PEN',
+        amount: '150.00',
+        includesIgv: true,
+        paymentCondition: 'cash',
+      }),
+    });
+    expect(cashCreateRes.status).toBe(201);
+    const cashCreated = (await cashCreateRes.json()) as {
+      id: string;
+      issueDate: string;
+      paymentCondition: string;
+      creditDueDate: string | null;
+      installmentCount: number;
+      paymentStatus: string;
+      paidAmount: string;
+      remainingAmount: string;
+      obligations: Array<{ dueDate: string; expectedAmount: string; status: string }>;
+    };
+    expect(cashCreated.paymentCondition).toBe('cash');
+    expect(cashCreated.creditDueDate).toBeNull();
+    expect(cashCreated.installmentCount).toBe(1);
+    expect(cashCreated.paymentStatus).toBe('pending');
+    expect(cashCreated.paidAmount).toBe('0.00');
+    expect(cashCreated.remainingAmount).toBe('150.00');
+    expect(cashCreated.obligations).toHaveLength(1);
+    expect(cashCreated.obligations[0]?.dueDate).toBe(cashCreated.issueDate);
+    expect(cashCreated.obligations[0]?.status).toBe('pending');
+
+    // Credit validation rejections: unidentified customer, dueDate < issueDate, sum mismatch, unidentified boleta >= 700
+    const [yy, mm, dd] = cashCreated.issueDate.split('-').map(Number);
+    const yesterdayIso = new Date(Date.UTC(yy ?? 2026, (mm ?? 1) - 1, (dd ?? 1) - 1))
+      .toISOString()
+      .slice(0, 10);
+    const plus15Iso = new Date(Date.UTC(yy ?? 2026, (mm ?? 1) - 1, (dd ?? 1) + 15))
+      .toISOString()
+      .slice(0, 10);
+    const plus30Iso = new Date(Date.UTC(yy ?? 2026, (mm ?? 1) - 1, (dd ?? 1) + 30))
+      .toISOString()
+      .slice(0, 10);
+
+    const creditUnidRes = await fetch(`${baseUrl}/api/v1/sales`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenSellerA}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        origin: 'this_system',
+        voucherType: '03',
+        counterpartyId: sinIdentificar.id,
+        currency: 'PEN',
+        amount: '200.00',
+        includesIgv: true,
+        paymentCondition: 'credit',
+        creditDueDate: plus30Iso,
+        installmentCount: 2,
+      }),
+    });
+    expect(creditUnidRes.status).toBe(400);
+
+    const creditPastDueRes = await fetch(`${baseUrl}/api/v1/sales`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenSellerA}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        origin: 'this_system',
+        voucherType: '03',
+        counterpartyId: custDni.id,
+        currency: 'PEN',
+        amount: '200.00',
+        includesIgv: true,
+        paymentCondition: 'credit',
+        creditDueDate: yesterdayIso,
+        installmentCount: 2,
+      }),
+    });
+    expect(creditPastDueRes.status).toBe(400);
+
+    const creditMismatchRes = await fetch(`${baseUrl}/api/v1/sales`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenSellerA}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        origin: 'this_system',
+        voucherType: '03',
+        counterpartyId: custDni.id,
+        currency: 'PEN',
+        amount: '200.00',
+        includesIgv: true,
+        paymentCondition: 'credit',
+        creditDueDate: plus30Iso,
+        installmentCount: 2,
+        installments: [
+          { dueDate: cashCreated.issueDate, amount: '100.00' },
+          { dueDate: plus30Iso, amount: '90.00' },
+        ],
+      }),
+    });
+    expect(creditMismatchRes.status).toBe(400);
+
+    const boletaHighUnidRes = await fetch(`${baseUrl}/api/v1/sales`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenSellerA}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        origin: 'this_system',
+        voucherType: '03',
+        counterpartyId: sinIdentificar.id,
+        currency: 'PEN',
+        amount: '750.00',
+        includesIgv: true,
+        paymentCondition: 'cash',
+      }),
+    });
+    expect(boletaHighUnidRes.status).toBe(400);
+
+    // Auto-distributed 3-installment credit sale up to creditDueDate
+    const autoCreditRes = await fetch(`${baseUrl}/api/v1/sales`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenSellerA}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        origin: 'this_system',
+        voucherType: '03',
+        counterpartyId: custDni.id,
+        currency: 'PEN',
+        amount: '300.00',
+        includesIgv: true,
+        paymentCondition: 'credit',
+        creditDueDate: plus30Iso,
+        installmentCount: 3,
+      }),
+    });
+    expect(autoCreditRes.status).toBe(201);
+    const autoCredit = (await autoCreditRes.json()) as {
+      id: string;
+      paymentCondition: string;
+      creditDueDate: string | null;
+      installmentCount: number;
+      obligations: Array<{ dueDate: string; expectedAmount: string; status: string }>;
+    };
+    expect(autoCredit.paymentCondition).toBe('credit');
+    expect(autoCredit.creditDueDate).toBe(plus30Iso);
+    expect(autoCredit.installmentCount).toBe(3);
+    expect(autoCredit.obligations).toHaveLength(3);
+    expect(autoCredit.obligations[2]?.dueDate).toBe(plus30Iso);
+
+    // Custom editable installments sum to total
+    const customCreditRes = await fetch(`${baseUrl}/api/v1/sales`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenSellerA}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        origin: 'this_system',
+        voucherType: '03',
+        counterpartyId: custDni.id,
+        currency: 'PEN',
+        amount: '250.00',
+        includesIgv: true,
+        paymentCondition: 'credit',
+        creditDueDate: plus30Iso,
+        installmentCount: 2,
+        installments: [
+          { dueDate: plus15Iso, amount: '50.00' },
+          { dueDate: plus30Iso, amount: '200.00' },
+        ],
+      }),
+    });
+    expect(customCreditRes.status).toBe(201);
+    const customCredit = (await customCreditRes.json()) as {
+      id: string;
+      obligations: Array<{ dueDate: string; expectedAmount: string }>;
+    };
+    expect(customCredit.obligations.map((o) => o.expectedAmount)).toEqual(['50.00', '200.00']);
+
+    // Filter sales by paymentCondition and paymentStatus
+    const filterCreditRes = await fetch(
+      `${baseUrl}/api/v1/sales?paymentCondition=credit&paymentStatus=pending`,
+      { headers: { Authorization: `Bearer ${tokenAdminA}` } },
+    );
+    expect(filterCreditRes.status).toBe(200);
+    const filterCredit = (await filterCreditRes.json()) as {
+      items: Array<{ id: string; paymentCondition: string; paymentStatus: string }>;
+    };
+    expect(filterCredit.items.length).toBeGreaterThanOrEqual(2);
+    expect(
+      filterCredit.items.every(
+        (s) => s.paymentCondition === 'credit' && s.paymentStatus === 'pending',
+      ),
+    ).toBe(true);
+    expect(filterCredit.items.some((s) => s.id === autoCredit.id)).toBe(true);
+    expect(filterCredit.items.some((s) => s.id === cashCreated.id)).toBe(false);
+
     // 7. RLS isolation in Org B + DB CHECK constraints & no DELETE for app_user
     const orgBList = (await (
       await fetch(`${baseUrl}/api/v1/sales`, {

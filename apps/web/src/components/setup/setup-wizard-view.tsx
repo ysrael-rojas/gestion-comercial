@@ -87,7 +87,7 @@ export function SetupWizardView({ me }: { me: MeResponse }) {
 
         <div className="flex flex-wrap gap-3">
           <Link
-            href="/cobrar"
+            href="/ventas/nueva"
             data-testid="wizard-go-to-collect"
             className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-base font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
@@ -121,7 +121,7 @@ export function SetupWizardView({ me }: { me: MeResponse }) {
 
         <div className="flex flex-wrap gap-3">
           <Link
-            href="/cobrar"
+            href="/ventas/nueva"
             className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-xs hover:bg-primary/90"
           >
             <span>{copy.goToCollectButton}</span>

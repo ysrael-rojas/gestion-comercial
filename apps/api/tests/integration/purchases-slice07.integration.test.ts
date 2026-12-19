@@ -11,7 +11,7 @@ import {
   taxRates,
   withOrganization,
 } from '@gestion-comercial/db';
-import { computeRucCheckDigit } from '@gestion-comercial/domain';
+import { businessDate, computeRucCheckDigit } from '@gestion-comercial/domain';
 import type { INestApplication } from '@nestjs/common';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { eq } from 'drizzle-orm';
@@ -206,13 +206,11 @@ describe('Slice 07 integration: Compras + series libres por proveedor + duplicad
     });
     expect(supOrgBRes.status).toBe(201);
 
-    // 3. Create F001-45 for Supplier A (S/ 236.00, isCreditFiscal=true) with immediate bank payment (direction='out')
-    const key1 = 'idem-slice07-pur-1';
+    // 3. Create F001-45 for Supplier A (S/ 236.00, isCreditFiscal=true) as Cash (pending), ignoring supplier.paymentTermsDays
     const create1Res = await fetch(`${baseUrl}/api/v1/purchases`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${tokenAdminA}`,
-        'Idempotency-Key': key1,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
@@ -223,11 +221,7 @@ describe('Slice 07 integration: Compras + series libres por proveedor + duplicad
         amount: '236.00',
         includesIgv: true,
         isCreditFiscal: true,
-        payment: {
-          method: '003',
-          accountId: bankAccA.id,
-          referenceNumber: 'OP-99881',
-        },
+        paymentCondition: 'cash',
       }),
     });
     expect(create1Res.status).toBe(201);
@@ -235,17 +229,17 @@ describe('Slice 07 integration: Compras + series libres por proveedor + duplicad
       purchase: {
         id: string;
         voucherNumber: string;
+        issueDate: string;
         subtotal: string;
         igvAmount: string;
         igvRate: string;
         total: string;
         isCreditFiscal: boolean;
+        paymentCondition: string;
         paymentStatus: string;
         paidAmount: string;
       };
-      obligation: { kind: string; status: string; expectedAmount: string };
-      payment: { id: string; direction: string; kind: string; amount: string; purchaseId: string };
-      ledgerEntry: { id: string; direction: string; amount: string; accountId: string };
+      obligations: Array<{ kind: string; status: string; dueDate: string; expectedAmount: string }>;
       warnings: Array<{ code: string; message: string }>;
     };
 
@@ -255,44 +249,61 @@ describe('Slice 07 integration: Compras + series libres por proveedor + duplicad
     expect(created1.purchase.igvRate).toBe('0.1800');
     expect(created1.purchase.total).toBe('236.00');
     expect(created1.purchase.isCreditFiscal).toBe(true);
-    expect(created1.purchase.paymentStatus).toBe('paid');
-    expect(created1.obligation.kind).toBe('payable');
-    expect(created1.obligation.status).toBe('settled');
-    expect(created1.payment.direction).toBe('out');
-    expect(created1.payment.kind).toBe('purchase');
-    expect(created1.payment.purchaseId).toBe(created1.purchase.id);
-    expect(created1.ledgerEntry.direction).toBe('out');
-    expect(created1.ledgerEntry.accountId).toBe(bankAccA.id);
-    expect(created1.ledgerEntry.amount).toBe('236.00');
+    expect(created1.purchase.paymentCondition).toBe('cash');
+    expect(created1.purchase.paymentStatus).toBe('pending');
+    expect(created1.obligations).toHaveLength(1);
+    expect(created1.obligations[0]?.kind).toBe('payable');
+    expect(created1.obligations[0]?.status).toBe('pending');
+    // Supplier A has paymentTermsDays: 15, which is ignored: cash dueDate equals issueDate
+    expect(created1.obligations[0]?.dueDate).toBe(created1.purchase.issueDate);
 
-    // Replay with same Idempotency-Key returns exact same payment/purchase without duplicating
-    const replayRes = await fetch(`${baseUrl}/api/v1/purchases`, {
+    // Explicitly pay F001-45 via button endpoint /pay + idempotent replay
+    const key1 = 'idem-slice07-pur-1';
+    const pay1Body = {
+      method: '003',
+      accountId: bankAccA.id,
+      referenceNumber: 'OP-99881',
+    };
+    const pay1Res = await fetch(`${baseUrl}/api/v1/purchases/${created1.purchase.id}/pay`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${tokenAdminA}`,
         'Idempotency-Key': key1,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        supplierId: supplierA.id,
-        voucherType: '01',
-        series: 'F001',
-        correlativo: 45,
-        amount: '236.00',
-        includesIgv: true,
-        isCreditFiscal: true,
-        payment: {
-          method: '003',
-          accountId: bankAccA.id,
-          referenceNumber: 'OP-99881',
-        },
-      }),
+      body: JSON.stringify(pay1Body),
+    });
+    expect(pay1Res.status).toBe(201);
+    const paid1 = (await pay1Res.json()) as {
+      purchase: { id: string; paymentStatus: string; paidAmount: string };
+      obligation: { status: string };
+      payment: { id: string; direction: string; kind: string; purchaseId: string };
+      ledgerEntry: { id: string; direction: string; amount: string; accountId: string };
+    };
+    expect(paid1.purchase.paymentStatus).toBe('paid');
+    expect(paid1.obligation.status).toBe('settled');
+    expect(paid1.payment.direction).toBe('out');
+    expect(paid1.payment.kind).toBe('purchase');
+    expect(paid1.payment.purchaseId).toBe(created1.purchase.id);
+    expect(paid1.ledgerEntry.direction).toBe('out');
+    expect(paid1.ledgerEntry.accountId).toBe(bankAccA.id);
+    expect(paid1.ledgerEntry.amount).toBe('236.00');
+
+    // Replay with same Idempotency-Key returns exact same payment/ledgerEntry without duplicating
+    const replayRes = await fetch(`${baseUrl}/api/v1/purchases/${created1.purchase.id}/pay`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminA}`,
+        'Idempotency-Key': key1,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(pay1Body),
     });
     expect(replayRes.status).toBe(201);
-    const replayed = (await replayRes.json()) as typeof created1;
+    const replayed = (await replayRes.json()) as typeof paid1;
     expect(replayed.purchase.id).toBe(created1.purchase.id);
-    expect(replayed.payment.id).toBe(created1.payment.id);
-    expect(replayed.ledgerEntry.id).toBe(created1.ledgerEntry.id);
+    expect(replayed.payment.id).toBe(paid1.payment.id);
+    expect(replayed.ledgerEntry.id).toBe(paid1.ledgerEntry.id);
 
     // Verify Bank balance discounted from 5000.00 to 4764.00
     const accAfter1Res = await fetch(`${baseUrl}/api/v1/accounts`, {
@@ -417,7 +428,6 @@ describe('Slice 07 integration: Compras + series libres por proveedor + duplicad
       method: 'POST',
       headers: {
         Authorization: `Bearer ${tokenCashierA}`,
-        'Idempotency-Key': 'idem-cashier-free-series',
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
@@ -428,13 +438,27 @@ describe('Slice 07 integration: Compras + series libres por proveedor + duplicad
         amount: '118.00',
         includesIgv: true,
         isCreditFiscal: true,
-        payment: {
-          method: '008',
-          accountId: cashAccA.id,
-        },
       }),
     });
     expect(freeSeriesRes.status).toBe(201);
+    const freeSeries = (await freeSeriesRes.json()) as { purchase: { id: string } };
+
+    const freeSeriesPayRes = await fetch(
+      `${baseUrl}/api/v1/purchases/${freeSeries.purchase.id}/pay`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${tokenCashierA}`,
+          'Idempotency-Key': 'idem-cashier-free-series',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          method: '008',
+          accountId: cashAccA.id,
+        }),
+      },
+    );
+    expect(freeSeriesPayRes.status).toBe(201);
 
     // 8. Banking law enforcement on outgoing payment (>= S/ 2,000 blocks cash 008, allows bank transfer 003)
     const highPurchaseRes = await fetch(`${baseUrl}/api/v1/purchases`, {
@@ -517,6 +541,82 @@ describe('Slice 07 integration: Compras + series libres por proveedor + duplicad
       items: Array<{ id: string; balance: string }>;
     };
     expect(accAfterVoid.items.find((a) => a.id === bankAccA.id)?.balance).toBe('4764.00');
+
+    // 9b. Credit purchase (2 installments + creditDueDate) + FIFO partial payment across cuotas
+    const todayLima = businessDate();
+    const [yy, mm, dd] = todayLima.split('-').map(Number);
+    const duePlus10 = new Date(Date.UTC(yy ?? 2026, (mm ?? 1) - 1, (dd ?? 1) + 10))
+      .toISOString()
+      .slice(0, 10);
+    const creditPurchaseRes = await fetch(`${baseUrl}/api/v1/purchases`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminA}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        supplierId: supplierB.id,
+        voucherType: '01',
+        series: 'F001',
+        correlativo: 90,
+        issueDate: todayLima,
+        amount: '200.00',
+        includesIgv: true,
+        isCreditFiscal: true,
+        paymentCondition: 'credit',
+        creditDueDate: duePlus10,
+        installmentCount: 2,
+      }),
+    });
+    expect(creditPurchaseRes.status).toBe(201);
+    const creditPur = (await creditPurchaseRes.json()) as {
+      purchase: {
+        id: string;
+        paymentCondition: string;
+        creditDueDate: string | null;
+        installmentCount: number;
+      };
+      obligations: Array<{ dueDate: string; expectedAmount: string }>;
+    };
+    expect(creditPur.purchase.paymentCondition).toBe('credit');
+    expect(creditPur.purchase.creditDueDate).toBe(duePlus10);
+    expect(creditPur.purchase.installmentCount).toBe(2);
+    expect(creditPur.obligations).toHaveLength(2);
+    expect(creditPur.obligations[1]?.dueDate).toBe(duePlus10);
+
+    const fifoPurPayRes = await fetch(`${baseUrl}/api/v1/purchases/${creditPur.purchase.id}/pay`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminA}`,
+        'Idempotency-Key': 'idem-credit-pur-fifo-150',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        method: '008',
+        accountId: cashAccA.id,
+        amount: '150.00',
+      }),
+    });
+    expect(fifoPurPayRes.status).toBe(201);
+
+    const creditDetailRes = await fetch(`${baseUrl}/api/v1/purchases/${creditPur.purchase.id}`, {
+      headers: { Authorization: `Bearer ${tokenAdminA}` },
+    });
+    expect(creditDetailRes.status).toBe(200);
+    const creditDetail = (await creditDetailRes.json()) as {
+      paymentStatus: string;
+      paidAmount: string;
+      remainingAmount: string;
+      obligations: Array<{ status: string; settledAmount: string; remainingAmount: string }>;
+    };
+    expect(creditDetail.paymentStatus).toBe('partial');
+    expect(creditDetail.paidAmount).toBe('150.00');
+    expect(creditDetail.remainingAmount).toBe('50.00');
+    expect(creditDetail.obligations[0]?.status).toBe('settled');
+    expect(creditDetail.obligations[0]?.settledAmount).toBe('100.00');
+    expect(creditDetail.obligations[1]?.status).toBe('partial');
+    expect(creditDetail.obligations[1]?.settledAmount).toBe('50.00');
+    expect(creditDetail.obligations[1]?.remainingAmount).toBe('50.00');
 
     // 10. CASL enforcement:
     // Seller denied everywhere in purchases and outgoing payments

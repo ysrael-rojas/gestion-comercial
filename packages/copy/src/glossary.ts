@@ -106,6 +106,11 @@ export const PAYMENT_STATUS_LABELS = {
   reversed: 'Revertido',
 } as const;
 
+export const PAYMENT_RECEIPT_STATUS_LABELS = {
+  issued: 'Emitido',
+  voided: 'Anulado',
+} as const;
+
 export const SELLER_PAYMENT_STATUS_LABELS = {
   paid: 'Cobrada',
   partial: 'Parcial',
@@ -118,7 +123,21 @@ export const PURCHASE_PAYMENT_STATUS_LABELS = {
   paid: 'Pagada',
   partial: 'Parcial',
   pending: 'Por pagar',
+  overdue: 'Vencida',
   voided: 'Anulada',
+} as const;
+
+export const PAYMENT_CONDITION_LABELS = {
+  cash: 'Contado',
+  credit: 'Crédito',
+} as const;
+
+export const SALE_PAYMENT_STATUS_LABELS = {
+  paid: 'Pagado',
+  partial: 'Parcial',
+  pending: 'Pendiente',
+  overdue: 'Vencido',
+  voided: 'Anulado',
 } as const;
 
 export const OUTGOING_PAYMENT_STATUS_LABELS = {
@@ -195,7 +214,6 @@ export const UI_COPY = {
   nav: {
     dashboard: 'Resumen del día',
     home: 'Inicio',
-    collect: 'Cobrar',
     receivables: 'Por cobrar',
     payables: 'Por pagar',
     sales: 'Ventas',
@@ -251,19 +269,16 @@ export const UI_COPY = {
     customersCardButton: 'Ir a Clientes',
     suppliersCardTitle: 'Proveedores',
     suppliersCardDescription:
-      'Lleva el directorio de tus proveedores, sus documentos y sus días de crédito.',
+      'Lleva el directorio de tus proveedores y valida su RUC o DNI en un paso.',
     suppliersCardButton: 'Ir a Proveedores',
     salesCardTitle: 'Ventas',
     salesCardDescription:
-      'Registra tus ventas ingresando solo el total o carga comprobantes históricos.',
+      'Emite comprobantes al contado o al crédito, controla cuotas y registra cada pago.',
     salesCardButton: 'Ir a Ventas',
     purchasesCardTitle: 'Compras',
     purchasesCardDescription:
-      'Carga facturas o boletas de tus proveedores, evita duplicados y registra el pago.',
+      'Carga facturas o boletas de tus proveedores al contado o crédito y registra cada pago.',
     purchasesCardButton: 'Ir a Compras',
-    collectCardTitle: 'Cobrar una venta',
-    collectCardDescription: 'Cobra rápido en 3 toques con Yape, efectivo, Plin, tarjeta o banco.',
-    collectCardButton: 'Cobrar ahora',
     cashCardTitle: 'Abrir o cerrar caja',
     cashCardDescription: 'Abre la caja del día, cuenta billetes y monedas y cierra sin errores.',
     cashCardButton: 'Ir a Caja',
@@ -525,7 +540,7 @@ export const UI_COPY = {
   },
   suppliers: {
     title: 'Proveedores',
-    subtitle: 'Administra a tus proveedores, su documento tributario y sus plazos de pago.',
+    subtitle: 'Administra a tus proveedores y su documento tributario.',
     newTitle: 'Registrar proveedor',
     listTitle: 'Directorio de proveedores',
     readOnlyBanner:
@@ -533,7 +548,7 @@ export const UI_COPY = {
     searchPlaceholder: 'Busca por nombre, razón social, RUC o DNI',
     emptyTitle: 'Todavía no registraste ningún proveedor',
     emptyDescription:
-      'Agrega tu primer proveedor para tener sus datos y plazo de pago listos en tus compras.',
+      'Agrega tu primer proveedor para tener sus datos listos al registrar tus compras.',
     emptyAction: 'Registrar mi primer proveedor',
     noResultsPrefix: 'Ningún proveedor coincide con',
     alsoOtherRoleLabel: 'Marcar también como cliente',
@@ -662,9 +677,20 @@ export const UI_COPY = {
     registeredByLabel: 'Registrado por',
     unidentifiedBoletaHintPrefix: 'Para boletas desde S/',
     unidentifiedBoletaHintSuffix: 'elige un cliente con DNI o RUC identificado.',
+    paymentConditionLabel: 'Condición de pago',
+    allConditionsOption: 'Contado y crédito',
+    paymentStatusFilterLabel: 'Estado de pago',
+    allPaymentStatusesOption: 'Todos los pagos',
+    creditDueDateLabel: 'Fecha límite de pago',
+    installmentsCountLabel: 'Número de cuotas',
+    scheduleTitle: 'Cronograma de cuotas',
+    cashEmitNotice:
+      'El comprobante se emitirá pendiente y el pago se registrará con el botón Registrar pago.',
+    creditRequiresIdentifiedCustomer:
+      'Para emitir un comprobante al crédito debes seleccionar un cliente identificado con DNI, RUC, carné o pasaporte.',
   },
   sellerHome: {
-    collectButton: 'Cobrar',
+    collectButton: 'Nueva venta',
     todayCollectedLabel: 'Hoy cobré',
     updatedAtPrefix: 'actualizado',
     todaySalesTitle: 'Mis ventas de hoy',
@@ -740,14 +766,14 @@ export const UI_COPY = {
     savingButton: 'Guardando...',
     saveSuccess: 'Listo, guardamos el orden y las formas de pago.',
     deferredNotice:
-      'Fiado aparece automáticamente en Cobrar cuando seleccionas un cliente identificado.',
+      'La condición de crédito en cuotas se elige directamente al emitir cada comprobante.',
     compatibleAccountPrefix: 'Cuenta destino:',
     noCompatibleAccountWarning: 'Sin cuenta compatible activa en Cajas y bancos.',
   },
   salePayments: {
     sectionTitle: 'Cobros registrados',
     empty: 'Esta venta aún no tiene cobros registrados.',
-    collectRemainingButton: 'Registrar cobro',
+    collectRemainingButton: 'Registrar pago',
     pendingBalanceLabel: 'Pendiente por cobrar',
     settledTotalLabel: 'Total cobrado',
     referencePrefix: 'Op.',
@@ -943,6 +969,15 @@ export const UI_COPY = {
     voidingButton: 'Anulando...',
     voidSuccess: 'Listo, anulamos la compra.',
     registeredByPrefix: 'Registrado por',
+    paymentConditionLabel: 'Condición de pago',
+    allConditionsOption: 'Contado y crédito',
+    paymentStatusFilterLabel: 'Estado de pago',
+    allPaymentStatusesOption: 'Todos los pagos',
+    creditDueDateLabel: 'Fecha límite de pago',
+    installmentsCountLabel: 'Número de cuotas',
+    scheduleTitle: 'Cronograma de cuotas',
+    cashEmitNotice:
+      'El comprobante se emitirá pendiente y el pago se registrará con el botón Registrar pago.',
   },
   dashboard: {
     title: 'Resumen del día',
@@ -1187,11 +1222,11 @@ export const UI_COPY = {
     completeTitle: '✓ Listo.',
     completeSubtitle:
       'Tu negocio ya quedó configurado con caja, comprobantes y formas de pago listos para operar.',
-    goToCollectButton: 'Ir a cobrar',
+    goToCollectButton: 'Registrar primera venta',
     goToConfigButton: 'Ir a Configuración',
     alreadyCompleteTitle: 'Tu negocio ya está configurado',
     alreadyCompleteDescription:
-      'Puedes empezar a cobrar de inmediato o ajustar cualquier dato cuando lo necesites desde Configuración.',
+      'Puedes empezar a emitir comprobantes y registrar pagos desde Ventas o ajustar cualquier dato en Configuración.',
     waitingTitle: 'Tu negocio todavía se está configurando',
     waitingDescription:
       'El Administrador debe completar el asistente inicial (empresa, caja, comprobantes y formas de pago) antes de empezar a operar.',
@@ -1232,5 +1267,70 @@ export const UI_COPY = {
           'Agrega a tu vendedor, cajero o contador con su perfil, o hazlo más adelante en Configuración.',
       },
     },
+  },
+  paymentReceipt: {
+    title: 'Recibo de pago',
+    voidedBadge: 'ANULADO',
+    printThermalButton: 'Imprimir ticket 80mm',
+    downloadPdfButton: 'Descargar PDF',
+    viewReceiptButton: 'Ver recibo',
+    closeButton: 'Cerrar',
+    receiptNumberLabel: 'Recibo N.°',
+    paymentDateLabel: 'Fecha de pago',
+    voucherLabel: 'Documento',
+    customerLabel: 'Cliente',
+    supplierLabel: 'Proveedor',
+    methodsSectionTitle: 'Detalle del pago',
+    allocationsSectionTitle: 'Aplicado a',
+    totalPaidLabel: 'Total pagado',
+    cashTenderedLabel: 'Efectivo recibido',
+    cashChangeLabel: 'Vuelto',
+    remainingAfterLabel: 'Saldo pendiente luego del pago',
+    recordedByLabel: 'Registrado por',
+    noteLabel: 'Nota',
+    footerDisclaimer: 'Documento interno de control de pagos. No es comprobante tributario.',
+  },
+  recordPayment: {
+    saleTitle: 'Registrar pago',
+    purchaseTitle: 'Registrar pago',
+    obligationSaleTitle: 'Registrar abono de cuota',
+    obligationPurchaseTitle: 'Registrar abono a proveedor',
+    paymentDateLabel: 'Fecha de pago',
+    cashTenderedLabel: 'Efectivo recibido',
+    cashChangeLabel: 'Vuelto',
+    fifoPreviewTitle: 'Distribución automática en cuotas',
+    addPartButton: 'Dividir en otro medio',
+    removePartButton: 'Quitar',
+    sumLabel: 'Total a registrar',
+    submitButton: 'Confirmar pago',
+    submittingButton: 'Guardando pago...',
+  },
+  batchPayment: {
+    openReceivableButton: 'Cobrar varios comprobantes',
+    openPayableButton: 'Pagar varios comprobantes',
+    receivableTitle: 'Cobrar varios comprobantes',
+    payableTitle: 'Pagar varios comprobantes',
+    receivableDescription:
+      'Elige un cliente y reparte un solo cobro entre sus comprobantes o cuotas pendientes.',
+    payableDescription:
+      'Elige un proveedor y reparte un solo pago entre sus comprobantes o cuotas pendientes.',
+    counterpartyCustomerLabel: 'Cliente con saldo pendiente',
+    counterpartySupplierLabel: 'Proveedor con saldo pendiente',
+    noPendingCounterparties: 'No hay comprobantes pendientes para agrupar en este momento.',
+    currencyLabel: 'Moneda',
+    modeLabel: '¿Cómo repartir el monto?',
+    modeFifoLabel: 'Automático (por vencimiento)',
+    modeManualLabel: 'Manual por comprobante',
+    pendingItemsTitle: 'Comprobantes y cuotas pendientes',
+    selectAllButton: 'Marcar todos',
+    clearSelectionButton: 'Limpiar',
+    willApplyPrefix: 'Aplicará',
+    manualAmountLabel: 'Monto a abonar',
+    selectedPendingTotalLabel: 'Total pendiente seleccionado',
+    receivableSuccess: 'Listo, registramos el cobro multi-comprobante.',
+    payableSuccess: 'Listo, registramos el pago multi-comprobante.',
+    multiVoucherLabelPrefix: 'Varios comprobantes',
+    reverseMultiVoucherWarning:
+      'Este pago cubre varios comprobantes o cuotas. Al revertirlo se anulará el recibo y volverán a quedar pendientes todos los abonos de ese pago.',
   },
 } as const;

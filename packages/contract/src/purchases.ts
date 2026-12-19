@@ -1,4 +1,5 @@
 import {
+  assertInstallmentsSumEqualsTotal,
   DOCUMENT_ORIGINS,
   DOCUMENT_STATUSES,
   MAX_CORRELATIVO,
@@ -11,21 +12,30 @@ import { CurrencySchema, LedgerEntrySchema, PositiveMoneyStringSchema } from './
 import { MoneyStringSchema } from './common.js';
 import { IsoDateSchema, VoucherTypeSchema } from './config.js';
 import { InstallmentInputSchema } from './obligations.js';
+import { PaymentReceiptSchema } from './payment-receipts.js';
 import {
   PaymentAllocationSchema,
   PaymentMethodSchema,
   PaymentObligationSchema,
+  PaymentPartInputSchema,
   PaymentSchema,
 } from './payments.js';
 import {
   DocumentOriginSchema,
   DocumentStatusSchema,
   ExchangeRateStringSchema,
+  PaymentConditionSchema,
   SaleCounterpartySummarySchema,
   SunatStatusSchema,
 } from './sales.js';
 
-export const PurchasePaymentStatusSchema = z.enum(['paid', 'partial', 'pending', 'voided']);
+export const PurchasePaymentStatusSchema = z.enum([
+  'paid',
+  'partial',
+  'pending',
+  'overdue',
+  'voided',
+]);
 
 export const PurchaseSeriesCodeSchema = z
   .string()
@@ -84,6 +94,9 @@ export const PurchaseSchema = z.object({
   otherTaxesAmount: z.string(),
   total: z.string(),
   totalPen: z.string(),
+  paymentCondition: PaymentConditionSchema,
+  creditDueDate: IsoDateSchema.nullable(),
+  installmentCount: z.number().int(),
   isCreditFiscal: z.boolean(),
   status: DocumentStatusSchema,
   notes: z.string().nullable(),
@@ -101,6 +114,7 @@ export const PurchaseSchema = z.object({
 
 export const PurchaseDetailSchema = PurchaseSchema.extend({
   obligation: PaymentObligationSchema.nullable(),
+  obligations: z.array(PaymentObligationSchema),
   payments: z.array(PaymentSchema),
 });
 
@@ -156,25 +170,6 @@ export const CheckPurchaseNumberResponseSchema = z.object({
   warnings: z.array(PurchaseNumberWarningSchema),
 });
 
-export const PurchaseImmediatePaymentInputSchema = z
-  .object({
-    method: PaymentMethodSchema,
-    amount: PositiveMoneyStringSchema.optional(),
-    referenceNumber: OptionalTrimmedText,
-    accountId: z.string().uuid().optional(),
-    paymentDate: IsoDateSchema.optional(),
-    note: OptionalTrimmedText,
-  })
-  .superRefine((data, ctx) => {
-    if (data.method === '013') {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['method'],
-        message: 'El pago en cuotas a proveedores estará disponible en una próxima actualización.',
-      });
-    }
-  });
-
 export const CreatePurchaseBodySchema = z
   .object({
     supplierId: z.string().uuid('Selecciona un proveedor.'),
@@ -191,9 +186,11 @@ export const CreatePurchaseBodySchema = z
     amount: MoneyStringSchema,
     includesIgv: z.boolean().default(true),
     isCreditFiscal: z.boolean().default(false),
+    paymentCondition: PaymentConditionSchema.default('cash'),
+    creditDueDate: IsoDateSchema.optional().nullable(),
+    installmentCount: z.coerce.number().int().min(1).max(60).optional(),
     sunatStatus: SunatStatusSchema.optional(),
     notes: OptionalTrimmedNotesSchema,
-    payment: PurchaseImmediatePaymentInputSchema.nullable().optional(),
     installments: z
       .array(InstallmentInputSchema)
       .min(1, 'Agrega al menos una cuota.')
@@ -226,39 +223,121 @@ export const CreatePurchaseBodySchema = z
       });
     }
 
-    if (data.payment && data.installments) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['installments'],
-        message: 'No puedes registrar un pago inmediato y cuotas a la vez.',
-      });
+    if (data.paymentCondition === 'cash') {
+      if (data.creditDueDate) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['creditDueDate'],
+          message: 'Las compras al contado no usan fecha límite de crédito.',
+        });
+      }
+      if (data.installmentCount !== undefined && data.installmentCount !== 1) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['installmentCount'],
+          message: 'Las compras al contado no se dividen en cuotas.',
+        });
+      }
+      if (data.installments && data.installments.length > 1) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['installments'],
+          message: 'Las compras al contado no se dividen en cuotas.',
+        });
+      }
+    } else {
+      if (!data.creditDueDate) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['creditDueDate'],
+          message: 'Ingresa la fecha límite de pago para compras al crédito.',
+        });
+      } else if (data.issueDate && data.creditDueDate < data.issueDate) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['creditDueDate'],
+          message: 'La fecha límite de pago no puede ser anterior a la fecha de emisión.',
+        });
+      }
+
+      if (data.installments) {
+        if (
+          data.installmentCount !== undefined &&
+          data.installments.length !== data.installmentCount
+        ) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['installments'],
+            message: 'La cantidad de cuotas no coincide con el número indicado.',
+          });
+        }
+        for (let i = 0; i < data.installments.length; i += 1) {
+          const item = data.installments[i];
+          if (!item) continue;
+          if (data.issueDate && item.dueDate < data.issueDate) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: ['installments', i, 'dueDate'],
+              message: 'La cuota no puede vencer antes de la fecha de emisión.',
+            });
+          }
+          if (data.creditDueDate && item.dueDate > data.creditDueDate) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: ['installments', i, 'dueDate'],
+              message: 'La cuota no puede vencer después de la fecha límite de pago.',
+            });
+          }
+        }
+        if (data.includesIgv) {
+          try {
+            const normalized = Money.fromString(data.amount).toFixed();
+            assertInstallmentsSumEqualsTotal(normalized, data.installments);
+          } catch (error) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: ['installments'],
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'La suma de las cuotas debe coincidir con el total.',
+            });
+          }
+        }
+      }
     }
   });
 
 export const CreatePurchaseResponseSchema = z.object({
   purchase: PurchaseSchema,
-  obligation: PaymentObligationSchema,
-  payment: PaymentSchema.nullable(),
-  allocation: PaymentAllocationSchema.nullable(),
-  ledgerEntry: LedgerEntrySchema.nullable(),
+  obligations: z.array(PaymentObligationSchema),
   warnings: z.array(PurchaseNumberWarningSchema),
 });
 
 export const PayPurchaseBodySchema = z
   .object({
-    method: PaymentMethodSchema,
+    method: PaymentMethodSchema.optional(),
     amount: PositiveMoneyStringSchema.optional(),
     referenceNumber: OptionalTrimmedText,
     accountId: z.string().uuid().optional(),
+    parts: z.array(PaymentPartInputSchema).min(1).max(5).optional(),
     paymentDate: IsoDateSchema.optional(),
+    cashTendered: PositiveMoneyStringSchema.optional(),
     note: OptionalTrimmedText,
   })
   .superRefine((data, ctx) => {
+    if ((!data.parts || data.parts.length === 0) && !data.method) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['method'],
+        message: 'Elige una forma de pago o agrega al menos una parte.',
+      });
+    }
     if (data.method === '013') {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['method'],
-        message: 'El pago en cuotas a proveedores estará disponible en una próxima actualización.',
+        message: 'Elige una forma de pago real (Efectivo, Yape, Plin, tarjeta o banco).',
       });
     }
   });
@@ -266,9 +345,11 @@ export const PayPurchaseBodySchema = z
 export const PayPurchaseResponseSchema = z.object({
   purchase: PurchaseSchema,
   payment: PaymentSchema,
+  payments: z.array(PaymentSchema),
   obligation: PaymentObligationSchema,
   allocation: PaymentAllocationSchema,
   ledgerEntry: LedgerEntrySchema,
+  receipt: PaymentReceiptSchema,
 });
 
 export const VoidPurchaseBodySchema = z.object({
@@ -285,6 +366,8 @@ export const ListPurchasesQuerySchema = z.object({
   to: IsoDateSchema.optional(),
   supplierId: z.string().uuid().optional(),
   status: z.enum(DOCUMENT_STATUSES).optional(),
+  paymentCondition: PaymentConditionSchema.optional(),
+  paymentStatus: PurchasePaymentStatusSchema.optional(),
   q: z.string().trim().max(120).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
   cursor: z.string().optional(),
@@ -308,7 +391,6 @@ export type SupplierPurchaseSeriesQuery = z.infer<typeof SupplierPurchaseSeriesQ
 export type SupplierPurchaseSeriesResponse = z.infer<typeof SupplierPurchaseSeriesResponseSchema>;
 export type CheckPurchaseNumberQuery = z.infer<typeof CheckPurchaseNumberQuerySchema>;
 export type CheckPurchaseNumberResponse = z.infer<typeof CheckPurchaseNumberResponseSchema>;
-export type PurchaseImmediatePaymentInput = z.infer<typeof PurchaseImmediatePaymentInputSchema>;
 export type CreatePurchaseBody = z.infer<typeof CreatePurchaseBodySchema>;
 export type CreatePurchaseResponse = z.infer<typeof CreatePurchaseResponseSchema>;
 export type PayPurchaseBody = z.infer<typeof PayPurchaseBodySchema>;

@@ -1,0 +1,25 @@
+#!/bin/sh
+# Hook pre-push generado por skill-workflow
+# Bloquea force-push y eliminacion sobre main/master
+
+zero_sha="0000000000000000000000000000000000000000"
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$remote_ref" in
+    refs/heads/main|refs/heads/master)
+      if [ "$local_sha" = "$zero_sha" ]; then
+        echo "ERROR [skill-workflow]: Prohibido eliminar la rama protegida '$remote_ref'." >&2
+        exit 1
+      fi
+
+      if [ "$remote_sha" != "$zero_sha" ]; then
+        if ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+          echo "ERROR [skill-workflow]: Prohibido ejecutar force-push (no fast-forward) sobre '$remote_ref'." >&2
+          exit 1
+        fi
+      fi
+      ;;
+  esac
+done
+
+exit 0

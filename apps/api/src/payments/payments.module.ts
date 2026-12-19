@@ -1,15 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '../config/config.module.js';
-import {
-  PaymentsController,
-  SalesCollectController,
-  SellerTodayController,
-} from './payments.controller.js';
+import { PaymentReceiptsModule } from '../payment-receipts/payment-receipts.module.js';
+import { PaymentsController, SellerTodayController } from './payments.controller.js';
 import { PaymentsService } from './payments.service.js';
 
 @Module({
-  imports: [ConfigModule],
-  controllers: [SalesCollectController, PaymentsController, SellerTodayController],
+  imports: [ConfigModule, PaymentReceiptsModule],
+  controllers: [PaymentsController, SellerTodayController],
   providers: [PaymentsService],
   exports: [PaymentsService],
 })

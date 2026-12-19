@@ -75,6 +75,17 @@ test.describe('Slice 05 E2E: Formas de pago, pantalla Vendedor, cobro en 3 toque
     await page.getByRole('button', { name: 'Guardar formas de pago' }).click();
     await expect(page.getByText('Listo, guardamos el orden y las formas de pago.')).toBeVisible();
 
+    const custRes = await page.request.post('/api/v1/counterparties', {
+      data: {
+        isCustomer: true,
+        isSupplier: false,
+        documentType: '1',
+        documentNumber: String(41000000 + Number(tag)),
+        legalName: `Luis Torres ${tag}`,
+      },
+    });
+    expect(custRes.status()).toBe(201);
+
     // Sign out Admin and log in as Seller
     await page.getByRole('button', { name: 'Cerrar sesión' }).click();
     await expect(page).toHaveURL(/\/login$/, { timeout: 15_000 });
@@ -103,18 +114,23 @@ test.describe('Slice 05 E2E: Formas de pago, pantalla Vendedor, cobro en 3 toque
       expect(mobileFit.scrollH).toBeLessThanOrEqual(mobileFit.innerH + 1);
     }
 
-    // Demo 3: Cobro en 3 toques (S/ 118.00 en Yape con referencia)
+    // Demo 3: Emitir venta al contado y registrar cobro explícito con botón (S/ 118.00 en Yape con referencia)
     await cobrarCta.click();
-    await expect(page).toHaveURL(/\/cobrar$/);
+    await expect(page).toHaveURL(/\/ventas\/nueva$/);
 
-    const totalInput = page.getByLabel('Total (S/)');
-    await expect(totalInput).toBeFocused();
-    await expect(totalInput).toHaveAttribute('inputmode', 'decimal');
-    await expect(page.getByTestId('collect-customer-summary')).toContainText('Sin identificar');
+    await page.getByLabel('Total', { exact: true }).fill('118');
+    await page.getByPlaceholder('Buscar cliente por nombre, RUC o DNI').fill('Sin identificar');
+    await page.getByRole('button', { name: /Sin identificar/i }).click();
+    await expect(page.getByTestId('cash-condition-notice')).toBeVisible();
+    await page.getByTestId('sale-submit-button').click();
 
-    // Verify order (Yape first) and >= 44x44px buttons
-    const yapeBtn = page.getByTestId('collect-method-yape');
-    const efectivoBtn = page.getByTestId('collect-method-008');
+    await expect(page).toHaveURL(/\/ventas\/[0-9a-f-]+\?created=1$/, { timeout: 15_000 });
+    const createdSaleHref = new URL(page.url()).pathname;
+
+    await page.getByRole('button', { name: 'Registrar pago' }).click();
+
+    const yapeBtn = page.getByTestId('detail-collect-method-yape');
+    const efectivoBtn = page.getByTestId('detail-collect-method-008');
     const yapeBox = await yapeBtn.boundingBox();
     const cashBox = await efectivoBtn.boundingBox();
     expect(yapeBox?.height ?? 0).toBeGreaterThanOrEqual(44);
@@ -122,69 +138,57 @@ test.describe('Slice 05 E2E: Formas de pago, pantalla Vendedor, cobro en 3 toque
     expect(cashBox?.height ?? 0).toBeGreaterThanOrEqual(44);
 
     const firstMethodTestId = await page
-      .locator('[data-testid^="collect-method-"]')
+      .locator('[data-testid^="detail-collect-method-"]')
       .first()
       .getAttribute('data-testid');
-    expect(firstMethodTestId).toBe('collect-method-yape');
+    expect(firstMethodTestId).toBe('detail-collect-method-yape');
 
-    await totalInput.fill('118');
     await yapeBtn.click();
-
-    const refInput = page.getByLabel(/Número de operación/i);
-    await expect(refInput).toBeFocused();
+    const refInput = page.locator('#detail-collect-ref');
+    await expect(refInput).toBeVisible();
     await refInput.fill(`OP-${tag}-118`);
-    await page.getByRole('button', { name: /Confirmar cobro en Yape/i }).click();
+    await page.getByTestId('detail-collect-submit').click();
 
-    await expect(page.getByTestId('collect-success-card')).toBeVisible();
-    await expect(page.getByText(/Listo\. Cobraste S\/ 118\.00 en Yape/)).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Ver boleta' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Nueva venta' })).toBeVisible();
+    await expect(page.getByTestId('payment-receipt-dialog')).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click();
+    await expect(page.getByText('Listo, registramos el cobro.')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('Cobrado', { exact: true })).toBeVisible();
 
-    // Capture created sale URL for later Admin reversal verification
-    const createdSaleHref = await page
-      .getByRole('link', { name: 'Ver boleta' })
-      .getAttribute('href');
-    expect(createdSaleHref).toMatch(/^\/ventas\/[0-9a-f-]+$/);
+    // Demo 4a: Prevención boleta sin identificar (>= S/ 700) y bancarización (>= S/ 2,000)
+    await page.goto('/ventas/nueva');
+    await page.getByLabel('Total', { exact: true }).fill('2500');
+    await page.getByPlaceholder('Buscar cliente por nombre, RUC o DNI').fill('Sin identificar');
+    await page.getByRole('button', { name: /Sin identificar/i }).click();
+    await expect(page.getByText(/700\.00/)).toBeVisible();
 
-    // Desktop keyboard-only Enter flow
-    if (!isMobile) {
-      await page.getByRole('button', { name: 'Nueva venta' }).click();
-      await expect(totalInput).toBeFocused();
-      await page.keyboard.type('45');
-      await page.keyboard.press('Enter');
-      await expect(yapeBtn).toBeFocused();
-      await page.keyboard.press('Enter');
-      await expect(refInput).toBeFocused();
-      await page.keyboard.type(`OP-${tag}-KB`);
-      await page.keyboard.press('Enter');
-      await expect(page.getByText(/Listo\. Cobraste S\/ 45\.00 en Yape/)).toBeVisible();
-    }
+    await page.getByRole('button', { name: 'Cambiar' }).click();
+    await page.getByPlaceholder('Buscar cliente por nombre, RUC o DNI').fill(`Luis Torres ${tag}`);
+    await page.getByRole('button', { name: new RegExp(`Luis Torres ${tag}`) }).click();
+    await page.getByTestId('sale-submit-button').click();
+    await expect(page).toHaveURL(/\/ventas\/[0-9a-f-]+\?created=1$/, { timeout: 15_000 });
 
-    // Demo 4a: Prevención de bancarización en S/ 2,500 + enlace [¿Por qué?] alcanzable por teclado
-    await page.getByRole('button', { name: 'Nueva venta' }).click();
-    await totalInput.fill('2500');
+    await page.getByRole('button', { name: 'Registrar pago' }).click();
+    await expect(page.getByTestId('detail-collect-method-008')).toBeDisabled();
+    await expect(page.getByText(/2,?000\.00/)).toBeVisible();
+    await page.getByRole('button', { name: 'Cancelar' }).click();
 
-    await expect(efectivoBtn).toBeDisabled();
-    await expect(page.getByTestId('banking-law-prevention')).toContainText('S/ 2,000.00');
-    const whyLink = page.getByTestId('banking-law-why-link');
-    await whyLink.focus();
-    await expect(whyLink).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(
-      page.getByRole('heading', { name: '¿Por qué no puedes cobrar en efectivo este monto?' }),
-    ).toBeVisible();
-    await page.getByRole('button', { name: 'Entendido' }).click();
+    // Demo 4b: Simular fallo de red al registrar cobro, preservar Idempotency-Key y reintentar
+    await page.goto('/ventas/nueva');
+    await page.getByLabel('Total', { exact: true }).fill('85');
+    await page.getByPlaceholder('Buscar cliente por nombre, RUC o DNI').fill('Sin identificar');
+    await page.getByRole('button', { name: /Sin identificar/i }).click();
+    await page.getByTestId('sale-submit-button').click();
+    await expect(page).toHaveURL(/\/ventas\/[0-9a-f-]+\?created=1$/, { timeout: 15_000 });
 
-    await expect(page.getByTestId('unidentified-boleta-prevention')).toContainText('S/ 700.00');
-
-    // Demo 4b: Simular fallo de red, preservar entrada + Idempotency-Key y reintentar una sola vez
-    await page.goto('/cobrar');
-    await expect(totalInput).toBeFocused();
-    await totalInput.fill('85');
+    await page.getByRole('button', { name: 'Registrar pago' }).click();
 
     const sentKeys: string[] = [];
     let shouldAbort = true;
-    await page.route('**/api/v1/sales/collect', async (route) => {
+    await page.route('**/api/v1/payments', async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.continue();
+        return;
+      }
       const key = route.request().headers()['idempotency-key'];
       if (key) sentKeys.push(key);
       if (shouldAbort) {
@@ -195,19 +199,18 @@ test.describe('Slice 05 E2E: Formas de pago, pantalla Vendedor, cobro en 3 toque
       await route.continue();
     });
 
-    await yapeBtn.click();
-    await refInput.fill(`OP-${tag}-NET`);
-    await page.getByRole('button', { name: /Confirmar cobro en Yape/i }).click();
+    await page.getByTestId('detail-collect-method-yape').click();
+    await page.locator('#detail-collect-ref').fill(`OP-${tag}-NET`);
+    await page.getByTestId('detail-collect-submit').click();
 
-    await expect(page.getByTestId('collect-network-error')).toContainText(
-      'El pago no se guardó. Puedes reintentar tranquilo: no se va a cobrar dos veces.',
-    );
-    await expect(totalInput).toHaveValue('85');
-    await expect(refInput).toHaveValue(`OP-${tag}-NET`);
+    await expect(page.getByTestId('detail-collect-error')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('#detail-collect-ref')).toHaveValue(`OP-${tag}-NET`);
 
-    await page.getByRole('button', { name: 'Reintentar cobro' }).click();
-    await expect(page.getByText(/Listo\. Cobraste S\/ 85\.00 en Yape/)).toBeVisible();
-    await page.unroute('**/api/v1/sales/collect');
+    await page.getByTestId('detail-collect-submit').click();
+    await expect(page.getByTestId('payment-receipt-dialog')).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click();
+    await expect(page.getByText('Listo, registramos el cobro.')).toBeVisible({ timeout: 15_000 });
+    await page.unroute('**/api/v1/payments');
 
     expect(sentKeys).toHaveLength(2);
     expect(sentKeys[0]).toBe(sentKeys[1]);

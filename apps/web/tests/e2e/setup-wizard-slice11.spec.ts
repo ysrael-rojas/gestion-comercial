@@ -135,7 +135,7 @@ test.describe('Slice 11 E2E: Asistente de primera vez, Usuarios y perfiles, Bloq
     await assertNoHorizontalOverflow(page);
 
     // Attempting operational routes redirects back to /asistente
-    await page.goto('/cobrar');
+    await page.goto('/ventas');
     await expect(page).toHaveURL(/\/asistente$/, { timeout: 15_000 });
     await page.goto('/resumen');
     await expect(page).toHaveURL(/\/asistente$/, { timeout: 15_000 });
@@ -199,7 +199,7 @@ test.describe('Slice 11 E2E: Asistente de primera vez, Usuarios y perfiles, Bloq
     await expect(page.getByTestId('setup-wizard-complete')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('heading', { name: '✓ Listo.' })).toBeVisible();
     await page.getByTestId('wizard-go-to-collect').click();
-    await expect(page).toHaveURL(/\/cobrar$/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/ventas\/nueva$/, { timeout: 15_000 });
 
     // 7. Configuración -> Usuarios y perfiles (6 tabs + role change + audit log)
     await page.goto('/configuracion/usuarios');
@@ -233,10 +233,9 @@ test.describe('Slice 11 E2E: Asistente de primera vez, Usuarios y perfiles, Bloq
     await cashRow.getByRole('button', { name: 'Desactivar' }).click();
     await expect(cashRow.getByText('Inactiva', { exact: true })).toBeVisible();
 
-    await page.goto('/cobrar');
-    await expect(page.getByTestId('collect-missing-setup')).toBeVisible();
-    await expect(page.getByText('Te falta crear tu caja para poder cobrar.')).toBeVisible();
-    await page.getByTestId('missing-cash-box-cta').click();
+    await page.goto('/caja');
+    await expect(page.getByText('Te falta crear una caja física')).toBeVisible();
+    await page.getByTestId('cash-missing-box-cta').click();
     await expect(page).toHaveURL(/\/configuracion\/cuentas$/);
     await page
       .getByTestId('account-row-Caja Principal')
@@ -253,10 +252,18 @@ test.describe('Slice 11 E2E: Asistente de primera vez, Usuarios y perfiles, Bloq
     await expect(page.getByTestId('open-cash-session-card')).toBeVisible({ timeout: 15_000 });
     await assertNoHorizontalOverflow(page);
 
-    await page.goto('/cobrar');
-    await page.locator('#collect-total').fill('50.00');
-    await page.getByTestId('collect-method-008').click();
-    await expect(page.getByTestId('collect-success-card')).toBeVisible({ timeout: 15_000 });
+    await page.goto('/ventas/nueva');
+    await page.getByLabel('Total', { exact: true }).fill('50.00');
+    await page.getByPlaceholder('Buscar cliente por nombre, RUC o DNI').fill('Sin identificar');
+    await page.getByRole('button', { name: /Sin identificar/i }).click();
+    await page.getByTestId('sale-submit-button').click();
+    await expect(page).toHaveURL(/\/ventas\/[0-9a-f-]+\?created=1$/, { timeout: 15_000 });
+    await page.getByRole('button', { name: 'Registrar pago' }).click();
+    await page.getByTestId('detail-collect-method-008').click();
+    await page.getByTestId('detail-collect-submit').click();
+    await expect(page.getByTestId('payment-receipt-dialog')).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click();
+    await expect(page.getByText('Cobrado', { exact: true })).toBeVisible({ timeout: 15_000 });
     await assertNoHorizontalOverflow(page);
 
     await page.goto('/caja');

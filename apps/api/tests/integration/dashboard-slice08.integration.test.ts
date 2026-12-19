@@ -327,6 +327,9 @@ describe('Slice 08 integration: Resumen del día (5 tarjetas, null vs 0.00, feed
       counterpartyId: customerA.id,
       amount: '900.00',
       includesIgv: true,
+      paymentCondition: 'credit',
+      creditDueDate: addDaysIsoDate(today, 14),
+      installmentCount: 1,
     });
 
     // Collect S/ 150.00 on saleToday1 via Yape (so Yape increases 350 -> 500, receivable decreases 500 -> 350)
@@ -347,13 +350,12 @@ describe('Slice 08 integration: Resumen del día (5 tarjetas, null vs 0.00, feed
     });
     expect(collectRes.status).toBe(201);
 
-    // Create Purchase #1 (S/ 240.00 -> pays S/ 40.00 out via Yape so Yape 500 -> 460, dueTomorrow=1)
+    // Create Purchase #1 (S/ 240.00 credit due tomorrow -> pays S/ 40.00 out via Yape so Yape 500 -> 460, dueTomorrow=1)
     // and Purchase #2 (S/ 100.00 -> unpaid, adjusted to yesterday overdue=1)
     const purchase1Res = await fetch(`${baseUrl}/api/v1/purchases`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${tokenAdminA}`,
-        'Idempotency-Key': 'slice08-purchase-1',
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
@@ -364,21 +366,39 @@ describe('Slice 08 integration: Resumen del día (5 tarjetas, null vs 0.00, feed
         amount: '240.00',
         includesIgv: true,
         isCreditFiscal: true,
-        payment: {
+        paymentCondition: 'credit',
+        creditDueDate: tomorrow,
+        installmentCount: 1,
+      }),
+    });
+    expect(purchase1Res.status).toBe(201);
+    const purchase1Json = (await purchase1Res.json()) as {
+      purchase: { id: string };
+    };
+
+    const payPurchase1Res = await fetch(
+      `${baseUrl}/api/v1/purchases/${purchase1Json.purchase.id}/pay`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${tokenAdminA}`,
+          'Idempotency-Key': 'slice08-purchase-1-pay',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
           method: 'yape',
           accountId: yapeAccA.id,
           amount: '40.00',
           referenceNumber: 'YAPE-OUT-1',
-        },
-      }),
-    });
-    expect(purchase1Res.status).toBe(201);
+        }),
+      },
+    );
+    expect(payPurchase1Res.status).toBe(201);
 
     const purchase2Res = await fetch(`${baseUrl}/api/v1/purchases`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${tokenAdminA}`,
-        'Idempotency-Key': 'slice08-purchase-2',
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
@@ -393,7 +413,7 @@ describe('Slice 08 integration: Resumen del día (5 tarjetas, null vs 0.00, feed
     });
     expect(purchase2Res.status).toBe(201);
     const purchase2Json = (await purchase2Res.json()) as {
-      obligation: { id: string };
+      obligations: Array<{ id: string }>;
     };
 
     // Set saleToday2's receivable dueDate to yesterday (overdue), and purchase2's payable dueDate to yesterday (overdue),
@@ -405,10 +425,13 @@ describe('Slice 08 integration: Resumen del día (5 tarjetas, null vs 0.00, feed
           .update(paymentObligations)
           .set({ dueDate: yesterday })
           .where(eq(paymentObligations.saleId, saleToday2.id));
-        await tx
-          .update(paymentObligations)
-          .set({ dueDate: yesterday })
-          .where(eq(paymentObligations.id, purchase2Json.obligation.id));
+        const purchase2ObligationId = purchase2Json.obligations[0]?.id;
+        if (purchase2ObligationId) {
+          await tx
+            .update(paymentObligations)
+            .set({ dueDate: yesterday })
+            .where(eq(paymentObligations.id, purchase2ObligationId));
+        }
       });
     } finally {
       await pool.end();

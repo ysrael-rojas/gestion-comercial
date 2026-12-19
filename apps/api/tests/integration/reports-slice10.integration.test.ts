@@ -328,8 +328,27 @@ describe('Slice 10 integration: 9 reports numeric accuracy, pg-boss async PDF/Ex
     expect(supplierRes.status).toBe(201);
     const supplier = (await supplierRes.json()) as { id: string };
 
-    // Sale 1: Cash sale S/ 118.00 (subtotal 100.00, igv 18.00) collected into Caja Tienda
-    const collectRes = await fetch(`${baseUrl}/api/v1/sales/collect`, {
+    // Sale 1: Cash sale S/ 118.00 (subtotal 100.00, igv 18.00) emitted then collected into Caja Tienda
+    const sale1Res = await fetch(`${baseUrl}/api/v1/sales`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenAdminA}`,
+      },
+      body: JSON.stringify({
+        origin: 'this_system',
+        voucherType: '03',
+        counterpartyId: customer.id,
+        currency: 'PEN',
+        amount: '118.00',
+        includesIgv: true,
+        paymentCondition: 'cash',
+      }),
+    });
+    expect(sale1Res.status).toBe(201);
+    const sale1 = (await sale1Res.json()) as { id: string };
+
+    const collectRes = await fetch(`${baseUrl}/api/v1/payments`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -337,34 +356,39 @@ describe('Slice 10 integration: 9 reports numeric accuracy, pg-boss async PDF/Ex
         'Idempotency-Key': 'slice10-collect-1',
       },
       body: JSON.stringify({
+        saleId: sale1.id,
         amount: '118.00',
         method: '008',
         accountId: cashAcc.id,
-        counterpartyId: customer.id,
       }),
     });
     expect(collectRes.status).toBe(201);
 
-    // Sale 2: Fiado credit sale S/ 590.00 (subtotal 500.00, igv 90.00) split across 4 installments
-    const creditSaleRes = await fetch(`${baseUrl}/api/v1/sales/credit`, {
+    // Sale 2: Credit sale S/ 590.00 (subtotal 500.00, igv 90.00) split across 4 installments
+    const creditSaleRes = await fetch(`${baseUrl}/api/v1/sales`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenAdminA}` },
       body: JSON.stringify({
+        origin: 'this_system',
         voucherType: '03',
         counterpartyId: customer.id,
+        currency: 'PEN',
         amount: '590.00',
         includesIgv: true,
+        paymentCondition: 'credit',
+        creditDueDate: addDaysIsoDate(today, 30),
+        installmentCount: 4,
         installments: [
-          { dueDate: addDaysIsoDate(today, -10), amount: '100.00' }, // 0-30 d
-          { dueDate: addDaysIsoDate(today, -45), amount: '150.00' }, // 31-60 d
-          { dueDate: addDaysIsoDate(today, -75), amount: '140.00' }, // 61-90 d
-          { dueDate: addDaysIsoDate(today, -105), amount: '200.00' }, // 90+ d
+          { dueDate: today, amount: '100.00' },
+          { dueDate: addDaysIsoDate(today, 10), amount: '150.00' },
+          { dueDate: addDaysIsoDate(today, 20), amount: '140.00' },
+          { dueDate: addDaysIsoDate(today, 30), amount: '200.00' },
         ],
       }),
     });
     expect(creditSaleRes.status).toBe(201);
     const creditSale = (await creditSaleRes.json()) as {
-      sale: { id: string };
+      id: string;
       obligations: Array<{ id: string; dueDate: string; expectedAmount: string }>;
     };
 
@@ -407,7 +431,7 @@ describe('Slice 10 integration: 9 reports numeric accuracy, pg-boss async PDF/Ex
     });
     expect(voidRes.status).toBe(200);
 
-    // Purchase 1: Deductible S/ 236.00 (subtotal 200.00, igv 36.00, isCreditFiscal: true) unpaid -> creates payable obligation
+    // Purchase 1: Deductible S/ 236.00 (subtotal 200.00, igv 36.00, isCreditFiscal: true) unpaid credit 30d -> creates current payable
     const purchase1Res = await fetch(`${baseUrl}/api/v1/purchases`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenAdminA}` },
@@ -421,6 +445,9 @@ describe('Slice 10 integration: 9 reports numeric accuracy, pg-boss async PDF/Ex
         amount: '236.00',
         includesIgv: true,
         isCreditFiscal: true,
+        paymentCondition: 'credit',
+        creditDueDate: addDaysIsoDate(today, 30),
+        installmentCount: 1,
       }),
     });
     expect(purchase1Res.status).toBe(201);
@@ -443,10 +470,25 @@ describe('Slice 10 integration: 9 reports numeric accuracy, pg-boss async PDF/Ex
     });
     expect(purchase2Res.status).toBe(201);
 
-    // Move purchase 2 payable dueDate back 40 days via direct RLS tx to test Payables Aging bucket 31-60
+    // Move credit sale installment dueDates into aging buckets & purchase 2 payable back 40 days via direct RLS tx
     const { pool: adminPool, db: adminDb } = createDb(adminUrl);
     try {
       await withOrganization(adminDb, seed.orgA.id, async (tx) => {
+        const agingOffsets = new Map<string, number>([
+          ['100.00', -10],
+          ['150.00', -45],
+          ['140.00', -75],
+          ['200.00', -105],
+        ]);
+        for (const ob of creditSale.obligations) {
+          const offset = agingOffsets.get(ob.expectedAmount);
+          if (offset !== undefined) {
+            await tx
+              .update(paymentObligations)
+              .set({ dueDate: addDaysIsoDate(today, offset) })
+              .where(eq(paymentObligations.id, ob.id));
+          }
+        }
         const obs = await tx
           .select({ id: paymentObligations.id, expectedAmount: paymentObligations.expectedAmount })
           .from(paymentObligations)

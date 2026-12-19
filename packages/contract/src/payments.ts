@@ -1,6 +1,4 @@
 import {
-  COUNTERPARTY_DOCUMENT_TYPES,
-  isValidCounterpartyDocument,
   OBLIGATION_KINDS,
   OBLIGATION_STATUSES,
   PAYMENT_DIRECTIONS,
@@ -10,8 +8,9 @@ import {
 } from '@gestion-comercial/domain';
 import { z } from 'zod';
 import { CurrencySchema, LedgerEntrySchema, PositiveMoneyStringSchema } from './accounts.js';
+import { DocumentStatusSchema } from './common.js';
 import { IsoDateSchema, LegalThresholdSchema, VoucherTypeSchema } from './config.js';
-import { DocumentStatusSchema, ExchangeRateStringSchema, SaleSchema } from './sales.js';
+import { PaymentReceiptSchema } from './payment-receipts.js';
 
 export const PaymentMethodSchema = z.enum(PAYMENT_METHODS);
 export const PaymentDirectionSchema = z.enum(PAYMENT_DIRECTIONS);
@@ -97,37 +96,6 @@ export const UpdatePaymentMethodsConfigBodySchema = z
     }
   });
 
-export const InlineCollectCustomerSchema = z
-  .object({
-    documentType: z.enum(COUNTERPARTY_DOCUMENT_TYPES),
-    documentNumber: z.string().trim().min(1, 'Ingresa el número de documento.').max(20),
-    legalName: z.string().trim().min(2, 'Ingresa el nombre o razón social del cliente.').max(200),
-    tradeName: z.string().trim().max(200).nullable().optional(),
-    phone: z.string().trim().max(40).nullable().optional(),
-  })
-  .superRefine((data, ctx) => {
-    if (data.documentType === '0') {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['documentType'],
-        message: 'Para identificar al cliente elige DNI, RUC, carné o pasaporte.',
-      });
-      return;
-    }
-    if (!isValidCounterpartyDocument(data.documentType, data.documentNumber)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['documentNumber'],
-        message:
-          data.documentType === '6'
-            ? 'El RUC tiene 11 dígitos y termina en dígito verificador. Revisa el último número.'
-            : data.documentType === '1'
-              ? 'El DNI debe tener exactamente 8 dígitos numéricos.'
-              : 'Ingresa un número de documento válido.',
-      });
-    }
-  });
-
 const OptionalTrimmedText = z
   .union([z.string(), z.null()])
   .optional()
@@ -136,43 +104,6 @@ const OptionalTrimmedText = z
     if (value === null) return null;
     const trimmed = value.trim();
     return trimmed.length > 0 ? trimmed : null;
-  });
-
-export const CollectSaleBodySchema = z
-  .object({
-    amount: PositiveMoneyStringSchema,
-    currency: CurrencySchema.default('PEN'),
-    exchangeRate: ExchangeRateStringSchema.optional().nullable(),
-    includesIgv: z.boolean().default(true),
-    method: PaymentMethodSchema,
-    referenceNumber: OptionalTrimmedText,
-    counterpartyId: z.string().uuid().nullable().optional(),
-    customer: InlineCollectCustomerSchema.nullable().optional(),
-    accountId: z.string().uuid().optional(),
-    note: OptionalTrimmedText,
-  })
-  .superRefine((data, ctx) => {
-    if (data.currency === 'USD' && !data.exchangeRate) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['exchangeRate'],
-        message: 'Ingresa el tipo de cambio para cobros en dólares.',
-      });
-    }
-    if (data.counterpartyId && data.customer) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['counterpartyId'],
-        message: 'Elige un cliente existente o registra uno nuevo, no ambos a la vez.',
-      });
-    }
-    if (data.method === '013') {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['method'],
-        message: 'El cobro al fiado estará disponible en una próxima actualización.',
-      });
-    }
   });
 
 export const PaymentObligationSchema = z.object({
@@ -197,6 +128,9 @@ export const PaymentSchema = z.object({
   kind: PaymentKindSchema,
   saleId: z.string().uuid().nullable(),
   purchaseId: z.string().uuid().nullable(),
+  counterpartyId: z.string().uuid().nullable().optional(),
+  receiptId: z.string().uuid().nullable(),
+  receiptNumber: z.string().nullable(),
   accountId: z.string().uuid(),
   accountName: z.string(),
   method: PaymentMethodSchema,
@@ -222,14 +156,6 @@ export const PaymentAllocationSchema = z.object({
   createdAt: z.string(),
 });
 
-export const CollectSaleResponseSchema = z.object({
-  sale: SaleSchema,
-  obligation: PaymentObligationSchema,
-  payment: PaymentSchema,
-  allocation: PaymentAllocationSchema,
-  ledgerEntry: LedgerEntrySchema,
-});
-
 export const ListPaymentsQuerySchema = z.object({
   saleId: z.string().uuid().optional(),
   purchaseId: z.string().uuid().optional(),
@@ -244,30 +170,68 @@ export const ListPaymentsResponseSchema = z.object({
   nextCursor: z.string().nullable(),
 });
 
-export const CreatePaymentBodySchema = z
+export const PaymentPartInputSchema = z
   .object({
-    saleId: z.string().uuid('Selecciona una venta válida.'),
     method: PaymentMethodSchema,
     amount: PositiveMoneyStringSchema,
     referenceNumber: OptionalTrimmedText,
     accountId: z.string().uuid().optional(),
-    note: OptionalTrimmedText,
   })
   .superRefine((data, ctx) => {
     if (data.method === '013') {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['method'],
-        message: 'El cobro al fiado estará disponible en una próxima actualización.',
+        message: 'Elige una forma de pago real (Efectivo, Yape, Plin, tarjeta o banco).',
       });
+    }
+  });
+
+export const CreatePaymentBodySchema = z
+  .object({
+    saleId: z.string().uuid('Selecciona una venta válida.'),
+    method: PaymentMethodSchema.optional(),
+    amount: PositiveMoneyStringSchema.optional(),
+    referenceNumber: OptionalTrimmedText,
+    accountId: z.string().uuid().optional(),
+    parts: z.array(PaymentPartInputSchema).min(1).max(5).optional(),
+    paymentDate: IsoDateSchema.optional(),
+    cashTendered: PositiveMoneyStringSchema.optional(),
+    note: OptionalTrimmedText,
+  })
+  .superRefine((data, ctx) => {
+    if (!data.parts || data.parts.length === 0) {
+      if (!data.method) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['method'],
+          message: 'Elige un medio de pago o agrega al menos una parte.',
+        });
+      }
+      if (!data.amount) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['amount'],
+          message: 'Ingresa el monto a registrar.',
+        });
+      }
+      if (data.method === '013') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['method'],
+          message: 'Elige una forma de pago real (Efectivo, Yape, Plin, tarjeta o banco).',
+        });
+      }
     }
   });
 
 export const CreatePaymentResponseSchema = z.object({
   payment: PaymentSchema,
+  payments: z.array(PaymentSchema),
   obligation: PaymentObligationSchema,
   allocation: PaymentAllocationSchema,
   ledgerEntry: LedgerEntrySchema,
+  receipt: PaymentReceiptSchema,
 });
 
 export const ReversePaymentBodySchema = z.object({
@@ -322,14 +286,12 @@ export type PaymentMethodsSetupStatus = z.infer<typeof PaymentMethodsSetupStatus
 export type PaymentMethodsConfigResponse = z.infer<typeof PaymentMethodsConfigResponseSchema>;
 export type UpdatePaymentMethodConfigEntry = z.infer<typeof UpdatePaymentMethodConfigEntrySchema>;
 export type UpdatePaymentMethodsConfigBody = z.infer<typeof UpdatePaymentMethodsConfigBodySchema>;
-export type InlineCollectCustomer = z.infer<typeof InlineCollectCustomerSchema>;
-export type CollectSaleBody = z.infer<typeof CollectSaleBodySchema>;
 export type PaymentObligation = z.infer<typeof PaymentObligationSchema>;
 export type Payment = z.infer<typeof PaymentSchema>;
 export type PaymentAllocation = z.infer<typeof PaymentAllocationSchema>;
-export type CollectSaleResponse = z.infer<typeof CollectSaleResponseSchema>;
 export type ListPaymentsQuery = z.infer<typeof ListPaymentsQuerySchema>;
 export type ListPaymentsResponse = z.infer<typeof ListPaymentsResponseSchema>;
+export type PaymentPartInput = z.infer<typeof PaymentPartInputSchema>;
 export type CreatePaymentBody = z.infer<typeof CreatePaymentBodySchema>;
 export type CreatePaymentResponse = z.infer<typeof CreatePaymentResponseSchema>;
 export type ReversePaymentBody = z.infer<typeof ReversePaymentBodySchema>;

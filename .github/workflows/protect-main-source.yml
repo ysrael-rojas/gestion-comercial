@@ -1,0 +1,21 @@
+name: Protect Main Branch Source
+
+on:
+  pull_request:
+    branches:
+      - main
+      - master
+
+jobs:
+  validate-source-branch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify PR comes from dev or hotfix/*
+        shell: bash
+        run: |
+          HEAD_REF="${{ github.head_ref }}"
+          if [[ "$HEAD_REF" != "dev" && "$HEAD_REF" != hotfix/* ]]; then
+            echo "::error::Los Pull Requests hacia main/master solo pueden venir de 'dev' o 'hotfix/*' (recibido: '$HEAD_REF')."
+            exit 1
+          fi
+          echo "Rama origen válida: $HEAD_REF"

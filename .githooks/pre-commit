@@ -1,0 +1,33 @@
+#!/bin/sh
+# Hook pre-commit generado por skill-workflow
+# Bloquea commits directos en main/master; solo permite finalizar merges desde dev o hotfix/*
+
+branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
+
+if [ "$branch" = "main" ] || [ "$branch" = "master" ]; then
+  git_dir=$(git rev-parse --git-dir 2>/dev/null)
+  merge_head="$git_dir/MERGE_HEAD"
+  merge_msg="$git_dir/MERGE_MSG"
+
+  if [ ! -f "$merge_head" ]; then
+    echo "ERROR [skill-workflow]: Prohibido hacer commits directos en '$branch' (rama de produccion)." >&2
+    echo "Cambia a 'dev' (git switch dev) o realiza un merge/PR controlado desde 'dev' o 'hotfix/*'." >&2
+    exit 1
+  fi
+
+  if [ -f "$merge_msg" ]; then
+    first_line=$(head -n 1 "$merge_msg" 2>/dev/null || cat "$merge_msg")
+    case "$first_line" in
+      *"branch 'dev'"*|*"branch 'origin/dev'"*|*"branch 'hotfix/"*|*"branch 'origin/hotfix/"*)
+        exit 0
+        ;;
+      *)
+        echo "ERROR [skill-workflow]: Solo se permiten merges hacia '$branch' desde 'dev' o 'hotfix/*'." >&2
+        echo "Mensaje detectado: $first_line" >&2
+        exit 1
+        ;;
+    esac
+  fi
+fi
+
+exit 0
