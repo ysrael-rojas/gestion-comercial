@@ -10,6 +10,7 @@ import {
 } from '@gestion-comercial/ui-web';
 import { ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { AppShell, canAccessPayables, getDefaultHomeRoute } from '../../components/app-shell';
 import { ObligationsView } from '../../components/obligations/obligations-view';
 
@@ -18,7 +19,9 @@ export default function PorPagarPage() {
     <AppShell>
       {(me) =>
         canAccessPayables(me.role) ? (
-          <ObligationsView me={me} kind="payable" />
+          <Suspense fallback={null}>
+            <ObligationsView me={me} kind="payable" />
+          </Suspense>
         ) : (
           <Card className="mx-auto max-w-xl" data-testid="payables-access-denied">
             <CardHeader>

@@ -5,6 +5,7 @@ import {
   LedgerEntrySchema,
   NonNegativeMoneyStringSchema,
 } from './accounts.js';
+import { SortDirSchema } from './common.js';
 
 export const CashSessionStatusSchema = z.enum(['open', 'closed']);
 export const CashDifferenceStatusSchema = z.enum(['match', 'shortage', 'surplus']);
@@ -138,16 +139,22 @@ export const CloseCashSessionResponseSchema = z.object({
   closingLedgerEntry: LedgerEntrySchema.nullable(),
 });
 
+export const CashSessionSortBySchema = z.enum(['openedAt', 'closedAt', 'difference', 'status']);
+
 export const ListCashSessionsQuerySchema = z.object({
   accountId: z.string().uuid().optional(),
   status: CashSessionStatusSchema.optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   cursor: z.string().optional(),
+  page: z.coerce.number().int().min(1).optional(),
+  sortBy: CashSessionSortBySchema.optional(),
+  sortDir: SortDirSchema.optional(),
 });
 
 export const ListCashSessionsResponseSchema = z.object({
   items: z.array(CashSessionSchema),
   nextCursor: z.string().nullable(),
+  totalCount: z.number().int().nonnegative(),
 });
 
 export type CashSessionStatus = z.infer<typeof CashSessionStatusSchema>;

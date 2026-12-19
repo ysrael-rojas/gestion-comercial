@@ -17,8 +17,12 @@ export const MoneyStringSchema = z
     }
   }, 'Importe numérico inválido');
 
+export const SortDirSchema = z.enum(['asc', 'desc']);
+export type SortDir = z.infer<typeof SortDirSchema>;
+
 export const CursorPageQuerySchema = z.object({
   cursor: z.string().optional(),
+  page: z.coerce.number().int().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 

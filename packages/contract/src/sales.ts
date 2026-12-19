@@ -12,7 +12,12 @@ import {
 } from '@gestion-comercial/domain';
 import { z } from 'zod';
 import { CurrencySchema } from './accounts.js';
-import { type DocumentStatus, DocumentStatusSchema, MoneyStringSchema } from './common.js';
+import {
+  type DocumentStatus,
+  DocumentStatusSchema,
+  MoneyStringSchema,
+  SortDirSchema,
+} from './common.js';
 import { IsoDateSchema, VoucherSeriesSchema, VoucherTypeSchema } from './config.js';
 import { InstallmentInputSchema } from './obligations.js';
 import { PaymentObligationSchema } from './payments.js';
@@ -107,6 +112,14 @@ export const CreateSaleResponseSchema = SaleDetailSchema.extend({
   warnings: z.array(SaleNumberWarningSchema),
 });
 
+export const SaleSortBySchema = z.enum([
+  'issueDate',
+  'voucherNumber',
+  'counterparty',
+  'total',
+  'status',
+]);
+
 export const ListSalesQuerySchema = z.object({
   from: IsoDateSchema.optional(),
   to: IsoDateSchema.optional(),
@@ -116,11 +129,15 @@ export const ListSalesQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
   cursor: z.string().optional(),
+  page: z.coerce.number().int().min(1).optional(),
+  sortBy: SaleSortBySchema.optional(),
+  sortDir: SortDirSchema.optional(),
 });
 
 export const ListSalesResponseSchema = z.object({
   items: z.array(SaleSchema),
   nextCursor: z.string().nullable(),
+  totalCount: z.number().int().nonnegative(),
 });
 
 export const CreateSaleBodySchema = z
@@ -411,6 +428,7 @@ export type SaleNumberWarning = z.infer<typeof SaleNumberWarningSchema>;
 export type Sale = z.infer<typeof SaleSchema>;
 export type SaleDetail = z.infer<typeof SaleDetailSchema>;
 export type CreateSaleResponse = z.infer<typeof CreateSaleResponseSchema>;
+export type SaleSortBy = z.infer<typeof SaleSortBySchema>;
 export type ListSalesQuery = z.infer<typeof ListSalesQuerySchema>;
 export type ListSalesResponse = z.infer<typeof ListSalesResponseSchema>;
 export type CreateSaleBody = z.infer<typeof CreateSaleBodySchema>;

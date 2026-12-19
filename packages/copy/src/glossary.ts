@@ -1333,4 +1333,26 @@ export const UI_COPY = {
     reverseMultiVoucherWarning:
       'Este pago cubre varios comprobantes o cuotas. Al revertirlo se anulará el recibo y volverán a quedar pendientes todos los abonos de ese pago.',
   },
+  dataTable: {
+    showingRange: (from: number, to: number, total: number) =>
+      `Mostrando ${from}–${to} de ${total}`,
+    recordsSingular: 'registro',
+    recordsPlural: 'registros',
+    emptyCount: '0 registros',
+    rowsPerPage: 'Filas por página',
+    columnsButton: 'Columnas',
+    columnsReset: 'Restablecer',
+    columnsTitle: 'Columnas visibles',
+    densityLabel: 'Densidad',
+    densityNormal: 'Normal',
+    densityCompact: 'Compacta',
+    firstPage: 'Primera página',
+    previousPage: 'Anterior',
+    nextPage: 'Siguiente',
+    lastPage: 'Última página',
+    pageOf: (page: number, totalPages: number) => `Página ${page} de ${totalPages}`,
+    sortByMobile: 'Ordenar por',
+    clearFilters: 'Limpiar filtros',
+    updating: 'Actualizando...',
+  },
 } as const;

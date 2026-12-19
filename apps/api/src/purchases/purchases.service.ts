@@ -226,22 +226,22 @@ export class PurchasesService {
   async list(tenant: TenantContext, query: ListPurchasesQuery): Promise<ListPurchasesResponse> {
     return withOrganization(this.database.db, tenant.organizationId, async (tx) => {
       const today = businessDate();
-      const conditions = [eq(purchases.organizationId, tenant.organizationId)];
+      const baseConditions = [eq(purchases.organizationId, tenant.organizationId)];
 
       if (query.from) {
-        conditions.push(gte(purchases.issueDate, query.from));
+        baseConditions.push(gte(purchases.issueDate, query.from));
       }
       if (query.to) {
-        conditions.push(lte(purchases.issueDate, query.to));
+        baseConditions.push(lte(purchases.issueDate, query.to));
       }
       if (query.supplierId) {
-        conditions.push(eq(purchases.supplierId, query.supplierId));
+        baseConditions.push(eq(purchases.supplierId, query.supplierId));
       }
       if (query.status) {
-        conditions.push(eq(purchases.status, query.status));
+        baseConditions.push(eq(purchases.status, query.status));
       }
       if (query.paymentCondition) {
-        conditions.push(eq(purchases.paymentCondition, query.paymentCondition));
+        baseConditions.push(eq(purchases.paymentCondition, query.paymentCondition));
       }
 
       const rawQ = query.q?.trim();
@@ -270,11 +270,14 @@ export class PurchasesService {
 
         const searchClause = or(...searchParts);
         if (searchClause) {
-          conditions.push(searchClause);
+          baseConditions.push(searchClause);
         }
       }
 
-      if (query.cursor) {
+      const isPageMode = query.page !== undefined;
+      const conditions = [...baseConditions];
+
+      if (!isPageMode && query.cursor) {
         const pipeIdx = query.cursor.lastIndexOf('|');
         if (pipeIdx > 0) {
           const cursorDate = query.cursor.slice(0, pipeIdx);
@@ -291,6 +294,86 @@ export class PurchasesService {
         }
       }
 
+      const dirFn = query.sortDir === 'asc' ? asc : desc;
+      const orderByClauses = (() => {
+        switch (query.sortBy) {
+          case 'voucherNumber':
+            return [dirFn(purchases.series), dirFn(purchases.correlativo), desc(purchases.id)];
+          case 'supplier':
+            return [
+              dirFn(sql`lower(${counterparties.legalName})`),
+              desc(purchases.issueDate),
+              desc(purchases.id),
+            ];
+          case 'total':
+            return [dirFn(purchases.total), desc(purchases.issueDate), desc(purchases.id)];
+          case 'status':
+            return [dirFn(purchases.status), desc(purchases.issueDate), desc(purchases.id)];
+          case 'issueDate':
+          default:
+            return [dirFn(purchases.issueDate), dirFn(purchases.id)];
+        }
+      })();
+
+      const offset = query.page !== undefined ? (query.page - 1) * query.limit : 0;
+
+      if (query.paymentStatus) {
+        const allRows = await tx
+          .select({
+            purchase: purchases,
+            supplier: counterparties,
+            createdByName: user.name,
+          })
+          .from(purchases)
+          .innerJoin(counterparties, eq(purchases.supplierId, counterparties.id))
+          .leftJoin(user, eq(purchases.createdBy, user.id))
+          .where(and(...conditions))
+          .orderBy(...orderByClauses);
+
+        const summaryByPurchaseId = await this.loadPaymentSummariesForPurchases(
+          tx,
+          tenant.organizationId,
+          allRows.map((r) => r.purchase.id),
+          today,
+        );
+
+        const filtered = allRows
+          .map((r) => {
+            const summary = summaryByPurchaseId.get(r.purchase.id);
+            return mapPurchaseRow(
+              r.purchase,
+              r.supplier,
+              r.createdByName,
+              summary?.paidAmount ?? '0.00',
+              summary?.hasOverdue ?? false,
+            );
+          })
+          .filter((item) => item.paymentStatus === query.paymentStatus);
+
+        const totalCount = filtered.length;
+        const pageRows = isPageMode
+          ? filtered.slice(offset, offset + query.limit)
+          : filtered.slice(0, query.limit);
+        const hasMore = isPageMode
+          ? offset + pageRows.length < totalCount
+          : filtered.length > query.limit;
+        const last = pageRows[pageRows.length - 1];
+        const nextCursor = hasMore && last ? `${last.issueDate}|${last.id}` : null;
+
+        return {
+          items: pageRows,
+          nextCursor,
+          totalCount,
+        };
+      }
+
+      const [countRow] = await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(purchases)
+        .innerJoin(counterparties, eq(purchases.supplierId, counterparties.id))
+        .where(and(...baseConditions));
+      const totalCount = countRow?.count ?? 0;
+
       const baseQuery = tx
         .select({
           purchase: purchases,
@@ -301,9 +384,10 @@ export class PurchasesService {
         .innerJoin(counterparties, eq(purchases.supplierId, counterparties.id))
         .leftJoin(user, eq(purchases.createdBy, user.id))
         .where(and(...conditions))
-        .orderBy(desc(purchases.issueDate), desc(purchases.id));
+        .orderBy(...orderByClauses)
+        .limit(query.limit + 1);
 
-      const rows = query.paymentStatus ? await baseQuery : await baseQuery.limit(query.limit + 1);
+      const rows = isPageMode ? await baseQuery.offset(offset) : await baseQuery;
 
       const summaryByPurchaseId = await this.loadPaymentSummariesForPurchases(
         tx,
@@ -312,7 +396,7 @@ export class PurchasesService {
         today,
       );
 
-      let mapped = rows.map((r) => {
+      const mapped = rows.map((r) => {
         const summary = summaryByPurchaseId.get(r.purchase.id);
         return mapPurchaseRow(
           r.purchase,
@@ -323,10 +407,6 @@ export class PurchasesService {
         );
       });
 
-      if (query.paymentStatus) {
-        mapped = mapped.filter((item) => item.paymentStatus === query.paymentStatus);
-      }
-
       const hasMore = mapped.length > query.limit;
       const items = hasMore ? mapped.slice(0, query.limit) : mapped;
       const last = items[items.length - 1];
@@ -335,6 +415,7 @@ export class PurchasesService {
       return {
         items,
         nextCursor,
+        totalCount,
       };
     });
   }

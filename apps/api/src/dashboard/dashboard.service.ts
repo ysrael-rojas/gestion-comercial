@@ -476,12 +476,21 @@ export class DashboardService {
     return withOrganization(this.db.db, tenant.organizationId, async (tx) => {
       const asOf = new Date().toISOString();
       const limit = query.limit ?? 20;
-      const cursor = decodeCursor(query.cursor);
+      const isPageMode = query.page !== undefined;
+      const cursor = isPageMode ? null : decodeCursor(query.cursor);
 
-      const conditions = [eq(ledgerEntries.organizationId, tenant.organizationId)];
+      const baseConditions = [eq(ledgerEntries.organizationId, tenant.organizationId)];
       if (query.businessDate) {
-        conditions.push(eq(ledgerEntries.businessDate, query.businessDate));
+        baseConditions.push(eq(ledgerEntries.businessDate, query.businessDate));
       }
+
+      const [countRow] = await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(ledgerEntries)
+        .where(and(...baseConditions));
+      const totalCount = countRow?.count ?? 0;
+
+      const conditions = [...baseConditions];
       if (cursor) {
         const cursorCond = or(
           lt(ledgerEntries.occurredAt, cursor.occurredAt),
@@ -492,7 +501,7 @@ export class DashboardService {
         }
       }
 
-      const rows = await tx
+      const baseQuery = tx
         .select({
           id: ledgerEntries.id,
           accountId: ledgerEntries.accountId,
@@ -513,6 +522,11 @@ export class DashboardService {
         .orderBy(desc(ledgerEntries.occurredAt), desc(ledgerEntries.id))
         .limit(limit + 1);
 
+      const rows =
+        query.page !== undefined
+          ? await baseQuery.offset((query.page - 1) * limit)
+          : await baseQuery;
+
       const hasMore = rows.length > limit;
       const slice = hasMore ? rows.slice(0, limit) : rows;
       const last = slice[slice.length - 1];
@@ -523,6 +537,7 @@ export class DashboardService {
           asOf,
           items: [],
           nextCursor: null,
+          totalCount,
         };
       }
 
@@ -705,6 +720,7 @@ export class DashboardService {
         asOf,
         items,
         nextCursor,
+        totalCount,
       };
     });
   }

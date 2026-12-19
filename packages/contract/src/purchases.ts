@@ -9,7 +9,7 @@ import {
 } from '@gestion-comercial/domain';
 import { z } from 'zod';
 import { CurrencySchema, LedgerEntrySchema, PositiveMoneyStringSchema } from './accounts.js';
-import { MoneyStringSchema } from './common.js';
+import { MoneyStringSchema, SortDirSchema } from './common.js';
 import { IsoDateSchema, VoucherTypeSchema } from './config.js';
 import { InstallmentInputSchema } from './obligations.js';
 import { PaymentReceiptSchema } from './payment-receipts.js';
@@ -361,6 +361,14 @@ export const VoidPurchaseResponseSchema = z.object({
   reversedPaymentCount: z.number().int(),
 });
 
+export const PurchaseSortBySchema = z.enum([
+  'issueDate',
+  'voucherNumber',
+  'supplier',
+  'total',
+  'status',
+]);
+
 export const ListPurchasesQuerySchema = z.object({
   from: IsoDateSchema.optional(),
   to: IsoDateSchema.optional(),
@@ -371,11 +379,15 @@ export const ListPurchasesQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
   cursor: z.string().optional(),
+  page: z.coerce.number().int().min(1).optional(),
+  sortBy: PurchaseSortBySchema.optional(),
+  sortDir: SortDirSchema.optional(),
 });
 
 export const ListPurchasesResponseSchema = z.object({
   items: z.array(PurchaseSchema),
   nextCursor: z.string().nullable(),
+  totalCount: z.number().int().nonnegative(),
 });
 
 export { DOCUMENT_ORIGINS, SUNAT_STATUSES };
@@ -397,5 +409,6 @@ export type PayPurchaseBody = z.infer<typeof PayPurchaseBodySchema>;
 export type PayPurchaseResponse = z.infer<typeof PayPurchaseResponseSchema>;
 export type VoidPurchaseBody = z.infer<typeof VoidPurchaseBodySchema>;
 export type VoidPurchaseResponse = z.infer<typeof VoidPurchaseResponseSchema>;
+export type PurchaseSortBy = z.infer<typeof PurchaseSortBySchema>;
 export type ListPurchasesQuery = z.infer<typeof ListPurchasesQuerySchema>;
 export type ListPurchasesResponse = z.infer<typeof ListPurchasesResponseSchema>;

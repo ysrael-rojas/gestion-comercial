@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CurrencySchema, LedgerEntrySchema, PositiveMoneyStringSchema } from './accounts.js';
-import { CursorPageQuerySchema } from './common.js';
+import { CursorPageQuerySchema, SortDirSchema } from './common.js';
 import { IsoDateSchema, VoucherTypeSchema } from './config.js';
 import { PaymentReceiptSchema } from './payment-receipts.js';
 import {
@@ -72,14 +72,27 @@ export const ObligationListItemSchema = z.object({
   allocations: z.array(ObligationPaymentSummarySchema),
 });
 
+export const ObligationSortBySchema = z.enum([
+  'dueDate',
+  'counterpartyName',
+  'remainingAmount',
+  'expectedAmount',
+  'status',
+]);
+
 export const ListObligationsQuerySchema = CursorPageQuerySchema.extend({
   kind: ObligationKindSchema,
   status: ObligationStatusSchema.optional(),
+  openOnly: z
+    .union([z.boolean(), z.enum(['true', 'false']).transform((value) => value === 'true')])
+    .optional(),
   overdueOnly: z
     .union([z.boolean(), z.enum(['true', 'false']).transform((value) => value === 'true')])
     .optional(),
   counterpartyId: z.string().uuid().optional(),
   q: z.string().trim().max(120).optional(),
+  sortBy: ObligationSortBySchema.optional(),
+  sortDir: SortDirSchema.optional(),
 });
 
 export const ListObligationsSummarySchema = z.object({
@@ -95,6 +108,7 @@ export const ListObligationsResponseSchema = z.object({
   summary: ListObligationsSummarySchema,
   items: z.array(ObligationListItemSchema),
   nextCursor: z.string().nullable(),
+  totalCount: z.number().int().nonnegative(),
 });
 
 export const ObligationPaymentPartSchema = z
@@ -208,6 +222,7 @@ export const BatchPayObligationsResponseSchema = z.object({
 export type InstallmentInput = z.infer<typeof InstallmentInputSchema>;
 export type ObligationPaymentSummary = z.infer<typeof ObligationPaymentSummarySchema>;
 export type ObligationListItem = z.infer<typeof ObligationListItemSchema>;
+export type ObligationSortBy = z.infer<typeof ObligationSortBySchema>;
 export type ListObligationsQuery = z.infer<typeof ListObligationsQuerySchema>;
 export type ListObligationsSummary = z.infer<typeof ListObligationsSummarySchema>;
 export type ListObligationsResponse = z.infer<typeof ListObligationsResponseSchema>;

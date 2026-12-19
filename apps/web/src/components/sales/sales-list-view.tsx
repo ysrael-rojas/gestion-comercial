@@ -16,21 +16,22 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  type ColumnDef,
+  DataTable,
   Input,
   Label,
   Select,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
 } from '@gestion-comercial/ui-web';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ArrowRight, Plus, ReceiptText, Search, X } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { fetchSales, type MeResponse, type Sale } from '../../lib/api';
+import { useDebouncedValue } from '../../lib/use-debounced-value';
+import { useUrlTableState } from '../../lib/use-url-table-state';
+
+const SALE_SORT_KEYS = ['issueDate', 'voucherNumber', 'counterparty', 'total', 'status'] as const;
+type SaleSortKey = (typeof SALE_SORT_KEYS)[number];
 
 function formatMoneyDisplay(amount: string, currency: 'PEN' | 'USD'): string {
   const prefix = currency === 'USD' ? 'US$' : 'S/';
@@ -89,55 +90,214 @@ export function SalesListView({ me }: { me: MeResponse }) {
   const canCreate = me.role !== 'accountant';
   const isReadOnly = me.role === 'accountant';
 
-  const [searchInput, setSearchInput] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'' | 'confirmed' | 'voided'>('');
-  const [conditionFilter, setConditionFilter] = useState<'' | 'cash' | 'credit'>('');
-  const [paymentStatusFilter, setPaymentStatusFilter] = useState<
-    '' | 'pending' | 'partial' | 'paid' | 'overdue' | 'voided'
-  >('');
-  const [fromDate, setFromDate] = useState('');
-  const [toDate, setToDate] = useState('');
+  const tableState = useUrlTableState<SaleSortKey>({
+    defaultLimit: 25,
+    defaultSortBy: 'issueDate',
+    defaultSortDir: 'desc',
+    allowedSortKeys: SALE_SORT_KEYS,
+  });
 
-  const trimmedSearch = searchInput.trim();
+  const urlQuery = tableState.getParam('q');
+  const statusFilter = tableState.getParam('status') as '' | 'confirmed' | 'voided';
+  const conditionFilter = tableState.getParam('paymentCondition') as '' | 'cash' | 'credit';
+  const paymentStatusFilter = tableState.getParam('paymentStatus') as
+    | ''
+    | 'pending'
+    | 'partial'
+    | 'paid'
+    | 'overdue'
+    | 'voided';
+  const fromDate = tableState.getParam('from');
+  const toDate = tableState.getParam('to');
+
+  const { updateParams } = tableState;
+  const [searchInput, setSearchInput] = useState(urlQuery);
+  const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
+  const lastSyncedQueryRef = useRef(urlQuery);
+
+  useEffect(() => {
+    if (urlQuery !== lastSyncedQueryRef.current) {
+      lastSyncedQueryRef.current = urlQuery;
+      setSearchInput(urlQuery);
+    }
+  }, [urlQuery]);
+
+  useEffect(() => {
+    if (debouncedSearch !== lastSyncedQueryRef.current) {
+      lastSyncedQueryRef.current = debouncedSearch;
+      updateParams({ q: debouncedSearch || null }, true);
+    }
+  }, [debouncedSearch, updateParams]);
+
   const hasFilters = Boolean(
-    trimmedSearch || statusFilter || conditionFilter || paymentStatusFilter || fromDate || toDate,
+    urlQuery || statusFilter || conditionFilter || paymentStatusFilter || fromDate || toDate,
   );
 
-  const salesQuery = useInfiniteQuery({
+  const salesQuery = useQuery({
     queryKey: [
       'sales',
-      trimmedSearch,
+      tableState.page,
+      tableState.limit,
+      tableState.sortBy,
+      tableState.sortDir,
+      urlQuery,
       statusFilter,
       conditionFilter,
       paymentStatusFilter,
       fromDate,
       toDate,
     ],
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) =>
+    placeholderData: keepPreviousData,
+    queryFn: () =>
       fetchSales({
-        q: trimmedSearch || undefined,
+        q: urlQuery || undefined,
         status: statusFilter || undefined,
         paymentCondition: conditionFilter || undefined,
         paymentStatus: paymentStatusFilter || undefined,
         from: fromDate || undefined,
         to: toDate || undefined,
-        limit: 25,
-        cursor: pageParam,
+        limit: tableState.limit,
+        page: tableState.page,
+        sortBy: tableState.sortBy,
+        sortDir: tableState.sortDir,
       }),
-    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
   });
 
-  const items = salesQuery.data?.pages.flatMap((page) => page.items) ?? [];
+  const items = salesQuery.data?.items ?? [];
+  const totalCount = salesQuery.data?.totalCount ?? 0;
 
   function clearFilters() {
     setSearchInput('');
-    setStatusFilter('');
-    setConditionFilter('');
-    setPaymentStatusFilter('');
-    setFromDate('');
-    setToDate('');
+    tableState.clearAll();
   }
+
+  const columns = useMemo<ColumnDef<Sale, unknown>[]>(
+    () => [
+      {
+        id: 'voucherNumber',
+        accessorFn: (row) => row.voucherNumber ?? '',
+        meta: { label: 'Comprobante', sortKey: 'voucherNumber', hideable: false },
+        header: 'Comprobante',
+        cell: ({ row }) => {
+          const item = row.original;
+          return (
+            <div className="space-y-1">
+              <p className="font-mono text-sm font-bold text-foreground tabular-nums">
+                {item.voucherNumber ?? VOUCHER_TYPE_LABELS[item.voucherType]}
+              </p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs text-muted-foreground">
+                  {VOUCHER_TYPE_LABELS[item.voucherType]}
+                </span>
+                {item.origin === 'external' ? <Badge variant="info">Histórico</Badge> : null}
+                {item.sunatStatus !== 'not_applicable' ? (
+                  <Badge variant={sunatBadgeVariant(item.sunatStatus)}>
+                    {SUNAT_STATUS_LABELS[item.sunatStatus]}
+                  </Badge>
+                ) : null}
+              </div>
+            </div>
+          );
+        },
+      },
+      {
+        id: 'issueDate',
+        accessorKey: 'issueDate',
+        meta: {
+          label: 'Fecha',
+          sortKey: 'issueDate',
+          cellClassName: 'font-mono text-sm tabular-nums whitespace-nowrap',
+        },
+        header: 'Fecha',
+      },
+      {
+        id: 'counterparty',
+        accessorFn: (row) => row.counterparty?.legalName ?? '',
+        meta: { label: 'Cliente', sortKey: 'counterparty' },
+        header: 'Cliente',
+        cell: ({ row }) => {
+          const item = row.original;
+          return item.counterparty ? (
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-foreground">
+                {item.counterparty.legalName}
+              </p>
+              <p className="font-mono text-xs text-muted-foreground tabular-nums">
+                {item.counterparty.documentNumber}
+              </p>
+            </div>
+          ) : (
+            <span className="text-sm text-muted-foreground">{copy.voidedNoCustomerLabel}</span>
+          );
+        },
+      },
+      {
+        id: 'status',
+        accessorKey: 'status',
+        meta: { label: 'Estado', sortKey: 'status' },
+        header: 'Estado',
+        cell: ({ row }) => {
+          const item = row.original;
+          return (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge variant={item.paymentCondition === 'credit' ? 'info' : 'neutral'}>
+                {PAYMENT_CONDITION_LABELS[item.paymentCondition]}
+              </Badge>
+              <Badge variant={paymentStatusVariant(item.paymentStatus)}>
+                {SALE_PAYMENT_STATUS_LABELS[item.paymentStatus]}
+              </Badge>
+              {item.status === 'voided' ? (
+                <Badge variant={statusBadgeVariant(item.status)}>
+                  {DOCUMENT_STATUS_LABELS[item.status]}
+                </Badge>
+              ) : null}
+            </div>
+          );
+        },
+      },
+      {
+        id: 'total',
+        accessorKey: 'total',
+        meta: { label: 'Total', sortKey: 'total', align: 'right' },
+        header: 'Total',
+        cell: ({ row }) => {
+          const item = row.original;
+          return (
+            <div className="text-right">
+              <p className="font-mono text-sm font-bold text-foreground tabular-nums">
+                {formatMoneyDisplay(item.total, item.currency)}
+              </p>
+              {item.status === 'confirmed' && item.paymentStatus !== 'paid' ? (
+                <p className="font-mono text-xs text-muted-foreground tabular-nums">
+                  Falta {formatMoneyDisplay(item.remainingAmount, item.currency)}
+                </p>
+              ) : item.currency === 'USD' ? (
+                <p className="font-mono text-xs text-muted-foreground tabular-nums">
+                  {formatMoneyDisplay(item.totalPen, 'PEN')}
+                </p>
+              ) : null}
+            </div>
+          );
+        },
+      },
+      {
+        id: 'actions',
+        enableSorting: false,
+        meta: { label: 'Detalle', align: 'right', hideable: false },
+        header: 'Detalle',
+        cell: ({ row }) => (
+          <Link
+            href={`/ventas/${row.original.id}`}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <span>Ver</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        ),
+      },
+    ],
+    [],
+  );
 
   return (
     <div className="space-y-6">
@@ -191,7 +351,7 @@ export function SalesListView({ me }: { me: MeResponse }) {
               <Select
                 id="sales-status-filter"
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as '' | 'confirmed' | 'voided')}
+                onChange={(e) => tableState.updateParams({ status: e.target.value || null }, true)}
               >
                 <option value="">{copy.allStatusesOption}</option>
                 <option value="confirmed">{DOCUMENT_STATUS_LABELS.confirmed}</option>
@@ -204,7 +364,9 @@ export function SalesListView({ me }: { me: MeResponse }) {
               <Select
                 id="sales-condition-filter"
                 value={conditionFilter}
-                onChange={(e) => setConditionFilter(e.target.value as '' | 'cash' | 'credit')}
+                onChange={(e) =>
+                  tableState.updateParams({ paymentCondition: e.target.value || null }, true)
+                }
               >
                 <option value="">{copy.allConditionsOption}</option>
                 <option value="cash">{PAYMENT_CONDITION_LABELS.cash}</option>
@@ -218,9 +380,7 @@ export function SalesListView({ me }: { me: MeResponse }) {
                 id="sales-payment-status-filter"
                 value={paymentStatusFilter}
                 onChange={(e) =>
-                  setPaymentStatusFilter(
-                    e.target.value as '' | 'pending' | 'partial' | 'paid' | 'overdue' | 'voided',
-                  )
+                  tableState.updateParams({ paymentStatus: e.target.value || null }, true)
                 }
               >
                 <option value="">{copy.allPaymentStatusesOption}</option>
@@ -239,7 +399,7 @@ export function SalesListView({ me }: { me: MeResponse }) {
                   id="sales-from-date"
                   type="date"
                   value={fromDate}
-                  onChange={(e) => setFromDate(e.target.value)}
+                  onChange={(e) => tableState.updateParams({ from: e.target.value || null }, true)}
                 />
               </div>
               <div className="space-y-1.5">
@@ -248,251 +408,125 @@ export function SalesListView({ me }: { me: MeResponse }) {
                   id="sales-to-date"
                   type="date"
                   value={toDate}
-                  onChange={(e) => setToDate(e.target.value)}
+                  onChange={(e) => tableState.updateParams({ to: e.target.value || null }, true)}
                 />
               </div>
             </div>
           </div>
-
-          {hasFilters ? (
-            <div className="flex justify-end">
-              <Button type="button" variant="outline" size="sm" onClick={clearFilters}>
-                <X className="h-4 w-4" aria-hidden="true" />
-                <span>{copy.clearFiltersButton}</span>
-              </Button>
-            </div>
-          ) : null}
         </CardContent>
       </Card>
 
-      {salesQuery.isLoading ? (
-        <Card aria-busy="true">
-          <div className="space-y-3 py-2">
-            <div className="h-5 w-48 animate-pulse rounded bg-muted" />
-            <div className="h-12 w-full animate-pulse rounded bg-muted" />
-            <div className="h-12 w-full animate-pulse rounded bg-muted" />
-          </div>
-        </Card>
-      ) : salesQuery.error ? (
-        <Alert tone="error">
-          {salesQuery.error instanceof Error
-            ? salesQuery.error.message
-            : 'No pudimos cargar tus ventas.'}
-        </Alert>
-      ) : items.length === 0 ? (
-        <Card className="space-y-4 text-center sm:py-10">
-          <div className="mx-auto inline-flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-            <ReceiptText className="h-6 w-6" aria-hidden="true" />
-          </div>
-          {hasFilters ? (
-            <>
-              <p className="text-base font-semibold text-foreground">
-                {trimmedSearch
-                  ? `${copy.noResultsPrefix} “${trimmedSearch}”.`
-                  : copy.noResultsFiltered}
-              </p>
-              <div className="flex justify-center">
-                <Button type="button" variant="outline" onClick={clearFilters}>
-                  <X className="h-4 w-4" aria-hidden="true" />
-                  <span>{trimmedSearch ? copy.clearSearchButton : copy.clearFiltersButton}</span>
-                </Button>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="space-y-1">
-                <h2 className="text-lg font-bold text-foreground">{copy.emptyTitle}</h2>
-                <p className="text-sm text-muted-foreground">{copy.emptyDescription}</p>
-              </div>
-              {canCreate ? (
-                <div className="flex justify-center">
-                  <Link
-                    href="/ventas/nueva"
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-base font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    <span>{copy.emptyAction}</span>
-                  </Link>
-                </div>
-              ) : null}
-            </>
-          )}
-        </Card>
-      ) : (
-        <>
-          {/* Desktop table */}
-          <Card className="hidden overflow-hidden p-0 md:block">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Comprobante</TableHead>
-                  <TableHead>Fecha</TableHead>
-                  <TableHead>Cliente</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead className="text-right">Total</TableHead>
-                  <TableHead className="text-right">Detalle</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((item) => (
-                  <TableRow key={item.id} data-testid={`sale-row-${item.voucherNumber ?? item.id}`}>
-                    <TableCell>
-                      <div className="space-y-1">
-                        <p className="font-mono text-sm font-bold text-foreground tabular-nums">
-                          {item.voucherNumber ?? VOUCHER_TYPE_LABELS[item.voucherType]}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-xs text-muted-foreground">
-                            {VOUCHER_TYPE_LABELS[item.voucherType]}
-                          </span>
-                          {item.origin === 'external' ? (
-                            <Badge variant="info">Histórico</Badge>
-                          ) : null}
-                          {item.sunatStatus !== 'not_applicable' ? (
-                            <Badge variant={sunatBadgeVariant(item.sunatStatus)}>
-                              {SUNAT_STATUS_LABELS[item.sunatStatus]}
-                            </Badge>
-                          ) : null}
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell className="font-mono text-sm tabular-nums">
-                      {item.issueDate}
-                    </TableCell>
-                    <TableCell>
-                      {item.counterparty ? (
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-foreground">
-                            {item.counterparty.legalName}
-                          </p>
-                          <p className="font-mono text-xs text-muted-foreground tabular-nums">
-                            {item.counterparty.documentNumber}
-                          </p>
-                        </div>
-                      ) : (
-                        <span className="text-sm text-muted-foreground">
-                          {copy.voidedNoCustomerLabel}
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant={item.paymentCondition === 'credit' ? 'info' : 'neutral'}>
-                          {PAYMENT_CONDITION_LABELS[item.paymentCondition]}
-                        </Badge>
-                        <Badge variant={paymentStatusVariant(item.paymentStatus)}>
-                          {SALE_PAYMENT_STATUS_LABELS[item.paymentStatus]}
-                        </Badge>
-                        {item.status === 'voided' ? (
-                          <Badge variant={statusBadgeVariant(item.status)}>
-                            {DOCUMENT_STATUS_LABELS[item.status]}
-                          </Badge>
-                        ) : null}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <p className="font-mono text-sm font-bold text-foreground tabular-nums">
-                        {formatMoneyDisplay(item.total, item.currency)}
-                      </p>
-                      {item.status === 'confirmed' && item.paymentStatus !== 'paid' ? (
-                        <p className="font-mono text-xs text-muted-foreground tabular-nums">
-                          Falta {formatMoneyDisplay(item.remainingAmount, item.currency)}
-                        </p>
-                      ) : item.currency === 'USD' ? (
-                        <p className="font-mono text-xs text-muted-foreground tabular-nums">
-                          {formatMoneyDisplay(item.totalPen, 'PEN')}
-                        </p>
-                      ) : null}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Link
-                        href={`/ventas/${item.id}`}
-                        className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
-                      >
-                        <span>Ver</span>
-                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Link>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Card>
-
-          {/* Mobile stacked cards */}
-          <div className="grid gap-3 md:hidden">
-            {items.map((item) => (
-              <Card
-                key={item.id}
-                className="space-y-3"
-                data-testid={`sale-card-${item.voucherNumber ?? item.id}`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 space-y-1">
-                    <p className="font-mono text-base font-bold text-foreground tabular-nums">
-                      {item.voucherNumber ?? VOUCHER_TYPE_LABELS[item.voucherType]}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {VOUCHER_TYPE_LABELS[item.voucherType]} ·{' '}
-                      <span className="font-mono tabular-nums">{item.issueDate}</span>
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-mono text-base font-bold text-foreground tabular-nums">
-                      {formatMoneyDisplay(item.total, item.currency)}
-                    </p>
-                    {item.currency === 'USD' ? (
-                      <p className="font-mono text-xs text-muted-foreground tabular-nums">
-                        {formatMoneyDisplay(item.totalPen, 'PEN')}
-                      </p>
-                    ) : null}
-                  </div>
-                </div>
-
-                <p className="truncate text-sm font-medium text-foreground">
-                  {item.counterparty ? item.counterparty.legalName : copy.voidedNoCustomerLabel}
+      <DataTable
+        tableId="sales"
+        columns={columns}
+        data={items}
+        getRowId={(row) => row.id}
+        getRowTestId={(row) => `sale-row-${row.voucherNumber ?? row.id}`}
+        manualPagination
+        page={tableState.page}
+        pageSize={tableState.limit}
+        totalCount={totalCount}
+        onPageChange={tableState.setPage}
+        onPageSizeChange={tableState.setLimit}
+        manualSorting
+        sortBy={tableState.sortBy}
+        sortDir={tableState.sortDir}
+        onSortChange={tableState.setSort}
+        isLoading={salesQuery.isLoading}
+        isFetching={salesQuery.isFetching}
+        errorMessage={
+          salesQuery.error
+            ? salesQuery.error instanceof Error
+              ? salesQuery.error.message
+              : 'No pudimos cargar tus ventas.'
+            : null
+        }
+        hasActiveFilters={hasFilters}
+        onResetFilters={clearFilters}
+        toolbarLeft={
+          <span className="text-xs font-semibold text-slate-700 tabular-nums">
+            {totalCount} {totalCount === 1 ? 'venta' : 'ventas'}
+          </span>
+        }
+        emptyIcon={<ReceiptText className="h-6 w-6" aria-hidden="true" />}
+        emptyTitle={
+          hasFilters
+            ? urlQuery
+              ? `${copy.noResultsPrefix} “${urlQuery}”.`
+              : copy.noResultsFiltered
+            : copy.emptyTitle
+        }
+        emptyDescription={hasFilters ? undefined : copy.emptyDescription}
+        emptyAction={
+          hasFilters ? (
+            <Button type="button" variant="outline" onClick={clearFilters}>
+              <X className="h-4 w-4" aria-hidden="true" />
+              <span>{urlQuery ? copy.clearSearchButton : copy.clearFiltersButton}</span>
+            </Button>
+          ) : canCreate ? (
+            <Link
+              href="/ventas/nueva"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-base font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>{copy.emptyAction}</span>
+            </Link>
+          ) : null
+        }
+        labels={UI_COPY.dataTable}
+        renderMobileCard={(item) => (
+          <div className="space-y-3" data-testid={`sale-card-${item.voucherNumber ?? item.id}`}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 space-y-1">
+                <p className="font-mono text-base font-bold text-foreground tabular-nums">
+                  {item.voucherNumber ?? VOUCHER_TYPE_LABELS[item.voucherType]}
                 </p>
-
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge variant={item.paymentCondition === 'credit' ? 'info' : 'neutral'}>
-                      {PAYMENT_CONDITION_LABELS[item.paymentCondition]}
-                    </Badge>
-                    <Badge variant={paymentStatusVariant(item.paymentStatus)}>
-                      {SALE_PAYMENT_STATUS_LABELS[item.paymentStatus]}
-                    </Badge>
-                    {item.sunatStatus !== 'not_applicable' ? (
-                      <Badge variant={sunatBadgeVariant(item.sunatStatus)}>
-                        {SUNAT_STATUS_LABELS[item.sunatStatus]}
-                      </Badge>
-                    ) : null}
-                  </div>
-                  <Link
-                    href={`/ventas/${item.id}`}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
-                  >
-                    <span>Ver detalle</span>
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Link>
-                </div>
-              </Card>
-            ))}
-          </div>
-
-          {salesQuery.hasNextPage ? (
-            <div className="flex justify-center">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => salesQuery.fetchNextPage()}
-                disabled={salesQuery.isFetchingNextPage}
-              >
-                {salesQuery.isFetchingNextPage ? 'Cargando...' : copy.loadMoreButton}
-              </Button>
+                <p className="text-xs text-muted-foreground">
+                  {VOUCHER_TYPE_LABELS[item.voucherType]} ·{' '}
+                  <span className="font-mono tabular-nums">{item.issueDate}</span>
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="font-mono text-base font-bold text-foreground tabular-nums">
+                  {formatMoneyDisplay(item.total, item.currency)}
+                </p>
+                {item.currency === 'USD' ? (
+                  <p className="font-mono text-xs text-muted-foreground tabular-nums">
+                    {formatMoneyDisplay(item.totalPen, 'PEN')}
+                  </p>
+                ) : null}
+              </div>
             </div>
-          ) : null}
-        </>
-      )}
+
+            <p className="truncate text-sm font-medium text-foreground">
+              {item.counterparty ? item.counterparty.legalName : copy.voidedNoCustomerLabel}
+            </p>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge variant={item.paymentCondition === 'credit' ? 'info' : 'neutral'}>
+                  {PAYMENT_CONDITION_LABELS[item.paymentCondition]}
+                </Badge>
+                <Badge variant={paymentStatusVariant(item.paymentStatus)}>
+                  {SALE_PAYMENT_STATUS_LABELS[item.paymentStatus]}
+                </Badge>
+                {item.sunatStatus !== 'not_applicable' ? (
+                  <Badge variant={sunatBadgeVariant(item.sunatStatus)}>
+                    {SUNAT_STATUS_LABELS[item.sunatStatus]}
+                  </Badge>
+                ) : null}
+              </div>
+              <Link
+                href={`/ventas/${item.id}`}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <span>Ver detalle</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        )}
+      />
     </div>
   );
 }

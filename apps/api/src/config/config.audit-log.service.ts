@@ -28,7 +28,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, desc, eq, lt, or } from 'drizzle-orm';
+import { and, desc, eq, lt, or, sql } from 'drizzle-orm';
 import { DatabaseService } from '../db/database.service.js';
 
 export interface RecordAuditParams {
@@ -70,12 +70,21 @@ export class ConfigAuditLogService {
 
   async list(organizationId: string, query: ListAuditLogQuery): Promise<ListAuditLogResponse> {
     return withOrganization(this.database.db, organizationId, async (tx) => {
-      const conditions = [eq(configAuditLog.organizationId, organizationId)];
+      const baseConditions = [eq(configAuditLog.organizationId, organizationId)];
       if (query.entityType && query.entityType.length > 0) {
-        conditions.push(eq(configAuditLog.entityType, query.entityType));
+        baseConditions.push(eq(configAuditLog.entityType, query.entityType));
       }
 
-      if (query.cursor) {
+      const [countRow] = await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(configAuditLog)
+        .where(and(...baseConditions));
+      const totalCount = countRow?.count ?? 0;
+
+      const isPageMode = query.page !== undefined;
+      const conditions = [...baseConditions];
+
+      if (!isPageMode && query.cursor) {
         const [cursorTimeRaw, cursorId] = query.cursor.split('|');
         if (cursorTimeRaw && cursorId) {
           const cursorDate = new Date(cursorTimeRaw);
@@ -91,7 +100,7 @@ export class ConfigAuditLogService {
         }
       }
 
-      const rows = await tx
+      const baseQuery = tx
         .select({
           row: configAuditLog,
           changedByName: user.name,
@@ -101,6 +110,11 @@ export class ConfigAuditLogService {
         .where(and(...conditions))
         .orderBy(desc(configAuditLog.changedAt), desc(configAuditLog.id))
         .limit(query.limit + 1);
+
+      const rows =
+        query.page !== undefined
+          ? await baseQuery.offset((query.page - 1) * query.limit)
+          : await baseQuery;
 
       const revertedRows = await tx
         .select({ changes: configAuditLog.changes })
@@ -143,7 +157,7 @@ export class ConfigAuditLogService {
       const last = sliced[sliced.length - 1]?.row;
       const nextCursor = hasMore && last ? `${last.changedAt.toISOString()}|${last.id}` : null;
 
-      return { items, nextCursor };
+      return { items, nextCursor, totalCount };
     });
   }
 

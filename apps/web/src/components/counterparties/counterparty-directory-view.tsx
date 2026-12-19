@@ -16,6 +16,8 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  type ColumnDef,
+  DataTable,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -26,16 +28,10 @@ import {
   Label,
   Select,
   Separator,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
 } from '@gestion-comercial/ui-web';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus, Search, Truck, Users, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ApiError,
   type Counterparty,
@@ -44,6 +40,11 @@ import {
   type MeResponse,
   updateCounterpartyItem,
 } from '../../lib/api';
+import { useDebouncedValue } from '../../lib/use-debounced-value';
+import { useUrlTableState } from '../../lib/use-url-table-state';
+
+const COUNTERPARTY_SORT_KEYS = ['legalName', 'documentNumber', 'isActive', 'createdAt'] as const;
+type CounterpartySortKey = (typeof COUNTERPARTY_SORT_KEYS)[number];
 
 type DirectoryMode = 'customer' | 'supplier';
 
@@ -125,12 +126,36 @@ export function CounterpartyDirectoryView({ mode, me }: { mode: DirectoryMode; m
     canUnify?: boolean;
   } | null>(null);
 
-  // Search & filter state
-  const [searchInput, setSearchInput] = useState('');
-  const [activeOnly, setActiveOnly] = useState(false);
-  const [extraItems, setExtraItems] = useState<Counterparty[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
+  // Search & filter state (synced with URL)
+  const tableState = useUrlTableState<CounterpartySortKey>({
+    defaultLimit: 25,
+    defaultSortBy: 'legalName',
+    defaultSortDir: 'asc',
+    allowedSortKeys: COUNTERPARTY_SORT_KEYS,
+  });
+
+  const urlQuery = tableState.getParam('q');
+  const activeOnly = tableState.getParam('activeOnly') === 'true';
+
+  const { updateParams } = tableState;
+  const [searchInput, setSearchInput] = useState(urlQuery);
+  const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
+  const lastSyncedQueryRef = useRef(urlQuery);
+
+  useEffect(() => {
+    if (urlQuery !== lastSyncedQueryRef.current) {
+      lastSyncedQueryRef.current = urlQuery;
+      setSearchInput(urlQuery);
+    }
+  }, [urlQuery]);
+
+  useEffect(() => {
+    if (debouncedSearch !== lastSyncedQueryRef.current) {
+      lastSyncedQueryRef.current = debouncedSearch;
+      updateParams({ q: debouncedSearch || null }, true);
+    }
+  }, [debouncedSearch, updateParams]);
+
   const [listMessage, setListMessage] = useState<{
     tone: 'success' | 'error';
     text: string;
@@ -149,23 +174,29 @@ export function CounterpartyDirectoryView({ mode, me }: { mode: DirectoryMode; m
   const [editIsSupplier, setEditIsSupplier] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
-  const trimmedQuery = searchInput.trim();
-
   const listQuery = useQuery({
-    queryKey: ['counterparties', mode, trimmedQuery, activeOnly],
+    queryKey: [
+      'counterparties',
+      mode,
+      tableState.page,
+      tableState.limit,
+      tableState.sortBy,
+      tableState.sortDir,
+      urlQuery,
+      activeOnly,
+    ],
+    placeholderData: keepPreviousData,
     queryFn: () =>
       fetchCounterparties({
         role: mode,
-        q: trimmedQuery || undefined,
+        q: urlQuery || undefined,
         activeOnly,
-        limit: 25,
+        limit: tableState.limit,
+        page: tableState.page,
+        sortBy: tableState.sortBy,
+        sortDir: tableState.sortDir,
       }),
   });
-
-  useEffect(() => {
-    setExtraItems([]);
-    setNextCursor(listQuery.data?.nextCursor ?? null);
-  }, [listQuery.data]);
 
   function resetCreateForm() {
     setDocumentType('6');
@@ -233,7 +264,7 @@ export function CounterpartyDirectoryView({ mode, me }: { mode: DirectoryMode; m
     createMutation.mutate(false);
   }
 
-  function openEditDialog(item: Counterparty) {
+  const openEditDialog = useCallback((item: Counterparty) => {
     setEditing(item);
     setEditDocType(item.documentType);
     setEditDocNumber(item.documentNumber);
@@ -245,7 +276,7 @@ export function CounterpartyDirectoryView({ mode, me }: { mode: DirectoryMode; m
     setEditIsCustomer(item.isCustomer);
     setEditIsSupplier(item.isSupplier);
     setEditError(null);
-  }
+  }, []);
 
   function handleEditSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -284,49 +315,145 @@ export function CounterpartyDirectoryView({ mode, me }: { mode: DirectoryMode; m
     );
   }
 
-  function handleToggleActive(item: Counterparty) {
-    setListMessage(null);
-    updateMutation.mutate(
-      {
-        id: item.id,
-        body: { isActive: !item.isActive },
-      },
-      {
-        onSuccess: () => {
-          setListMessage({ tone: 'success', text: modeCopy.updateSuccess });
+  const handleToggleActive = useCallback(
+    (item: Counterparty) => {
+      setListMessage(null);
+      updateMutation.mutate(
+        {
+          id: item.id,
+          body: { isActive: !item.isActive },
         },
-        onError: (err) => {
-          setListMessage({
-            tone: 'error',
-            text: err instanceof Error ? err.message : 'No pudimos cambiar el estado.',
-          });
+        {
+          onSuccess: () => {
+            setListMessage({ tone: 'success', text: modeCopy.updateSuccess });
+          },
+          onError: (err) => {
+            setListMessage({
+              tone: 'error',
+              text: err instanceof Error ? err.message : 'No pudimos cambiar el estado.',
+            });
+          },
         },
-      },
-    );
-  }
-
-  async function handleLoadMore() {
-    if (!nextCursor || loadingMore) return;
-    setLoadingMore(true);
-    try {
-      const page = await fetchCounterparties({
-        role: mode,
-        q: trimmedQuery || undefined,
-        activeOnly,
-        limit: 25,
-        cursor: nextCursor,
-      });
-      setExtraItems((prev) => [...prev, ...page.items]);
-      setNextCursor(page.nextCursor);
-    } finally {
-      setLoadingMore(false);
-    }
-  }
+      );
+    },
+    [modeCopy.updateSuccess, updateMutation],
+  );
 
   const createFeedback = getLiveDocumentFeedback(documentType, documentNumber);
   const editFeedback = getLiveDocumentFeedback(editDocType, editDocNumber);
-  const items = [...(listQuery.data?.items ?? []), ...extraItems];
+  const items = listQuery.data?.items ?? [];
+  const totalCount = listQuery.data?.totalCount ?? 0;
   const HeaderIcon = mode === 'customer' ? Users : Truck;
+  const hasFilters = Boolean(urlQuery || activeOnly);
+
+  function clearFilters() {
+    setSearchInput('');
+    tableState.clearAll();
+  }
+
+  const columns = useMemo<ColumnDef<Counterparty, unknown>[]>(() => {
+    const baseCols: ColumnDef<Counterparty, unknown>[] = [
+      {
+        id: 'legalName',
+        accessorKey: 'legalName',
+        meta: {
+          label: mode === 'customer' ? 'Cliente' : 'Proveedor',
+          sortKey: 'legalName',
+          hideable: false,
+          cellClassName: 'whitespace-normal',
+        },
+        header: mode === 'customer' ? 'Cliente' : 'Proveedor',
+        cell: ({ row }) => {
+          const item = row.original;
+          const hasOtherRole = mode === 'customer' ? item.isSupplier : item.isCustomer;
+          return (
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-bold text-foreground">{item.legalName}</span>
+                {hasOtherRole ? <Badge variant="info">{modeCopy.otherRoleBadge}</Badge> : null}
+              </div>
+              {item.tradeName ? (
+                <p className="mt-0.5 text-xs text-muted-foreground">{item.tradeName}</p>
+              ) : null}
+              {item.phone || item.email ? (
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {[item.phone, item.email].filter(Boolean).join(' · ')}
+                </p>
+              ) : null}
+            </div>
+          );
+        },
+      },
+      {
+        id: 'documentNumber',
+        accessorKey: 'documentNumber',
+        meta: { label: 'Documento', sortKey: 'documentNumber' },
+        header: 'Documento',
+        cell: ({ row }) => {
+          const item = row.original;
+          return (
+            <div className="font-mono text-sm font-semibold text-foreground tabular-nums">
+              {DOCUMENT_TYPE_LABELS[item.documentType]} {item.documentNumber}
+            </div>
+          );
+        },
+      },
+      {
+        id: 'isActive',
+        accessorKey: 'isActive',
+        meta: { label: 'Estado', sortKey: 'isActive' },
+        header: 'Estado',
+        cell: ({ row }) => (
+          <Badge variant={row.original.isActive ? 'success' : 'neutral'}>
+            {row.original.isActive ? shared.activeBadge : shared.inactiveBadge}
+          </Badge>
+        ),
+      },
+    ];
+
+    if (canEdit) {
+      baseCols.push({
+        id: 'actions',
+        enableSorting: false,
+        meta: { label: 'Acciones', align: 'right', hideable: false },
+        header: 'Acciones',
+        cell: ({ row }) => {
+          const item = row.original;
+          return (
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => openEditDialog(item)}
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{shared.editButton}</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={updateMutation.isPending}
+                onClick={() => handleToggleActive(item)}
+              >
+                {item.isActive ? shared.deactivateButton : shared.activateButton}
+              </Button>
+            </div>
+          );
+        },
+      });
+    }
+
+    return baseCols;
+  }, [
+    canEdit,
+    handleToggleActive,
+    mode,
+    modeCopy.otherRoleBadge,
+    openEditDialog,
+    updateMutation.isPending,
+  ]);
 
   return (
     <div className="space-y-6">
@@ -539,7 +666,9 @@ export function CounterpartyDirectoryView({ mode, me }: { mode: DirectoryMode; m
                 type="checkbox"
                 className="size-4 rounded border-input text-primary focus:ring-ring"
                 checked={activeOnly}
-                onChange={(e) => setActiveOnly(e.target.checked)}
+                onChange={(e) =>
+                  tableState.updateParams({ activeOnly: e.target.checked ? 'true' : null }, true)
+                }
               />
               <span>{shared.activeOnlyLabel}</span>
             </label>
@@ -551,122 +680,114 @@ export function CounterpartyDirectoryView({ mode, me }: { mode: DirectoryMode; m
         <CardContent className="space-y-4">
           {listMessage ? <Alert tone={listMessage.tone}>{listMessage.text}</Alert> : null}
 
-          {listQuery.isLoading ? (
-            <p className="text-sm text-muted-foreground">Cargando registros...</p>
-          ) : listQuery.error ? (
-            <Alert tone="error">No pudimos cargar el directorio en este momento.</Alert>
-          ) : items.length === 0 ? (
-            trimmedQuery.length > 0 ? (
-              <div className="space-y-3 rounded-lg border border-dashed border-border bg-muted/40 px-4 py-8 text-center">
-                <h3 className="text-base font-bold text-foreground">
-                  {modeCopy.noResultsPrefix} “{trimmedQuery}”.
-                </h3>
-                <div>
-                  <Button type="button" variant="outline" onClick={() => setSearchInput('')}>
-                    {shared.clearSearchButton}
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3 rounded-lg border border-dashed border-border bg-muted/40 px-4 py-8 text-center">
-                <h3 className="text-base font-bold text-foreground">{modeCopy.emptyTitle}</h3>
-                <p className="text-sm text-muted-foreground">{modeCopy.emptyDescription}</p>
-                {canCreate ? (
-                  <div>
-                    <Button
-                      type="button"
-                      onClick={() => documentInputRef.current?.focus()}
-                      className="w-full sm:w-auto"
-                    >
-                      <Plus className="h-4 w-4" aria-hidden="true" />
-                      <span>{modeCopy.emptyAction}</span>
-                    </Button>
+          <DataTable
+            tableId={`counterparties-${mode}`}
+            columns={columns}
+            data={items}
+            getRowId={(row) => row.id}
+            getRowTestId={(row) => `counterparty-row-${row.documentNumber}`}
+            manualPagination
+            page={tableState.page}
+            pageSize={tableState.limit}
+            totalCount={totalCount}
+            onPageChange={tableState.setPage}
+            onPageSizeChange={tableState.setLimit}
+            manualSorting
+            sortBy={tableState.sortBy}
+            sortDir={tableState.sortDir}
+            onSortChange={tableState.setSort}
+            isLoading={listQuery.isLoading}
+            isFetching={listQuery.isFetching}
+            errorMessage={
+              listQuery.error ? 'No pudimos cargar el directorio en este momento.' : null
+            }
+            hasActiveFilters={hasFilters}
+            onResetFilters={clearFilters}
+            toolbarLeft={
+              <span className="text-xs font-semibold text-slate-700 tabular-nums">
+                {totalCount}{' '}
+                {mode === 'customer'
+                  ? totalCount === 1
+                    ? 'cliente'
+                    : 'clientes'
+                  : totalCount === 1
+                    ? 'proveedor'
+                    : 'proveedores'}
+              </span>
+            }
+            emptyIcon={<HeaderIcon className="h-6 w-6" aria-hidden="true" />}
+            emptyTitle={
+              urlQuery.length > 0
+                ? `${modeCopy.noResultsPrefix} “${urlQuery}”.`
+                : modeCopy.emptyTitle
+            }
+            emptyDescription={urlQuery.length > 0 ? undefined : modeCopy.emptyDescription}
+            emptyAction={
+              urlQuery.length > 0 ? (
+                <Button type="button" variant="outline" onClick={clearFilters}>
+                  {shared.clearSearchButton}
+                </Button>
+              ) : canCreate ? (
+                <Button
+                  type="button"
+                  onClick={() => documentInputRef.current?.focus()}
+                  className="w-full sm:w-auto"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <span>{modeCopy.emptyAction}</span>
+                </Button>
+              ) : null
+            }
+            labels={UI_COPY.dataTable}
+            renderMobileCard={(item) => {
+              const hasOtherRole = mode === 'customer' ? item.isSupplier : item.isCustomer;
+              const docLabel = DOCUMENT_TYPE_LABELS[item.documentType];
+              return (
+                <div
+                  className="space-y-2.5"
+                  data-testid={`counterparty-row-${item.documentNumber}`}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-bold text-foreground">{item.legalName}</span>
+                    <Badge variant={item.isActive ? 'success' : 'neutral'}>
+                      {item.isActive ? shared.activeBadge : shared.inactiveBadge}
+                    </Badge>
+                    {hasOtherRole ? <Badge variant="info">{modeCopy.otherRoleBadge}</Badge> : null}
                   </div>
-                ) : null}
-              </div>
-            )
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{mode === 'customer' ? 'Cliente' : 'Proveedor'}</TableHead>
-                  <TableHead>Documento</TableHead>
-                  {canEdit ? <TableHead className="text-right">Acciones</TableHead> : null}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((item) => {
-                  const hasOtherRole = mode === 'customer' ? item.isSupplier : item.isCustomer;
-                  const docLabel = DOCUMENT_TYPE_LABELS[item.documentType];
-
-                  return (
-                    <TableRow key={item.id} data-testid={`counterparty-row-${item.documentNumber}`}>
-                      <TableCell className="whitespace-normal">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-bold text-foreground">
-                            {item.legalName}
-                          </span>
-                          <Badge variant={item.isActive ? 'success' : 'neutral'}>
-                            {item.isActive ? shared.activeBadge : shared.inactiveBadge}
-                          </Badge>
-                          {hasOtherRole ? (
-                            <Badge variant="info">{modeCopy.otherRoleBadge}</Badge>
-                          ) : null}
-                        </div>
-                        {item.tradeName ? (
-                          <p className="mt-0.5 text-xs text-muted-foreground">{item.tradeName}</p>
-                        ) : null}
-                        {item.phone || item.email ? (
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            {[item.phone, item.email].filter(Boolean).join(' · ')}
-                          </p>
-                        ) : null}
-                      </TableCell>
-
-                      <TableCell className="align-top">
-                        <div className="font-mono text-sm font-semibold text-foreground tabular-nums">
-                          {docLabel} {item.documentNumber}
-                        </div>
-                      </TableCell>
-
-                      {canEdit ? (
-                        <TableCell className="align-top text-right">
-                          <div className="flex flex-wrap justify-end gap-2">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => openEditDialog(item)}
-                            >
-                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                              <span>{shared.editButton}</span>
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              disabled={updateMutation.isPending}
-                              onClick={() => handleToggleActive(item)}
-                            >
-                              {item.isActive ? shared.deactivateButton : shared.activateButton}
-                            </Button>
-                          </div>
-                        </TableCell>
-                      ) : null}
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          )}
-
-          {nextCursor ? (
-            <div>
-              <Button variant="outline" onClick={handleLoadMore} disabled={loadingMore}>
-                {modeCopy.loadMoreButton}
-              </Button>
-            </div>
-          ) : null}
+                  <p className="font-mono text-xs font-semibold text-muted-foreground tabular-nums">
+                    {docLabel} {item.documentNumber}
+                  </p>
+                  {item.phone || item.email ? (
+                    <p className="text-xs text-muted-foreground">
+                      {[item.phone, item.email].filter(Boolean).join(' · ')}
+                    </p>
+                  ) : null}
+                  {canEdit ? (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => openEditDialog(item)}
+                      >
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{shared.editButton}</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={updateMutation.isPending}
+                        onClick={() => handleToggleActive(item)}
+                      >
+                        {item.isActive ? shared.deactivateButton : shared.activateButton}
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            }}
+          />
         </CardContent>
       </Card>
 

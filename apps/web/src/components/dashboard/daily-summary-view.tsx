@@ -14,8 +14,10 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  type ColumnDef,
+  DataTable,
 } from '@gestion-comercial/ui-web';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   ArrowDownLeft,
   ArrowRight,
@@ -30,7 +32,13 @@ import {
   Wallet,
 } from 'lucide-react';
 import Link from 'next/link';
-import { fetchDashboardMovements, fetchDashboardToday, type MeResponse } from '../../lib/api';
+import { useMemo, useState } from 'react';
+import {
+  type DashboardMovementItem,
+  fetchDashboardMovements,
+  fetchDashboardToday,
+  type MeResponse,
+} from '../../lib/api';
 
 function formatMoney(currency: 'PEN' | 'USD', amount: string): string {
   const symbol = currency === 'USD' ? 'US$' : 'S/';
@@ -86,20 +94,98 @@ export function DailySummaryView({ me }: DailySummaryViewProps) {
     queryFn: fetchDashboardToday,
   });
 
-  const movementsQuery = useInfiniteQuery({
-    queryKey: ['dashboard', 'movements'],
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) =>
+  const [movementsPage, setMovementsPage] = useState(1);
+  const [movementsPageSize, setMovementsPageSize] = useState(10);
+
+  const movementsQuery = useQuery({
+    queryKey: ['dashboard', 'movements', movementsPage, movementsPageSize],
+    placeholderData: keepPreviousData,
+    queryFn: () =>
       fetchDashboardMovements({
-        cursor: pageParam,
-        limit: 15,
+        page: movementsPage,
+        limit: movementsPageSize,
       }),
-    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
   });
 
   const data = summaryQuery.data;
-  const movementItems = movementsQuery.data?.pages.flatMap((page) => page.items) ?? [];
+  const movementItems = movementsQuery.data?.items ?? [];
+  const movementsTotalCount = movementsQuery.data?.totalCount ?? 0;
   const isRefreshing = summaryQuery.isFetching || movementsQuery.isFetching;
+
+  const movementColumns = useMemo<ColumnDef<DashboardMovementItem, unknown>[]>(
+    () => [
+      {
+        id: 'time',
+        accessorKey: 'occurredAt',
+        enableSorting: false,
+        meta: { label: 'Hora', hideable: false },
+        header: 'Hora',
+        cell: ({ row }) => (
+          <span className="font-mono text-xs font-semibold text-slate-700 tabular-nums">
+            {formatLimaHHMM(row.original.occurredAt)}
+          </span>
+        ),
+      },
+      {
+        id: 'detail',
+        enableSorting: false,
+        meta: { label: 'Movimiento', hideable: false, cellClassName: 'whitespace-normal' },
+        header: 'Movimiento',
+        cell: ({ row }) => {
+          const item = row.original;
+          const isIn = item.direction === 'in';
+          return (
+            <Link
+              href={item.href}
+              className="flex items-center gap-3 transition-colors hover:text-primary"
+            >
+              <span
+                className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full ${
+                  isIn ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                }`}
+              >
+                {isIn ? (
+                  <ArrowDownLeft className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                )}
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-slate-900">
+                  <span className="font-semibold">{item.actorName}</span>{' '}
+                  <span>{DASHBOARD_MOVEMENT_ACTION_LABELS[item.action]}</span>
+                </p>
+                <p className="truncate text-xs text-slate-600">
+                  {item.methodLabel} · {item.accountName} · {item.summary}
+                </p>
+              </div>
+            </Link>
+          );
+        },
+      },
+      {
+        id: 'amount',
+        accessorKey: 'amount',
+        enableSorting: false,
+        meta: { label: 'Monto', align: 'right', hideable: false },
+        header: 'Monto',
+        cell: ({ row }) => {
+          const item = row.original;
+          const isIn = item.direction === 'in';
+          return (
+            <span
+              className={`font-mono text-sm font-bold tabular-nums ${
+                isIn ? 'text-emerald-800' : 'text-rose-800'
+              }`}
+            >
+              {isIn ? '+' : '-'} {formatMoney(item.currency, item.amount)}
+            </span>
+          );
+        },
+      },
+    ],
+    [],
+  );
 
   function handleRefresh() {
     void Promise.all([summaryQuery.refetch(), movementsQuery.refetch()]);
@@ -458,84 +544,77 @@ export function DailySummaryView({ me }: DailySummaryViewProps) {
           <p className="text-sm text-slate-700">{UI_COPY.dashboard.movementsSubtitle}</p>
         </div>
 
-        <Card>
-          <CardContent className="divide-y divide-slate-200 p-0">
-            {movementsQuery.isPending ? (
-              <div className="p-6 text-sm text-slate-700">Cargando movimientos...</div>
-            ) : movementItems.length === 0 ? (
-              <div className="p-6 text-center">
-                <p className="text-base font-semibold text-slate-900">
-                  {UI_COPY.dashboard.movementsEmptyTitle}
-                </p>
-                <p className="mt-1 text-sm text-slate-700">
-                  {UI_COPY.dashboard.movementsEmptyDescription}
-                </p>
-              </div>
-            ) : (
-              movementItems.map((item) => {
-                const isIn = item.direction === 'in';
-                return (
-                  <Link
-                    key={item.id}
-                    href={item.href}
-                    className="flex min-h-11 flex-col gap-1.5 px-4 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-ring sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-                    data-testid="dashboard-movement-row"
-                  >
-                    <div className="flex min-w-0 items-start gap-3 sm:items-center">
-                      <span
-                        className={`mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-full sm:mt-0 ${
-                          isIn ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
-                        }`}
-                      >
-                        {isIn ? (
-                          <ArrowDownLeft className="h-4 w-4" aria-hidden="true" />
-                        ) : (
-                          <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                        )}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-slate-900">
-                          <span className="font-semibold text-slate-700 tabular-nums">
-                            {formatLimaHHMM(item.occurredAt)}
-                          </span>{' '}
-                          · <span className="font-semibold">{item.actorName}</span>{' '}
-                          <span>{DASHBOARD_MOVEMENT_ACTION_LABELS[item.action]}</span>
-                        </p>
-                        <p className="truncate text-sm text-slate-700">
-                          {item.methodLabel} · {item.accountName} · {item.summary}
-                        </p>
-                      </div>
-                    </div>
-
+        <DataTable
+          tableId="dashboard-movements"
+          columns={movementColumns}
+          data={movementItems}
+          getRowId={(row) => row.id}
+          getRowTestId={() => 'dashboard-movement-row'}
+          manualPagination
+          page={movementsPage}
+          pageSize={movementsPageSize}
+          totalCount={movementsTotalCount}
+          onPageChange={setMovementsPage}
+          onPageSizeChange={(nextSize) => {
+            setMovementsPageSize(nextSize);
+            setMovementsPage(1);
+          }}
+          isLoading={movementsQuery.isPending}
+          isFetching={movementsQuery.isFetching}
+          toolbarLeft={
+            <span className="text-xs font-semibold text-slate-700 tabular-nums">
+              {movementsTotalCount} {movementsTotalCount === 1 ? 'movimiento' : 'movimientos'}
+            </span>
+          }
+          emptyTitle={UI_COPY.dashboard.movementsEmptyTitle}
+          emptyDescription={UI_COPY.dashboard.movementsEmptyDescription}
+          labels={UI_COPY.dataTable}
+          renderMobileCard={(item) => {
+            const isIn = item.direction === 'in';
+            return (
+              <Link
+                href={item.href}
+                className="flex min-h-11 flex-col gap-1.5"
+                data-testid="dashboard-movement-row"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-start gap-2.5">
                     <span
-                      className={`shrink-0 text-right text-base font-bold tabular-nums ${
-                        isIn ? 'text-emerald-800' : 'text-rose-800'
+                      className={`mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-full ${
+                        isIn ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
                       }`}
                     >
-                      {isIn ? '+' : '-'} {formatMoney(item.currency, item.amount)}
+                      {isIn ? (
+                        <ArrowDownLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
                     </span>
-                  </Link>
-                );
-              })
-            )}
-          </CardContent>
-        </Card>
-
-        {movementsQuery.hasNextPage ? (
-          <div className="flex justify-center pt-1">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void movementsQuery.fetchNextPage()}
-              disabled={movementsQuery.isFetchingNextPage}
-              className="min-h-11"
-            >
-              {movementsQuery.isFetchingNextPage
-                ? UI_COPY.dashboard.refreshingButton
-                : UI_COPY.dashboard.movementsLoadMoreButton}
-            </Button>
-          </div>
-        ) : null}
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-slate-900">
+                        <span className="font-mono text-xs font-semibold text-slate-600 tabular-nums">
+                          {formatLimaHHMM(item.occurredAt)}
+                        </span>{' '}
+                        · <span className="font-semibold">{item.actorName}</span>{' '}
+                        <span>{DASHBOARD_MOVEMENT_ACTION_LABELS[item.action]}</span>
+                      </p>
+                      <p className="truncate text-xs text-slate-600">
+                        {item.methodLabel} · {item.accountName} · {item.summary}
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className={`shrink-0 font-mono text-sm font-bold tabular-nums ${
+                      isIn ? 'text-emerald-800' : 'text-rose-800'
+                    }`}
+                  >
+                    {isIn ? '+' : '-'} {formatMoney(item.currency, item.amount)}
+                  </span>
+                </div>
+              </Link>
+            );
+          }}
+        />
       </section>
     </div>
   );

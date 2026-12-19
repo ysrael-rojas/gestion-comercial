@@ -10,11 +10,13 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  type ColumnDef,
+  DataTable,
   Separator,
 } from '@gestion-comercial/ui-web';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { History, RotateCcw } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { type ConfigAuditLogItem, fetchAuditLog, revertAuditLogItem } from '../../lib/api';
 
 const ENTITY_LABELS: Record<string, string> = {
@@ -125,10 +127,13 @@ export function RecentChangesPanel({ entityType, readOnly }: RecentChangesPanelP
     null,
   );
   const [revertingId, setRevertingId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const auditQuery = useQuery({
-    queryKey: ['config', 'audit-log', entityType ?? 'all'],
-    queryFn: () => fetchAuditLog({ entityType, limit: 15 }),
+    queryKey: ['config', 'audit-log', entityType ?? 'all', page, pageSize],
+    placeholderData: keepPreviousData,
+    queryFn: () => fetchAuditLog({ entityType, limit: pageSize, page }),
   });
 
   const revertMutation = useMutation({
@@ -151,6 +156,108 @@ export function RecentChangesPanel({ entityType, readOnly }: RecentChangesPanelP
   });
 
   const items = auditQuery.data?.items ?? [];
+  const totalCount = auditQuery.data?.totalCount ?? 0;
+
+  const columns = useMemo<ColumnDef<ConfigAuditLogItem, unknown>[]>(() => {
+    const base: ColumnDef<ConfigAuditLogItem, unknown>[] = [
+      {
+        id: 'changedAt',
+        accessorKey: 'changedAt',
+        enableSorting: false,
+        meta: { label: 'Fecha', hideable: false },
+        header: 'Fecha',
+        cell: ({ row }) => (
+          <div className="space-y-0.5 text-xs">
+            <p className="font-mono font-medium text-foreground tabular-nums">
+              {new Date(row.original.changedAt).toLocaleString('es-PE', {
+                dateStyle: 'short',
+                timeStyle: 'short',
+              })}
+            </p>
+            <p className="text-muted-foreground">{row.original.changedByName}</p>
+          </div>
+        ),
+      },
+      {
+        id: 'action',
+        accessorKey: 'action',
+        enableSorting: false,
+        meta: { label: 'Acción' },
+        header: 'Acción',
+        cell: ({ row }) => {
+          const item = row.original;
+          return (
+            <div className="space-y-1">
+              <Badge variant={item.action === 'revert' ? 'warning' : 'neutral'}>
+                {UI_COPY.config.audit.actionLabels[item.action]}
+              </Badge>
+              <p className="text-xs font-semibold text-foreground">
+                {ENTITY_LABELS[item.entityType] ?? item.entityType}
+              </p>
+            </div>
+          );
+        },
+      },
+      {
+        id: 'detail',
+        enableSorting: false,
+        meta: { label: 'Detalle', cellClassName: 'whitespace-normal' },
+        header: 'Detalle',
+        cell: ({ row }) => {
+          const item = row.original;
+          const summaryLines = formatChangeSummary(item);
+          return (
+            <div className="space-y-1">
+              {summaryLines.length > 0 ? (
+                <ul className="space-y-0.5 text-xs text-foreground">
+                  {summaryLines.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              ) : null}
+              {item.reason ? (
+                <p className="text-xs text-muted-foreground">
+                  <span className="font-semibold text-foreground">Motivo:</span> {item.reason}
+                </p>
+              ) : null}
+            </div>
+          );
+        },
+      },
+    ];
+
+    if (!readOnly) {
+      base.push({
+        id: 'actions',
+        enableSorting: false,
+        meta: { label: 'Acciones', align: 'right', hideable: false },
+        header: 'Acciones',
+        cell: ({ row }) => {
+          const item = row.original;
+          if (!item.canRevert) return null;
+          const isRevertingThis = revertingId === item.id && revertMutation.isPending;
+          return (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => revertMutation.mutate(item.id)}
+              disabled={revertMutation.isPending}
+              className="shrink-0 text-xs"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {isRevertingThis
+                  ? UI_COPY.config.audit.undoingButton
+                  : UI_COPY.config.audit.undoButton}
+              </span>
+            </Button>
+          );
+        },
+      });
+    }
+
+    return base;
+  }, [readOnly, revertMutation, revertingId]);
 
   return (
     <Card className="space-y-4">
@@ -171,77 +278,26 @@ export function RecentChangesPanel({ entityType, readOnly }: RecentChangesPanelP
       <CardContent className="space-y-4">
         {feedback ? <Alert tone={feedback.tone}>{feedback.message}</Alert> : null}
 
-        {auditQuery.isLoading ? (
-          <p className="text-sm text-muted-foreground">Cargando cambios recientes...</p>
-        ) : auditQuery.error ? (
-          <Alert tone="error">No pudimos cargar el historial de cambios.</Alert>
-        ) : items.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-border bg-muted/40 px-4 py-6 text-center text-sm text-muted-foreground">
-            {UI_COPY.config.audit.empty}
-          </p>
-        ) : (
-          <ul className="divide-y divide-border">
-            {items.map((item) => {
-              const summaryLines = formatChangeSummary(item);
-              const actionLabel = UI_COPY.config.audit.actionLabels[item.action];
-              const entityLabel = ENTITY_LABELS[item.entityType] ?? item.entityType;
-              const isRevertingThis = revertingId === item.id && revertMutation.isPending;
-
-              return (
-                <li
-                  key={item.id}
-                  className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant={item.action === 'revert' ? 'warning' : 'neutral'}>
-                        {actionLabel}
-                      </Badge>
-                      <span className="text-sm font-semibold text-foreground">{entityLabel}</span>
-                      <span className="text-xs text-muted-foreground">
-                        por {item.changedByName} ·{' '}
-                        {new Date(item.changedAt).toLocaleString('es-PE', {
-                          dateStyle: 'short',
-                          timeStyle: 'short',
-                        })}
-                      </span>
-                    </div>
-
-                    {summaryLines.length > 0 ? (
-                      <ul className="space-y-0.5 text-sm text-foreground">
-                        {summaryLines.map((line) => (
-                          <li key={line}>{line}</li>
-                        ))}
-                      </ul>
-                    ) : null}
-
-                    {item.reason ? (
-                      <p className="text-xs text-muted-foreground">
-                        <span className="font-semibold text-foreground">Motivo:</span> {item.reason}
-                      </p>
-                    ) : null}
-                  </div>
-
-                  {!readOnly && item.canRevert ? (
-                    <Button
-                      variant="outline"
-                      onClick={() => revertMutation.mutate(item.id)}
-                      disabled={revertMutation.isPending}
-                      className="shrink-0 text-sm"
-                    >
-                      <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                      <span>
-                        {isRevertingThis
-                          ? UI_COPY.config.audit.undoingButton
-                          : UI_COPY.config.audit.undoButton}
-                      </span>
-                    </Button>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        <DataTable
+          tableId={`config-audit-${entityType ?? 'all'}`}
+          columns={columns}
+          data={items}
+          getRowId={(row) => row.id}
+          manualPagination
+          page={page}
+          pageSize={pageSize}
+          totalCount={totalCount}
+          onPageChange={setPage}
+          onPageSizeChange={(nextSize) => {
+            setPageSize(nextSize);
+            setPage(1);
+          }}
+          isLoading={auditQuery.isLoading}
+          isFetching={auditQuery.isFetching}
+          errorMessage={auditQuery.error ? 'No pudimos cargar el historial de cambios.' : null}
+          emptyTitle={UI_COPY.config.audit.empty}
+          labels={UI_COPY.dataTable}
+        />
       </CardContent>
     </Card>
   );

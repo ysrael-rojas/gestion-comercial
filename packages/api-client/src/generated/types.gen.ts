@@ -1022,6 +1022,7 @@ export type ListConfigAuditLogData = {
         entityType?: string;
         limit?: number;
         cursor?: string;
+        page?: number;
     };
     url: '/api/v1/config/audit-log';
 };
@@ -1081,6 +1082,7 @@ export type ListConfigAuditLogResponses = {
             canRevert: boolean;
         }>;
         nextCursor: string | null;
+        totalCount: number;
     };
 };
 
@@ -1494,6 +1496,9 @@ export type ListLedgerEntriesData = {
         to?: string;
         limit?: number;
         cursor?: string;
+        page?: number;
+        sortBy?: 'occurredAt' | 'businessDate' | 'amount' | 'direction';
+        sortDir?: 'asc' | 'desc';
     };
     url: '/api/v1/ledger/entries';
 };
@@ -1556,6 +1561,7 @@ export type ListLedgerEntriesResponses = {
             createdByName: string;
         }>;
         nextCursor: string | null;
+        totalCount: number;
         asOf: string;
     };
 };
@@ -1692,6 +1698,9 @@ export type ListCounterpartiesData = {
         activeOnly?: 'true' | 'false';
         limit?: number;
         cursor?: string;
+        page?: number;
+        sortBy?: 'legalName' | 'documentNumber' | 'isActive' | 'createdAt';
+        sortDir?: 'asc' | 'desc';
     };
     url: '/api/v1/counterparties';
 };
@@ -1756,6 +1765,7 @@ export type ListCounterpartiesResponses = {
             updatedBy: string | null;
         }>;
         nextCursor: string | null;
+        totalCount: number;
     };
 };
 
@@ -2316,6 +2326,9 @@ export type ListSalesData = {
         q?: string;
         limit?: number;
         cursor?: string;
+        page?: number;
+        sortBy?: 'issueDate' | 'voucherNumber' | 'counterparty' | 'total' | 'status';
+        sortDir?: 'asc' | 'desc';
     };
     url: '/api/v1/sales';
 };
@@ -2402,6 +2415,7 @@ export type ListSalesResponses = {
             updatedBy: string | null;
         }>;
         nextCursor: string | null;
+        totalCount: number;
     };
 };
 
@@ -3747,6 +3761,7 @@ export type ListPaymentReceiptsData = {
     path?: never;
     query?: {
         cursor?: string;
+        page?: number;
         limit?: number;
         saleId?: string;
         purchaseId?: string;
@@ -4238,6 +4253,9 @@ export type ListCashSessionsData = {
         status?: 'open' | 'closed';
         limit?: number;
         cursor?: string;
+        page?: number;
+        sortBy?: 'openedAt' | 'closedAt' | 'difference' | 'status';
+        sortDir?: 'asc' | 'desc';
     };
     url: '/api/v1/cash-sessions';
 };
@@ -4334,6 +4352,7 @@ export type ListCashSessionsResponses = {
             updatedAt: string | null;
         }>;
         nextCursor: string | null;
+        totalCount: number;
     };
 };
 
@@ -4989,6 +5008,9 @@ export type ListPurchasesData = {
         q?: string;
         limit?: number;
         cursor?: string;
+        page?: number;
+        sortBy?: 'issueDate' | 'voucherNumber' | 'supplier' | 'total' | 'status';
+        sortDir?: 'asc' | 'desc';
     };
     url: '/api/v1/purchases';
 };
@@ -5076,6 +5098,7 @@ export type ListPurchasesResponses = {
             updatedBy: string | null;
         }>;
         nextCursor: string | null;
+        totalCount: number;
     };
 };
 
@@ -6029,6 +6052,7 @@ export type ListDashboardMovementsData = {
     path?: never;
     query?: {
         cursor?: string;
+        page?: number;
         limit?: number;
         businessDate?: string;
     };
@@ -6091,6 +6115,7 @@ export type ListDashboardMovementsResponses = {
             href: string;
         }>;
         nextCursor: string | null;
+        totalCount: number;
     };
 };
 
@@ -6101,12 +6126,16 @@ export type ListObligationsData = {
     path?: never;
     query: {
         cursor?: string;
+        page?: number;
         limit?: number;
         kind: 'receivable' | 'payable';
         status?: 'pending' | 'partial' | 'settled';
+        openOnly?: boolean | 'true' | 'false';
         overdueOnly?: boolean | 'true' | 'false';
         counterpartyId?: string;
         q?: string;
+        sortBy?: 'dueDate' | 'counterpartyName' | 'remainingAmount' | 'expectedAmount' | 'status';
+        sortDir?: 'asc' | 'desc';
     };
     url: '/api/v1/obligations';
 };
@@ -6201,6 +6230,7 @@ export type ListObligationsResponses = {
             }>;
         }>;
         nextCursor: string | null;
+        totalCount: number;
     };
 };
 

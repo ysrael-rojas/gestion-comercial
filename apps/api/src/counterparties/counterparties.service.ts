@@ -19,7 +19,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, eq, gt, ilike, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, ilike, or, sql } from 'drizzle-orm';
 import type { TenantContext } from '../auth/tenant-context.js';
 import { isPgUniqueViolation } from '../config/config.mappers.js';
 import { DatabaseService } from '../db/database.service.js';
@@ -33,16 +33,16 @@ export class CounterpartiesService {
     query: ListCounterpartiesQuery,
   ): Promise<ListCounterpartiesResponse> {
     return withOrganization(this.database.db, tenant.organizationId, async (tx) => {
-      const conditions = [eq(counterparties.organizationId, tenant.organizationId)];
+      const baseConditions = [eq(counterparties.organizationId, tenant.organizationId)];
 
       if (query.role === 'customer') {
-        conditions.push(eq(counterparties.isCustomer, true));
+        baseConditions.push(eq(counterparties.isCustomer, true));
       } else if (query.role === 'supplier') {
-        conditions.push(eq(counterparties.isSupplier, true));
+        baseConditions.push(eq(counterparties.isSupplier, true));
       }
 
       if (query.activeOnly === 'true') {
-        conditions.push(eq(counterparties.isActive, true));
+        baseConditions.push(eq(counterparties.isActive, true));
       }
 
       const rawQ = query.q?.trim();
@@ -55,11 +55,20 @@ export class CounterpartiesService {
           ilike(counterparties.documentNumber, pattern),
         );
         if (searchClause) {
-          conditions.push(searchClause);
+          baseConditions.push(searchClause);
         }
       }
 
-      if (query.cursor) {
+      const [countRow] = await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(counterparties)
+        .where(and(...baseConditions));
+      const totalCount = countRow?.count ?? 0;
+
+      const isPageMode = query.page !== undefined;
+      const conditions = [...baseConditions];
+
+      if (!isPageMode && query.cursor) {
         const pipeIdx = query.cursor.lastIndexOf('|');
         if (pipeIdx > 0) {
           const encodedName = query.cursor.slice(0, pipeIdx);
@@ -78,12 +87,36 @@ export class CounterpartiesService {
         }
       }
 
-      const rows = await tx
+      const dirFn = query.sortDir === 'desc' ? desc : asc;
+      const orderByClauses = (() => {
+        switch (query.sortBy) {
+          case 'documentNumber':
+            return [dirFn(counterparties.documentNumber), asc(counterparties.id)];
+          case 'isActive':
+            return [
+              dirFn(counterparties.isActive),
+              asc(sql`lower(${counterparties.legalName})`),
+              asc(counterparties.id),
+            ];
+          case 'createdAt':
+            return [dirFn(counterparties.createdAt), asc(counterparties.id)];
+          case 'legalName':
+          default:
+            return [dirFn(sql`lower(${counterparties.legalName})`), dirFn(counterparties.id)];
+        }
+      })();
+
+      const baseQuery = tx
         .select()
         .from(counterparties)
         .where(and(...conditions))
-        .orderBy(asc(sql`lower(${counterparties.legalName})`), asc(counterparties.id))
+        .orderBy(...orderByClauses)
         .limit(query.limit + 1);
+
+      const rows =
+        query.page !== undefined
+          ? await baseQuery.offset((query.page - 1) * query.limit)
+          : await baseQuery;
 
       const hasMore = rows.length > query.limit;
       const sliced = hasMore ? rows.slice(0, query.limit) : rows;
@@ -94,6 +127,7 @@ export class CounterpartiesService {
       return {
         items: sliced.map(mapCounterpartyRow),
         nextCursor,
+        totalCount,
       };
     });
   }
