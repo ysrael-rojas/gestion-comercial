@@ -35,7 +35,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
 import type { TenantContext } from '../auth/tenant-context.js';
 import { isPgUniqueViolation } from '../config/config.mappers.js';
 import { DatabaseService } from '../db/database.service.js';
@@ -117,16 +117,26 @@ export class CashSessionsService {
     query: ListCashSessionsQuery,
   ): Promise<ListCashSessionsResponse> {
     return withOrganization(this.database.db, tenant.organizationId, async (tx) => {
-      const conditions = [eq(cashSessions.organizationId, tenant.organizationId)];
+      const baseConditions = [eq(cashSessions.organizationId, tenant.organizationId)];
 
       if (query.accountId) {
-        conditions.push(eq(cashSessions.accountId, query.accountId));
+        baseConditions.push(eq(cashSessions.accountId, query.accountId));
       }
       if (query.status) {
-        conditions.push(eq(cashSessions.status, query.status));
+        baseConditions.push(eq(cashSessions.status, query.status));
       }
 
-      if (query.cursor) {
+      const [countRow] = await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(cashSessions)
+        .where(and(...baseConditions));
+      const totalCount = countRow?.count ?? 0;
+
+      const pageNum = query.page;
+      const isPageMode = pageNum !== undefined;
+      const conditions = [...baseConditions];
+
+      if (!isPageMode && query.cursor) {
         const [cursorTimeRaw, cursorId] = query.cursor.split('|');
         if (cursorTimeRaw && cursorId) {
           const cursorDate = new Date(cursorTimeRaw);
@@ -142,12 +152,40 @@ export class CashSessionsService {
         }
       }
 
-      const rows = await tx
+      const dirFn = query.sortDir === 'asc' ? asc : desc;
+      const orderByClauses = (() => {
+        switch (query.sortBy) {
+          case 'closedAt':
+            return [
+              dirFn(cashSessions.closedAt),
+              desc(cashSessions.openedAt),
+              desc(cashSessions.id),
+            ];
+          case 'difference':
+            return [
+              dirFn(cashSessions.differenceAmount),
+              desc(cashSessions.openedAt),
+              desc(cashSessions.id),
+            ];
+          case 'status':
+            return [dirFn(cashSessions.status), desc(cashSessions.openedAt), desc(cashSessions.id)];
+          case 'openedAt':
+          default:
+            return [dirFn(cashSessions.openedAt), dirFn(cashSessions.id)];
+        }
+      })();
+
+      const baseQuery = tx
         .select()
         .from(cashSessions)
         .where(and(...conditions))
-        .orderBy(desc(cashSessions.openedAt), desc(cashSessions.id))
+        .orderBy(...orderByClauses)
         .limit(query.limit + 1);
+
+      const rows =
+        pageNum !== undefined
+          ? await baseQuery.offset((pageNum - 1) * query.limit)
+          : await baseQuery;
 
       const hasMore = rows.length > query.limit;
       const sliced = hasMore ? rows.slice(0, query.limit) : rows;
@@ -155,7 +193,7 @@ export class CashSessionsService {
       const last = sliced[sliced.length - 1];
       const nextCursor = hasMore && last ? `${last.openedAt.toISOString()}|${last.id}` : null;
 
-      return { items, nextCursor };
+      return { items, nextCursor, totalCount };
     });
   }
 

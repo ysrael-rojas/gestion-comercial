@@ -183,23 +183,23 @@ export class SalesService {
   async list(tenant: TenantContext, query: ListSalesQuery): Promise<ListSalesResponse> {
     return withOrganization(this.database.db, tenant.organizationId, async (tx) => {
       const today = businessDate();
-      const conditions = [eq(sales.organizationId, tenant.organizationId)];
+      const baseConditions = [eq(sales.organizationId, tenant.organizationId)];
 
       if (tenant.role === 'seller') {
-        conditions.push(eq(sales.createdBy, tenant.userId));
+        baseConditions.push(eq(sales.createdBy, tenant.userId));
       }
 
       if (query.from) {
-        conditions.push(gte(sales.issueDate, query.from));
+        baseConditions.push(gte(sales.issueDate, query.from));
       }
       if (query.to) {
-        conditions.push(lte(sales.issueDate, query.to));
+        baseConditions.push(lte(sales.issueDate, query.to));
       }
       if (query.status) {
-        conditions.push(eq(sales.status, query.status));
+        baseConditions.push(eq(sales.status, query.status));
       }
       if (query.paymentCondition) {
-        conditions.push(eq(sales.paymentCondition, query.paymentCondition));
+        baseConditions.push(eq(sales.paymentCondition, query.paymentCondition));
       }
 
       const rawQ = query.q?.trim();
@@ -228,11 +228,14 @@ export class SalesService {
 
         const searchClause = or(...searchParts);
         if (searchClause) {
-          conditions.push(searchClause);
+          baseConditions.push(searchClause);
         }
       }
 
-      if (query.cursor) {
+      const isPageMode = query.page !== undefined;
+      const conditions = [...baseConditions];
+
+      if (!isPageMode && query.cursor) {
         const pipeIdx = query.cursor.lastIndexOf('|');
         if (pipeIdx > 0) {
           const cursorDate = query.cursor.slice(0, pipeIdx);
@@ -249,6 +252,77 @@ export class SalesService {
         }
       }
 
+      const dirFn = query.sortDir === 'asc' ? asc : desc;
+      const orderByClauses = (() => {
+        switch (query.sortBy) {
+          case 'voucherNumber':
+            return [dirFn(sales.series), dirFn(sales.correlativo), desc(sales.id)];
+          case 'counterparty':
+            return [
+              dirFn(sql`coalesce(lower(${counterparties.legalName}), '')`),
+              desc(sales.issueDate),
+              desc(sales.id),
+            ];
+          case 'total':
+            return [dirFn(sales.total), desc(sales.issueDate), desc(sales.id)];
+          case 'status':
+            return [dirFn(sales.status), desc(sales.issueDate), desc(sales.id)];
+          case 'issueDate':
+          default:
+            return [dirFn(sales.issueDate), dirFn(sales.id)];
+        }
+      })();
+
+      const offset = query.page !== undefined ? (query.page - 1) * query.limit : 0;
+
+      if (query.paymentStatus) {
+        const allRows = await tx
+          .select({
+            sale: sales,
+            counterparty: counterparties,
+            createdByName: user.name,
+          })
+          .from(sales)
+          .leftJoin(counterparties, eq(sales.counterpartyId, counterparties.id))
+          .leftJoin(user, eq(sales.createdBy, user.id))
+          .where(and(...conditions))
+          .orderBy(...orderByClauses);
+
+        const summaries = await this.loadPaymentSummariesForSales(
+          tx,
+          tenant.organizationId,
+          allRows.map((r) => r.sale),
+          today,
+        );
+
+        const filtered = allRows
+          .map((r) => mapSaleRow(r.sale, r.counterparty, r.createdByName, summaries.get(r.sale.id)))
+          .filter((item) => item.paymentStatus === query.paymentStatus);
+
+        const totalCount = filtered.length;
+        const pageRows = isPageMode
+          ? filtered.slice(offset, offset + query.limit)
+          : filtered.slice(0, query.limit);
+        const hasMore = isPageMode
+          ? offset + pageRows.length < totalCount
+          : filtered.length > query.limit;
+        const last = pageRows[pageRows.length - 1];
+        const nextCursor = hasMore && last ? `${last.issueDate}|${last.id}` : null;
+
+        return {
+          items: pageRows,
+          nextCursor,
+          totalCount,
+        };
+      }
+
+      const [countRow] = await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(sales)
+        .leftJoin(counterparties, eq(sales.counterpartyId, counterparties.id))
+        .where(and(...baseConditions));
+      const totalCount = countRow?.count ?? 0;
+
       const baseQuery = tx
         .select({
           sale: sales,
@@ -259,9 +333,10 @@ export class SalesService {
         .leftJoin(counterparties, eq(sales.counterpartyId, counterparties.id))
         .leftJoin(user, eq(sales.createdBy, user.id))
         .where(and(...conditions))
-        .orderBy(desc(sales.issueDate), desc(sales.id));
+        .orderBy(...orderByClauses)
+        .limit(query.limit + 1);
 
-      const rows = query.paymentStatus ? await baseQuery : await baseQuery.limit(query.limit + 1);
+      const rows = isPageMode ? await baseQuery.offset(offset) : await baseQuery;
 
       const summaries = await this.loadPaymentSummariesForSales(
         tx,
@@ -270,13 +345,9 @@ export class SalesService {
         today,
       );
 
-      let mapped = rows.map((r) =>
+      const mapped = rows.map((r) =>
         mapSaleRow(r.sale, r.counterparty, r.createdByName, summaries.get(r.sale.id)),
       );
-
-      if (query.paymentStatus) {
-        mapped = mapped.filter((item) => item.paymentStatus === query.paymentStatus);
-      }
 
       const hasMore = mapped.length > query.limit;
       const items = hasMore ? mapped.slice(0, query.limit) : mapped;
@@ -286,6 +357,7 @@ export class SalesService {
       return {
         items,
         nextCursor,
+        totalCount,
       };
     });
   }

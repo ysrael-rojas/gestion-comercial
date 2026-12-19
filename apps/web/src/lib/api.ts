@@ -143,6 +143,7 @@ export type MeResponse = GetMeResponse;
 export type OrganizationConfigResponse = GetOrganizationConfigResponse;
 export type VoucherSeries = ListVoucherSeriesResponse['items'][number];
 export type LegalThreshold = ListLegalThresholdsResponse['items'][number];
+export type TaxRate = Awaited<ReturnType<typeof fetchTaxRates>>['items'][number];
 export type ConfigAuditLogItem = ListConfigAuditLogResponse['items'][number];
 export type AccountWithBalance = ListAccountsResponse['items'][number];
 export type LedgerEntry = ListLedgerEntriesResponse['items'][number];
@@ -272,6 +273,7 @@ export async function fetchAuditLog(params?: {
   entityType?: string;
   limit?: number;
   cursor?: string;
+  page?: number;
 }) {
   return unwrap(
     await listConfigAuditLog({
@@ -280,6 +282,7 @@ export async function fetchAuditLog(params?: {
         entityType: params?.entityType,
         limit: params?.limit ?? 20,
         cursor: params?.cursor,
+        page: params?.page,
       },
     }),
   );
@@ -313,6 +316,9 @@ export async function fetchLedgerEntries(params?: {
   to?: string;
   limit?: number;
   cursor?: string;
+  page?: number;
+  sortBy?: 'occurredAt' | 'businessDate' | 'amount' | 'direction';
+  sortDir?: 'asc' | 'desc';
 }): Promise<ListLedgerEntriesResponse> {
   return unwrap(
     await listLedgerEntries({
@@ -323,6 +329,9 @@ export async function fetchLedgerEntries(params?: {
         to: params?.to || undefined,
         limit: params?.limit ?? 25,
         cursor: params?.cursor,
+        page: params?.page,
+        sortBy: params?.sortBy,
+        sortDir: params?.sortDir,
       },
     }),
   );
@@ -349,6 +358,9 @@ export async function fetchCounterparties(params?: {
   activeOnly?: boolean;
   limit?: number;
   cursor?: string;
+  page?: number;
+  sortBy?: 'legalName' | 'documentNumber' | 'isActive' | 'createdAt';
+  sortDir?: 'asc' | 'desc';
 }): Promise<ListCounterpartiesResponse> {
   return unwrap(
     await listCounterparties({
@@ -359,6 +371,9 @@ export async function fetchCounterparties(params?: {
         activeOnly: params?.activeOnly ? 'true' : undefined,
         limit: params?.limit ?? 25,
         cursor: params?.cursor,
+        page: params?.page,
+        sortBy: params?.sortBy,
+        sortDir: params?.sortDir,
       },
     }),
   );
@@ -400,6 +415,9 @@ export async function fetchSales(params?: {
   q?: string;
   limit?: number;
   cursor?: string;
+  page?: number;
+  sortBy?: 'issueDate' | 'voucherNumber' | 'counterparty' | 'total' | 'status';
+  sortDir?: 'asc' | 'desc';
 }): Promise<ListSalesResponse> {
   return unwrap(
     await listSales({
@@ -413,6 +431,9 @@ export async function fetchSales(params?: {
         q: params?.q?.trim() || undefined,
         limit: params?.limit ?? 25,
         cursor: params?.cursor,
+        page: params?.page,
+        sortBy: params?.sortBy,
+        sortDir: params?.sortDir,
       },
     }),
   );
@@ -594,6 +615,9 @@ export async function fetchCashSessions(params?: {
   status?: 'open' | 'closed';
   limit?: number;
   cursor?: string;
+  page?: number;
+  sortBy?: 'openedAt' | 'closedAt' | 'difference' | 'status';
+  sortDir?: 'asc' | 'desc';
 }): Promise<ListCashSessionsResult> {
   return unwrap(
     await listCashSessions({
@@ -603,6 +627,9 @@ export async function fetchCashSessions(params?: {
         status: params?.status,
         limit: params?.limit ?? 20,
         cursor: params?.cursor,
+        page: params?.page,
+        sortBy: params?.sortBy,
+        sortDir: params?.sortDir,
       },
     }),
   );
@@ -673,6 +700,9 @@ export async function fetchPurchases(params?: {
   q?: string;
   limit?: number;
   cursor?: string;
+  page?: number;
+  sortBy?: 'issueDate' | 'voucherNumber' | 'supplier' | 'total' | 'status';
+  sortDir?: 'asc' | 'desc';
 }): Promise<ListPurchasesResponse> {
   return unwrap(
     await listPurchases({
@@ -687,6 +717,9 @@ export async function fetchPurchases(params?: {
         q: params?.q?.trim() || undefined,
         limit: params?.limit ?? 25,
         cursor: params?.cursor,
+        page: params?.page,
+        sortBy: params?.sortBy,
+        sortDir: params?.sortDir,
       },
     }),
   );

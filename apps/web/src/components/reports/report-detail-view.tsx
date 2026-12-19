@@ -10,12 +10,8 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  type ColumnDef,
+  DataTable,
 } from '@gestion-comercial/ui-web';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Download, FileSpreadsheet, FileText, Lock, ShieldAlert } from 'lucide-react';
@@ -95,6 +91,12 @@ function ReportEmptyBanner() {
   );
 }
 
+function parseSortableMoney(value: string | null | undefined): number {
+  if (!value) return 0;
+  const parsed = Number.parseFloat(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
 function ReportBody({ report }: { report: ReportData }) {
   switch (report.reportType) {
     case 'cash-today':
@@ -135,9 +137,84 @@ function ReportBody({ report }: { report: ReportData }) {
                     </p>
                   ) : (
                     <>
-                      <div className="space-y-3 sm:hidden">
-                        {report.sessions.map((s) => (
-                          <div key={s.id} className="space-y-2 rounded-lg border border-border p-3">
+                      <DataTable
+                        tableId="report-cash-today-sessions"
+                        columns={[
+                          {
+                            id: 'accountName',
+                            accessorKey: 'accountName',
+                            meta: { label: 'Caja', hideable: false, cellClassName: 'font-medium' },
+                            header: 'Caja',
+                          },
+                          {
+                            id: 'status',
+                            accessorKey: 'status',
+                            meta: { label: 'Estado' },
+                            header: 'Estado',
+                            cell: ({ row }) => (
+                              <Badge variant={row.original.status === 'open' ? 'info' : 'neutral'}>
+                                {row.original.status === 'open' ? 'Abierta' : 'Cerrada'}
+                              </Badge>
+                            ),
+                          },
+                          {
+                            id: 'openingAmount',
+                            accessorFn: (row) => parseSortableMoney(row.openingAmount),
+                            meta: {
+                              label: 'Apertura',
+                              align: 'right',
+                              cellClassName: 'font-mono tabular-nums',
+                            },
+                            header: 'Apertura',
+                            cell: ({ row }) => formatMoney('PEN', row.original.openingAmount),
+                          },
+                          {
+                            id: 'expectedAmount',
+                            accessorFn: (row) => parseSortableMoney(row.expectedAmount),
+                            meta: {
+                              label: 'La caja debería tener',
+                              align: 'right',
+                              cellClassName: 'font-mono tabular-nums',
+                            },
+                            header: 'La caja debería tener',
+                            cell: ({ row }) => formatMoney('PEN', row.original.expectedAmount),
+                          },
+                          {
+                            id: 'countedAmount',
+                            accessorFn: (row) => parseSortableMoney(row.countedAmount),
+                            meta: {
+                              label: 'Conté',
+                              align: 'right',
+                              cellClassName: 'font-mono tabular-nums',
+                            },
+                            header: 'Conté',
+                            cell: ({ row }) =>
+                              row.original.countedAmount
+                                ? formatMoney('PEN', row.original.countedAmount)
+                                : '—',
+                          },
+                          {
+                            id: 'differenceAmount',
+                            accessorFn: (row) => parseSortableMoney(row.differenceAmount),
+                            meta: {
+                              label: 'Diferencia',
+                              align: 'right',
+                              cellClassName: 'font-mono tabular-nums',
+                            },
+                            header: 'Diferencia',
+                            cell: ({ row }) =>
+                              row.original.differenceAmount
+                                ? formatMoney('PEN', row.original.differenceAmount)
+                                : '—',
+                          },
+                        ]}
+                        data={report.sessions}
+                        getRowId={(s) => s.id}
+                        defaultPageSize={10}
+                        emptyTitle="Sin sesiones registradas"
+                        labels={UI_COPY.dataTable}
+                        renderMobileCard={(s) => (
+                          <div className="space-y-2">
                             <div className="flex items-center justify-between gap-2">
                               <span className="font-semibold text-foreground">{s.accountName}</span>
                               <Badge variant={s.status === 'open' ? 'info' : 'neutral'}>
@@ -175,49 +252,8 @@ function ReportBody({ report }: { report: ReportData }) {
                               ) : null}
                             </div>
                           </div>
-                        ))}
-                      </div>
-
-                      <div className="hidden sm:block">
-                        <Table>
-                          <TableHeader>
-                            <TableRow>
-                              <TableHead>Caja</TableHead>
-                              <TableHead>Estado</TableHead>
-                              <TableHead className="text-right">Apertura</TableHead>
-                              <TableHead className="text-right">La caja debería tener</TableHead>
-                              <TableHead className="text-right">Conté</TableHead>
-                              <TableHead className="text-right">Diferencia</TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {report.sessions.map((s) => (
-                              <TableRow key={s.id}>
-                                <TableCell className="font-medium">{s.accountName}</TableCell>
-                                <TableCell>
-                                  <Badge variant={s.status === 'open' ? 'info' : 'neutral'}>
-                                    {s.status === 'open' ? 'Abierta' : 'Cerrada'}
-                                  </Badge>
-                                </TableCell>
-                                <TableCell className="text-right font-mono tabular-nums">
-                                  {formatMoney('PEN', s.openingAmount)}
-                                </TableCell>
-                                <TableCell className="text-right font-mono tabular-nums">
-                                  {formatMoney('PEN', s.expectedAmount)}
-                                </TableCell>
-                                <TableCell className="text-right font-mono tabular-nums">
-                                  {s.countedAmount ? formatMoney('PEN', s.countedAmount) : '—'}
-                                </TableCell>
-                                <TableCell className="text-right font-mono tabular-nums">
-                                  {s.differenceAmount
-                                    ? formatMoney('PEN', s.differenceAmount)
-                                    : '—'}
-                                </TableCell>
-                              </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
-                      </div>
+                        )}
+                      />
                     </>
                   )}
                 </CardContent>
@@ -234,9 +270,62 @@ function ReportBody({ report }: { report: ReportData }) {
                     </p>
                   ) : (
                     <>
-                      <div className="space-y-2 sm:hidden">
-                        {report.movements.map((m) => (
-                          <div key={m.id} className="space-y-1 rounded-lg border border-border p-3">
+                      <DataTable
+                        tableId="report-cash-today-movements"
+                        columns={[
+                          {
+                            id: 'businessDate',
+                            accessorKey: 'businessDate',
+                            meta: {
+                              label: 'Fecha',
+                              cellClassName: 'font-mono text-xs tabular-nums',
+                            },
+                            header: 'Fecha',
+                          },
+                          {
+                            id: 'directionLabel',
+                            accessorKey: 'directionLabel',
+                            meta: { label: 'Tipo' },
+                            header: 'Tipo',
+                          },
+                          {
+                            id: 'methodLabel',
+                            accessorKey: 'methodLabel',
+                            meta: { label: 'Medio' },
+                            header: 'Medio',
+                          },
+                          {
+                            id: 'actorName',
+                            accessorKey: 'actorName',
+                            meta: { label: 'Registrado por' },
+                            header: 'Registrado por',
+                          },
+                          {
+                            id: 'description',
+                            accessorKey: 'description',
+                            meta: { label: 'Detalle', hideable: false },
+                            header: 'Detalle',
+                          },
+                          {
+                            id: 'amountPen',
+                            accessorFn: (row) => parseSortableMoney(row.amountPen),
+                            meta: {
+                              label: 'Monto',
+                              align: 'right',
+                              hideable: false,
+                              cellClassName: 'font-mono font-semibold tabular-nums',
+                            },
+                            header: 'Monto',
+                            cell: ({ row }) => formatMoney('PEN', row.original.amountPen),
+                          },
+                        ]}
+                        data={report.movements}
+                        getRowId={(m) => m.id}
+                        defaultPageSize={25}
+                        emptyTitle="Sin movimientos en caja"
+                        labels={UI_COPY.dataTable}
+                        renderMobileCard={(m) => (
+                          <div className="space-y-1">
                             <div className="flex items-center justify-between gap-2">
                               <span className="text-sm font-semibold text-foreground">
                                 {m.description}
@@ -250,37 +339,8 @@ function ReportBody({ report }: { report: ReportData }) {
                               {m.businessDate} · {m.actorName} · {m.methodLabel}
                             </p>
                           </div>
-                        ))}
-                      </div>
-
-                      <div className="hidden sm:block">
-                        <Table>
-                          <TableHeader>
-                            <TableRow>
-                              <TableHead>Fecha</TableHead>
-                              <TableHead>Tipo</TableHead>
-                              <TableHead>Medio</TableHead>
-                              <TableHead>Registrado por</TableHead>
-                              <TableHead>Detalle</TableHead>
-                              <TableHead className="text-right">Monto</TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {report.movements.map((m) => (
-                              <TableRow key={m.id}>
-                                <TableCell>{m.businessDate}</TableCell>
-                                <TableCell>{m.directionLabel}</TableCell>
-                                <TableCell>{m.methodLabel}</TableCell>
-                                <TableCell>{m.actorName}</TableCell>
-                                <TableCell>{m.description}</TableCell>
-                                <TableCell className="text-right font-mono font-semibold tabular-nums">
-                                  {formatMoney('PEN', m.amountPen)}
-                                </TableCell>
-                              </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
-                      </div>
+                        )}
+                      />
                     </>
                   )}
                 </CardContent>
@@ -317,12 +377,87 @@ function ReportBody({ report }: { report: ReportData }) {
                 <CardTitle className="text-lg">Movimientos por cuenta</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="space-y-3 sm:hidden">
-                  {report.accounts.map((acc) => (
-                    <div
-                      key={acc.accountId}
-                      className="space-y-2 rounded-lg border border-border p-3"
-                    >
+                <DataTable
+                  tableId="report-cash-flow"
+                  columns={[
+                    {
+                      id: 'accountName',
+                      accessorKey: 'accountName',
+                      meta: { label: 'Cuenta', hideable: false, cellClassName: 'font-medium' },
+                      header: 'Cuenta',
+                    },
+                    {
+                      id: 'kindLabel',
+                      accessorKey: 'kindLabel',
+                      meta: { label: 'Tipo' },
+                      header: 'Tipo',
+                    },
+                    {
+                      id: 'openingPeriodBalance',
+                      accessorFn: (row) => parseSortableMoney(row.openingPeriodBalance),
+                      meta: {
+                        label: 'Inicio',
+                        align: 'right',
+                        cellClassName: 'font-mono tabular-nums',
+                      },
+                      header: 'Inicio',
+                      cell: ({ row }) =>
+                        formatMoney(row.original.currency, row.original.openingPeriodBalance),
+                    },
+                    {
+                      id: 'totalIn',
+                      accessorFn: (row) => parseSortableMoney(row.totalIn),
+                      meta: {
+                        label: 'Entradas',
+                        align: 'right',
+                        cellClassName: 'font-mono tabular-nums',
+                      },
+                      header: 'Entradas',
+                      cell: ({ row }) => formatMoney(row.original.currency, row.original.totalIn),
+                    },
+                    {
+                      id: 'totalOut',
+                      accessorFn: (row) => parseSortableMoney(row.totalOut),
+                      meta: {
+                        label: 'Salidas',
+                        align: 'right',
+                        cellClassName: 'font-mono tabular-nums',
+                      },
+                      header: 'Salidas',
+                      cell: ({ row }) => formatMoney(row.original.currency, row.original.totalOut),
+                    },
+                    {
+                      id: 'netFlow',
+                      accessorFn: (row) => parseSortableMoney(row.netFlow),
+                      meta: {
+                        label: 'Flujo neto',
+                        align: 'right',
+                        cellClassName: 'font-mono tabular-nums',
+                      },
+                      header: 'Flujo neto',
+                      cell: ({ row }) => formatMoney(row.original.currency, row.original.netFlow),
+                    },
+                    {
+                      id: 'closingPeriodBalance',
+                      accessorFn: (row) => parseSortableMoney(row.closingPeriodBalance),
+                      meta: {
+                        label: 'Saldo al cierre',
+                        align: 'right',
+                        hideable: false,
+                        cellClassName: 'font-mono font-bold tabular-nums',
+                      },
+                      header: 'Saldo al cierre',
+                      cell: ({ row }) =>
+                        formatMoney(row.original.currency, row.original.closingPeriodBalance),
+                    },
+                  ]}
+                  data={report.accounts}
+                  getRowId={(acc) => acc.accountId}
+                  defaultPageSize={25}
+                  emptyTitle="Sin cuentas en el periodo"
+                  labels={UI_COPY.dataTable}
+                  renderMobileCard={(acc) => (
+                    <div className="space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="font-semibold text-foreground">{acc.accountName}</span>
                         <Badge variant="neutral">{acc.kindLabel}</Badge>
@@ -330,71 +465,32 @@ function ReportBody({ report }: { report: ReportData }) {
                       <div className="grid grid-cols-2 gap-1.5 text-xs">
                         <div>
                           Inicio:{' '}
-                          <span className="font-mono">
+                          <span className="font-mono tabular-nums">
                             {formatMoney(acc.currency, acc.openingPeriodBalance)}
                           </span>
                         </div>
                         <div>
                           Cierre:{' '}
-                          <span className="font-mono font-bold">
+                          <span className="font-mono font-bold tabular-nums">
                             {formatMoney(acc.currency, acc.closingPeriodBalance)}
                           </span>
                         </div>
                         <div>
                           Entró:{' '}
-                          <span className="font-mono">
+                          <span className="font-mono tabular-nums">
                             {formatMoney(acc.currency, acc.totalIn)}
                           </span>
                         </div>
                         <div>
                           Salió:{' '}
-                          <span className="font-mono">
+                          <span className="font-mono tabular-nums">
                             {formatMoney(acc.currency, acc.totalOut)}
                           </span>
                         </div>
                       </div>
                     </div>
-                  ))}
-                </div>
-
-                <div className="hidden sm:block">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Cuenta</TableHead>
-                        <TableHead>Tipo</TableHead>
-                        <TableHead className="text-right">Inicio</TableHead>
-                        <TableHead className="text-right">Entradas</TableHead>
-                        <TableHead className="text-right">Salidas</TableHead>
-                        <TableHead className="text-right">Flujo neto</TableHead>
-                        <TableHead className="text-right">Saldo al cierre</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {report.accounts.map((acc) => (
-                        <TableRow key={acc.accountId}>
-                          <TableCell className="font-medium">{acc.accountName}</TableCell>
-                          <TableCell>{acc.kindLabel}</TableCell>
-                          <TableCell className="text-right font-mono tabular-nums">
-                            {formatMoney(acc.currency, acc.openingPeriodBalance)}
-                          </TableCell>
-                          <TableCell className="text-right font-mono tabular-nums">
-                            {formatMoney(acc.currency, acc.totalIn)}
-                          </TableCell>
-                          <TableCell className="text-right font-mono tabular-nums">
-                            {formatMoney(acc.currency, acc.totalOut)}
-                          </TableCell>
-                          <TableCell className="text-right font-mono tabular-nums">
-                            {formatMoney(acc.currency, acc.netFlow)}
-                          </TableCell>
-                          <TableCell className="text-right font-mono font-bold tabular-nums">
-                            {formatMoney(acc.currency, acc.closingPeriodBalance)}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
+                  )}
+                />
               </CardContent>
             </Card>
           )}
@@ -449,68 +545,111 @@ function ReportBody({ report }: { report: ReportData }) {
                 <CardTitle className="text-lg">Pendiente por {partyLabel.toLowerCase()}</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="space-y-3 sm:hidden">
-                  {report.byParty.map((p) => (
-                    <div key={p.partyId} className="space-y-2 rounded-lg border border-border p-3">
+                <DataTable
+                  tableId={`report-${report.reportType}`}
+                  columns={[
+                    {
+                      id: 'partyName',
+                      accessorKey: 'partyName',
+                      meta: { label: partyLabel, hideable: false, cellClassName: 'font-medium' },
+                      header: partyLabel,
+                      cell: ({ row }) => (
+                        <div>
+                          <div>{row.original.partyName}</div>
+                          <div className="font-mono text-xs text-muted-foreground tabular-nums">
+                            {row.original.documentLabel} {row.original.documentNumber}
+                          </div>
+                        </div>
+                      ),
+                    },
+                    {
+                      id: 'currentPen',
+                      accessorFn: (row) => parseSortableMoney(row.currentPen),
+                      meta: {
+                        label: 'Por vencer',
+                        align: 'right',
+                        cellClassName: 'font-mono tabular-nums',
+                      },
+                      header: 'Por vencer',
+                      cell: ({ row }) => formatMoney('PEN', row.original.currentPen),
+                    },
+                    {
+                      id: 'bucket0To30Pen',
+                      accessorFn: (row) => parseSortableMoney(row.bucket0To30Pen),
+                      meta: {
+                        label: '0-30 d',
+                        align: 'right',
+                        cellClassName: 'font-mono tabular-nums',
+                      },
+                      header: '0-30 d',
+                      cell: ({ row }) => formatMoney('PEN', row.original.bucket0To30Pen),
+                    },
+                    {
+                      id: 'bucket31To60Pen',
+                      accessorFn: (row) => parseSortableMoney(row.bucket31To60Pen),
+                      meta: {
+                        label: '31-60 d',
+                        align: 'right',
+                        cellClassName: 'font-mono tabular-nums',
+                      },
+                      header: '31-60 d',
+                      cell: ({ row }) => formatMoney('PEN', row.original.bucket31To60Pen),
+                    },
+                    {
+                      id: 'bucket61To90Pen',
+                      accessorFn: (row) => parseSortableMoney(row.bucket61To90Pen),
+                      meta: {
+                        label: '61-90 d',
+                        align: 'right',
+                        cellClassName: 'font-mono tabular-nums',
+                      },
+                      header: '61-90 d',
+                      cell: ({ row }) => formatMoney('PEN', row.original.bucket61To90Pen),
+                    },
+                    {
+                      id: 'bucket90PlusPen',
+                      accessorFn: (row) => parseSortableMoney(row.bucket90PlusPen),
+                      meta: {
+                        label: '90+ d',
+                        align: 'right',
+                        cellClassName: 'font-mono tabular-nums',
+                      },
+                      header: '90+ d',
+                      cell: ({ row }) => formatMoney('PEN', row.original.bucket90PlusPen),
+                    },
+                    {
+                      id: 'totalPendingPen',
+                      accessorFn: (row) => parseSortableMoney(row.totalPendingPen),
+                      meta: {
+                        label: 'Total',
+                        align: 'right',
+                        hideable: false,
+                        cellClassName: 'font-mono font-bold tabular-nums',
+                      },
+                      header: 'Total',
+                      cell: ({ row }) => formatMoney('PEN', row.original.totalPendingPen),
+                    },
+                  ]}
+                  data={report.byParty}
+                  getRowId={(p) => p.partyId}
+                  defaultPageSize={25}
+                  emptyTitle="Sin saldos pendientes"
+                  labels={UI_COPY.dataTable}
+                  renderMobileCard={(p) => (
+                    <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold text-foreground">{p.partyName}</span>
                         <span className="font-mono font-bold tabular-nums">
                           {formatMoney('PEN', p.totalPendingPen)}
                         </span>
                       </div>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="font-mono text-xs text-muted-foreground tabular-nums">
                         {p.documentLabel} {p.documentNumber} · Vencido:{' '}
                         {formatMoney('PEN', p.overduePen)}
                       </p>
                     </div>
-                  ))}
-                </div>
-
-                <div className="hidden sm:block">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>{partyLabel}</TableHead>
-                        <TableHead className="text-right">Por vencer</TableHead>
-                        <TableHead className="text-right">0-30 d</TableHead>
-                        <TableHead className="text-right">31-60 d</TableHead>
-                        <TableHead className="text-right">61-90 d</TableHead>
-                        <TableHead className="text-right">90+ d</TableHead>
-                        <TableHead className="text-right">Total</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {report.byParty.map((p) => (
-                        <TableRow key={p.partyId}>
-                          <TableCell className="font-medium">
-                            <div>{p.partyName}</div>
-                            <div className="text-xs text-muted-foreground">
-                              {p.documentLabel} {p.documentNumber}
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-right font-mono tabular-nums">
-                            {formatMoney('PEN', p.currentPen)}
-                          </TableCell>
-                          <TableCell className="text-right font-mono tabular-nums">
-                            {formatMoney('PEN', p.bucket0To30Pen)}
-                          </TableCell>
-                          <TableCell className="text-right font-mono tabular-nums">
-                            {formatMoney('PEN', p.bucket31To60Pen)}
-                          </TableCell>
-                          <TableCell className="text-right font-mono tabular-nums">
-                            {formatMoney('PEN', p.bucket61To90Pen)}
-                          </TableCell>
-                          <TableCell className="text-right font-mono tabular-nums">
-                            {formatMoney('PEN', p.bucket90PlusPen)}
-                          </TableCell>
-                          <TableCell className="text-right font-mono font-bold tabular-nums">
-                            {formatMoney('PEN', p.totalPendingPen)}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
+                  )}
+                />
               </CardContent>
             </Card>
           )}
@@ -543,14 +682,70 @@ function ReportBody({ report }: { report: ReportData }) {
                 <CardTitle className="text-lg">Detalle de comprobantes</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="space-y-3 sm:hidden">
-                  {report.items.map((item) => (
-                    <div
-                      key={item.saleId}
-                      className="space-y-1.5 rounded-lg border border-border p-3"
-                    >
+                <DataTable
+                  tableId="report-sales-period"
+                  columns={[
+                    {
+                      id: 'issueDate',
+                      accessorKey: 'issueDate',
+                      meta: { label: 'Fecha', cellClassName: 'font-mono text-xs tabular-nums' },
+                      header: 'Fecha',
+                    },
+                    {
+                      id: 'voucherLabel',
+                      accessorKey: 'voucherLabel',
+                      meta: {
+                        label: 'Comprobante',
+                        hideable: false,
+                        cellClassName: 'font-mono font-medium tabular-nums',
+                      },
+                      header: 'Comprobante',
+                    },
+                    {
+                      id: 'customerName',
+                      accessorKey: 'customerName',
+                      meta: { label: 'Cliente' },
+                      header: 'Cliente',
+                    },
+                    {
+                      id: 'paymentStatusLabel',
+                      accessorKey: 'paymentStatusLabel',
+                      meta: { label: 'Cobro' },
+                      header: 'Cobro',
+                      cell: ({ row }) => (
+                        <Badge variant="neutral">{row.original.paymentStatusLabel}</Badge>
+                      ),
+                    },
+                    {
+                      id: 'sellerName',
+                      accessorKey: 'sellerName',
+                      meta: { label: 'Registrado por' },
+                      header: 'Registrado por',
+                    },
+                    {
+                      id: 'totalPen',
+                      accessorFn: (row) => parseSortableMoney(row.totalPen),
+                      meta: {
+                        label: 'Total (S/)',
+                        align: 'right',
+                        hideable: false,
+                        cellClassName: 'font-mono font-bold tabular-nums',
+                      },
+                      header: 'Total (S/)',
+                      cell: ({ row }) => formatMoney('PEN', row.original.totalPen),
+                    },
+                  ]}
+                  data={report.items}
+                  getRowId={(item) => item.saleId}
+                  defaultPageSize={25}
+                  emptyTitle="Sin comprobantes en el periodo"
+                  labels={UI_COPY.dataTable}
+                  renderMobileCard={(item) => (
+                    <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-foreground">{item.voucherLabel}</span>
+                        <span className="font-mono font-semibold text-foreground tabular-nums">
+                          {item.voucherLabel}
+                        </span>
                         <span className="font-mono font-bold tabular-nums">
                           {formatMoney('PEN', item.totalPen)}
                         </span>
@@ -559,39 +754,8 @@ function ReportBody({ report }: { report: ReportData }) {
                         {item.issueDate} · {item.customerName} · {item.paymentStatusLabel}
                       </p>
                     </div>
-                  ))}
-                </div>
-
-                <div className="hidden sm:block">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Fecha</TableHead>
-                        <TableHead>Comprobante</TableHead>
-                        <TableHead>Cliente</TableHead>
-                        <TableHead>Cobro</TableHead>
-                        <TableHead>Registrado por</TableHead>
-                        <TableHead className="text-right">Total (S/)</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {report.items.map((item) => (
-                        <TableRow key={item.saleId}>
-                          <TableCell>{item.issueDate}</TableCell>
-                          <TableCell className="font-medium">{item.voucherLabel}</TableCell>
-                          <TableCell>{item.customerName}</TableCell>
-                          <TableCell>
-                            <Badge variant="neutral">{item.paymentStatusLabel}</Badge>
-                          </TableCell>
-                          <TableCell>{item.sellerName}</TableCell>
-                          <TableCell className="text-right font-mono font-bold tabular-nums">
-                            {formatMoney('PEN', item.totalPen)}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
+                  )}
+                />
               </CardContent>
             </Card>
           )}
@@ -623,14 +787,72 @@ function ReportBody({ report }: { report: ReportData }) {
                 <CardTitle className="text-lg">Detalle de compras</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="space-y-3 sm:hidden">
-                  {report.items.map((item) => (
-                    <div
-                      key={item.purchaseId}
-                      className="space-y-1.5 rounded-lg border border-border p-3"
-                    >
+                <DataTable
+                  tableId="report-purchases-period"
+                  columns={[
+                    {
+                      id: 'issueDate',
+                      accessorKey: 'issueDate',
+                      meta: { label: 'Fecha', cellClassName: 'font-mono text-xs tabular-nums' },
+                      header: 'Fecha',
+                    },
+                    {
+                      id: 'voucherLabel',
+                      accessorKey: 'voucherLabel',
+                      meta: {
+                        label: 'Comprobante',
+                        hideable: false,
+                        cellClassName: 'font-mono font-medium tabular-nums',
+                      },
+                      header: 'Comprobante',
+                    },
+                    {
+                      id: 'supplierName',
+                      accessorKey: 'supplierName',
+                      meta: { label: 'Proveedor' },
+                      header: 'Proveedor',
+                    },
+                    {
+                      id: 'deductibleIgvLabel',
+                      accessorKey: 'deductibleIgvLabel',
+                      meta: { label: 'Descuenta IGV' },
+                      header: 'Descuenta IGV',
+                      cell: ({ row }) => (
+                        <Badge variant={row.original.isDeductibleIgv ? 'success' : 'neutral'}>
+                          {row.original.deductibleIgvLabel}
+                        </Badge>
+                      ),
+                    },
+                    {
+                      id: 'paymentStatusLabel',
+                      accessorKey: 'paymentStatusLabel',
+                      meta: { label: 'Pago' },
+                      header: 'Pago',
+                    },
+                    {
+                      id: 'totalPen',
+                      accessorFn: (row) => parseSortableMoney(row.totalPen),
+                      meta: {
+                        label: 'Total (S/)',
+                        align: 'right',
+                        hideable: false,
+                        cellClassName: 'font-mono font-bold tabular-nums',
+                      },
+                      header: 'Total (S/)',
+                      cell: ({ row }) => formatMoney('PEN', row.original.totalPen),
+                    },
+                  ]}
+                  data={report.items}
+                  getRowId={(item) => item.purchaseId}
+                  defaultPageSize={25}
+                  emptyTitle="Sin compras en el periodo"
+                  labels={UI_COPY.dataTable}
+                  renderMobileCard={(item) => (
+                    <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-foreground">{item.voucherLabel}</span>
+                        <span className="font-mono font-semibold text-foreground tabular-nums">
+                          {item.voucherLabel}
+                        </span>
                         <span className="font-mono font-bold tabular-nums">
                           {formatMoney('PEN', item.totalPen)}
                         </span>
@@ -640,41 +862,8 @@ function ReportBody({ report }: { report: ReportData }) {
                         {item.deductibleIgvLabel}
                       </p>
                     </div>
-                  ))}
-                </div>
-
-                <div className="hidden sm:block">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Fecha</TableHead>
-                        <TableHead>Comprobante</TableHead>
-                        <TableHead>Proveedor</TableHead>
-                        <TableHead>Descuenta IGV</TableHead>
-                        <TableHead>Pago</TableHead>
-                        <TableHead className="text-right">Total (S/)</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {report.items.map((item) => (
-                        <TableRow key={item.purchaseId}>
-                          <TableCell>{item.issueDate}</TableCell>
-                          <TableCell className="font-medium">{item.voucherLabel}</TableCell>
-                          <TableCell>{item.supplierName}</TableCell>
-                          <TableCell>
-                            <Badge variant={item.isDeductibleIgv ? 'success' : 'neutral'}>
-                              {item.deductibleIgvLabel}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>{item.paymentStatusLabel}</TableCell>
-                          <TableCell className="text-right font-mono font-bold tabular-nums">
-                            {formatMoney('PEN', item.totalPen)}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
+                  )}
+                />
               </CardContent>
             </Card>
           )}
@@ -722,14 +911,67 @@ function ReportBody({ report }: { report: ReportData }) {
                 <CardTitle className="text-lg">Comprobantes incluidos</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="space-y-3 sm:hidden">
-                  {report.documents.map((doc) => (
-                    <div
-                      key={`${doc.kind}-${doc.issueDate}-${doc.voucherLabel}-${doc.partyDocument}`}
-                      className="space-y-1 rounded-lg border border-border p-3"
-                    >
+                <DataTable
+                  tableId="report-igv-monthly"
+                  columns={[
+                    {
+                      id: 'kindLabel',
+                      accessorKey: 'kindLabel',
+                      meta: { label: 'Operación' },
+                      header: 'Operación',
+                    },
+                    {
+                      id: 'issueDate',
+                      accessorKey: 'issueDate',
+                      meta: { label: 'Fecha', cellClassName: 'font-mono text-xs tabular-nums' },
+                      header: 'Fecha',
+                    },
+                    {
+                      id: 'voucherLabel',
+                      accessorKey: 'voucherLabel',
+                      meta: {
+                        label: 'Comprobante',
+                        hideable: false,
+                        cellClassName: 'font-mono font-medium tabular-nums',
+                      },
+                      header: 'Comprobante',
+                    },
+                    {
+                      id: 'partyName',
+                      accessorKey: 'partyName',
+                      meta: { label: 'Cliente / Proveedor' },
+                      header: 'Cliente / Proveedor',
+                    },
+                    {
+                      id: 'appliesToBalanceLabel',
+                      accessorKey: 'appliesToBalanceLabel',
+                      meta: { label: 'Aplica al cálculo' },
+                      header: 'Aplica al cálculo',
+                    },
+                    {
+                      id: 'igvPen',
+                      accessorFn: (row) => parseSortableMoney(row.igvPen),
+                      meta: {
+                        label: 'IGV (S/)',
+                        align: 'right',
+                        hideable: false,
+                        cellClassName: 'font-mono font-bold tabular-nums',
+                      },
+                      header: 'IGV (S/)',
+                      cell: ({ row }) => formatMoney('PEN', row.original.igvPen),
+                    },
+                  ]}
+                  data={report.documents}
+                  getRowId={(doc) =>
+                    `${doc.kind}-${doc.issueDate}-${doc.voucherLabel}-${doc.partyDocument}`
+                  }
+                  defaultPageSize={25}
+                  emptyTitle="Sin comprobantes incluidos"
+                  labels={UI_COPY.dataTable}
+                  renderMobileCard={(doc) => (
+                    <div className="space-y-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-foreground">
+                        <span className="font-mono font-semibold text-foreground tabular-nums">
                           {doc.kindLabel} · {doc.voucherLabel}
                         </span>
                         <span className="font-mono font-bold tabular-nums">
@@ -740,39 +982,8 @@ function ReportBody({ report }: { report: ReportData }) {
                         {doc.issueDate} · {doc.partyName} · {doc.appliesToBalanceLabel}
                       </p>
                     </div>
-                  ))}
-                </div>
-
-                <div className="hidden sm:block">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Operación</TableHead>
-                        <TableHead>Fecha</TableHead>
-                        <TableHead>Comprobante</TableHead>
-                        <TableHead>Cliente / Proveedor</TableHead>
-                        <TableHead>Aplica al cálculo</TableHead>
-                        <TableHead className="text-right">IGV (S/)</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {report.documents.map((doc) => (
-                        <TableRow
-                          key={`${doc.kind}-${doc.issueDate}-${doc.voucherLabel}-${doc.partyDocument}`}
-                        >
-                          <TableCell>{doc.kindLabel}</TableCell>
-                          <TableCell>{doc.issueDate}</TableCell>
-                          <TableCell className="font-medium">{doc.voucherLabel}</TableCell>
-                          <TableCell>{doc.partyName}</TableCell>
-                          <TableCell>{doc.appliesToBalanceLabel}</TableCell>
-                          <TableCell className="text-right font-mono font-bold tabular-nums">
-                            {formatMoney('PEN', doc.igvPen)}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
+                  )}
+                />
               </CardContent>
             </Card>
           )}
@@ -911,9 +1122,47 @@ function ReportBody({ report }: { report: ReportData }) {
                 <CardTitle className="text-lg">Gastos y salidas directas</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="space-y-2 sm:hidden">
-                  {report.expenseItems.map((e) => (
-                    <div key={e.id} className="space-y-1 rounded-lg border border-border p-3">
+                <DataTable
+                  tableId="report-income-statement-expenses"
+                  columns={[
+                    {
+                      id: 'businessDate',
+                      accessorKey: 'businessDate',
+                      meta: { label: 'Fecha', cellClassName: 'font-mono text-xs tabular-nums' },
+                      header: 'Fecha',
+                    },
+                    {
+                      id: 'accountName',
+                      accessorKey: 'accountName',
+                      meta: { label: 'Cuenta' },
+                      header: 'Cuenta',
+                    },
+                    {
+                      id: 'description',
+                      accessorKey: 'description',
+                      meta: { label: 'Descripción', hideable: false },
+                      header: 'Descripción',
+                    },
+                    {
+                      id: 'amountPen',
+                      accessorFn: (row) => parseSortableMoney(row.amountPen),
+                      meta: {
+                        label: 'Monto (S/)',
+                        align: 'right',
+                        hideable: false,
+                        cellClassName: 'font-mono font-bold tabular-nums',
+                      },
+                      header: 'Monto (S/)',
+                      cell: ({ row }) => formatMoney('PEN', row.original.amountPen),
+                    },
+                  ]}
+                  data={report.expenseItems}
+                  getRowId={(e) => e.id}
+                  defaultPageSize={25}
+                  emptyTitle="Sin gastos registrados"
+                  labels={UI_COPY.dataTable}
+                  renderMobileCard={(e) => (
+                    <div className="space-y-1">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold text-foreground">{e.description}</span>
                         <span className="font-mono font-bold tabular-nums">
@@ -924,33 +1173,8 @@ function ReportBody({ report }: { report: ReportData }) {
                         {e.businessDate} · {e.accountName}
                       </p>
                     </div>
-                  ))}
-                </div>
-
-                <div className="hidden sm:block">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Fecha</TableHead>
-                        <TableHead>Cuenta</TableHead>
-                        <TableHead>Descripción</TableHead>
-                        <TableHead className="text-right">Monto (S/)</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {report.expenseItems.map((e) => (
-                        <TableRow key={e.id}>
-                          <TableCell>{e.businessDate}</TableCell>
-                          <TableCell>{e.accountName}</TableCell>
-                          <TableCell>{e.description}</TableCell>
-                          <TableCell className="text-right font-mono font-bold tabular-nums">
-                            {formatMoney('PEN', e.amountPen)}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
+                  )}
+                />
               </CardContent>
             </Card>
           ) : null}

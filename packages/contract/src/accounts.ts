@@ -8,7 +8,7 @@ import {
   normalizeCci,
 } from '@gestion-comercial/domain';
 import { z } from 'zod';
-import { MoneyStringSchema } from './common.js';
+import { MoneyStringSchema, SortDirSchema } from './common.js';
 import { IsoDateSchema } from './config.js';
 
 export const AccountKindSchema = z.enum(ACCOUNT_KINDS);
@@ -96,17 +96,28 @@ export const LedgerEntrySchema = z.object({
   createdByName: z.string(),
 });
 
+export const LedgerEntrySortBySchema = z.enum([
+  'occurredAt',
+  'businessDate',
+  'amount',
+  'direction',
+]);
+
 export const ListLedgerEntriesQuerySchema = z.object({
   accountId: z.string().uuid().optional(),
   from: IsoDateSchema.optional(),
   to: IsoDateSchema.optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
   cursor: z.string().optional(),
+  page: z.coerce.number().int().min(1).optional(),
+  sortBy: LedgerEntrySortBySchema.optional(),
+  sortDir: SortDirSchema.optional(),
 });
 
 export const ListLedgerEntriesResponseSchema = z.object({
   items: z.array(LedgerEntrySchema),
   nextCursor: z.string().nullable(),
+  totalCount: z.number().int().nonnegative(),
   asOf: z.string(),
 });
 

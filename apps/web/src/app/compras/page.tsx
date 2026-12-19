@@ -4,6 +4,7 @@ import { UI_COPY } from '@gestion-comercial/copy';
 import { Alert, Card } from '@gestion-comercial/ui-web';
 import { ArrowLeft, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { AppShell, canAccessPurchases } from '../../components/app-shell';
 import { PurchasesListView } from '../../components/purchases/purchases-list-view';
 
@@ -42,7 +43,11 @@ export default function ComprasPage() {
           );
         }
 
-        return <PurchasesListView me={me} />;
+        return (
+          <Suspense fallback={null}>
+            <PurchasesListView me={me} />
+          </Suspense>
+        );
       }}
     </AppShell>
   );

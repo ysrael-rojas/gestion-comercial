@@ -17,16 +17,18 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  type ColumnDef,
+  DataTable,
   Input,
   Label,
   Select,
   Separator,
   Textarea,
 } from '@gestion-comercial/ui-web';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, Info, Lock, RotateCcw, Wallet } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ApiError,
   type CashSession,
@@ -82,9 +84,30 @@ export function CashSessionView({ me }: { me: MeResponse }) {
     queryFn: () => fetchCurrentCashSession(),
   });
 
+  const [historyPage, setHistoryPage] = useState(1);
+  const [historyPageSize, setHistoryPageSize] = useState(10);
+  const [historySortBy, setHistorySortBy] = useState<
+    'openedAt' | 'closedAt' | 'difference' | 'status'
+  >('openedAt');
+  const [historySortDir, setHistorySortDir] = useState<'asc' | 'desc'>('desc');
+
   const historyQuery = useQuery({
-    queryKey: ['cash-sessions', 'history'],
-    queryFn: () => fetchCashSessions({ limit: 10 }),
+    queryKey: [
+      'cash-sessions',
+      'history',
+      historyPage,
+      historyPageSize,
+      historySortBy,
+      historySortDir,
+    ],
+    placeholderData: keepPreviousData,
+    queryFn: () =>
+      fetchCashSessions({
+        limit: historyPageSize,
+        page: historyPage,
+        sortBy: historySortBy,
+        sortDir: historySortDir,
+      }),
   });
 
   const [selectedCashBoxId, setSelectedCashBoxId] = useState('');
@@ -107,10 +130,6 @@ export function CashSessionView({ me }: { me: MeResponse }) {
     isRecoverableNetwork?: boolean;
   } | null>(null);
 
-  const [extraHistory, setExtraHistory] = useState<CashSession[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-
   const activeCashBoxes = (currentQuery.data?.cashBoxes ?? []).filter((box) => box.isActive);
 
   useEffect(() => {
@@ -121,13 +140,6 @@ export function CashSessionView({ me }: { me: MeResponse }) {
       }
     }
   }, [activeCashBoxes, selectedCashBoxId]);
-
-  useEffect(() => {
-    if (historyQuery.data) {
-      setExtraHistory([]);
-      setNextCursor(historyQuery.data.nextCursor);
-    }
-  }, [historyQuery.data]);
 
   const openMutation = useMutation({
     mutationFn: () =>
@@ -215,18 +227,6 @@ export function CashSessionView({ me }: { me: MeResponse }) {
     },
   });
 
-  async function handleLoadMoreHistory() {
-    if (!nextCursor || loadingMore) return;
-    setLoadingMore(true);
-    try {
-      const page = await fetchCashSessions({ limit: 10, cursor: nextCursor });
-      setExtraHistory((prev) => [...prev, ...page.items]);
-      setNextCursor(page.nextCursor);
-    } finally {
-      setLoadingMore(false);
-    }
-  }
-
   function handleOpenSubmit(event: React.FormEvent) {
     event.preventDefault();
     setOpenFeedback(null);
@@ -258,7 +258,153 @@ export function CashSessionView({ me }: { me: MeResponse }) {
     firstBillInputRef.current?.focus();
   }
 
-  const historyItems = [...(historyQuery.data?.items ?? []), ...extraHistory];
+  const historyItems = historyQuery.data?.items ?? [];
+  const historyTotalCount = historyQuery.data?.totalCount ?? 0;
+
+  const historyColumns = useMemo<ColumnDef<CashSession, unknown>[]>(
+    () => [
+      {
+        id: 'accountName',
+        accessorKey: 'accountName',
+        enableSorting: false,
+        meta: { label: 'Caja', hideable: false },
+        header: 'Caja',
+        cell: ({ row }) => {
+          const item = row.original;
+          const diffMoney =
+            item.differenceAmount !== null ? Money.fromString(item.differenceAmount) : null;
+          return (
+            <div className="space-y-1">
+              <p className="text-sm font-bold text-foreground">{item.accountName}</p>
+              {item.adjustment ? (
+                <div className="space-y-0.5 text-xs text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-1.5 font-semibold text-foreground">
+                    <Badge variant="info">{UI_COPY.cash.adjustmentRegisteredBadge}</Badge>
+                    <span>{item.adjustment.reason}</span>
+                  </div>
+                  <p>
+                    {UI_COPY.cash.approvedByPrefix} {item.adjustment.approvedByName}
+                  </p>
+                </div>
+              ) : item.status === 'closed' && diffMoney && !diffMoney.isZero() ? (
+                <p className="text-xs font-medium text-amber-900">
+                  {UI_COPY.cash.adjustmentLeftBadge}
+                </p>
+              ) : null}
+            </div>
+          );
+        },
+      },
+      {
+        id: 'status',
+        accessorKey: 'status',
+        meta: { label: 'Estado', sortKey: 'status' },
+        header: 'Estado',
+        cell: ({ row }) => {
+          const isClosed = row.original.status === 'closed';
+          return (
+            <Badge variant={isClosed ? 'default' : 'success'}>
+              {isClosed ? UI_COPY.cash.closedSessionBadge : UI_COPY.cash.openSessionBadge}
+            </Badge>
+          );
+        },
+      },
+      {
+        id: 'openedAt',
+        accessorKey: 'openedAt',
+        meta: { label: 'Apertura', sortKey: 'openedAt' },
+        header: 'Apertura',
+        cell: ({ row }) => {
+          const item = row.original;
+          const symbol = formatSymbol(item.currency);
+          return (
+            <div className="space-y-0.5 text-xs">
+              <p className="font-mono font-medium text-foreground tabular-nums">
+                {formatLimaDateTime(item.openedAt)}
+              </p>
+              <p className="text-muted-foreground">
+                {item.openedByName} ·{' '}
+                <span className="font-mono tabular-nums">
+                  {symbol} {item.openingAmount}
+                </span>
+              </p>
+            </div>
+          );
+        },
+      },
+      {
+        id: 'closedAt',
+        accessorKey: 'closedAt',
+        meta: { label: 'Cierre', sortKey: 'closedAt' },
+        header: 'Cierre',
+        cell: ({ row }) => {
+          const item = row.original;
+          if (!item.closedAt) return <span className="text-xs text-muted-foreground">—</span>;
+          return (
+            <div className="space-y-0.5 text-xs">
+              <p className="font-mono font-medium text-foreground tabular-nums">
+                {formatLimaTimeHHMM(item.closedAt)}
+              </p>
+              <p className="text-muted-foreground">{item.closedByName}</p>
+            </div>
+          );
+        },
+      },
+      {
+        id: 'amounts',
+        enableSorting: false,
+        meta: { label: 'Esperado / Contado', align: 'right' },
+        header: 'Esperado / Contado',
+        cell: ({ row }) => {
+          const item = row.original;
+          if (item.status !== 'closed') {
+            return <span className="text-xs text-muted-foreground">—</span>;
+          }
+          const symbol = formatSymbol(item.currency);
+          return (
+            <div className="font-mono text-xs tabular-nums">
+              <p className="text-muted-foreground">
+                {UI_COPY.cash.expectedTitle}: {symbol} {item.expectedAmount}
+              </p>
+              <p className="font-bold text-foreground">
+                {UI_COPY.cash.countedTotalLabel}: {symbol} {item.countedAmount}
+              </p>
+            </div>
+          );
+        },
+      },
+      {
+        id: 'difference',
+        accessorKey: 'differenceAmount',
+        meta: { label: 'Diferencia', sortKey: 'difference', align: 'right' },
+        header: 'Diferencia',
+        cell: ({ row }) => {
+          const item = row.original;
+          if (item.differenceAmount === null) {
+            return <span className="text-xs text-muted-foreground">—</span>;
+          }
+          const symbol = formatSymbol(item.currency);
+          const diffMoney = Money.fromString(item.differenceAmount);
+          const diffLabel = diffMoney.isZero()
+            ? UI_COPY.cash.matchLabel
+            : diffMoney.isPositive()
+              ? `${UI_COPY.cash.surplusPrefix} ${symbol} ${diffMoney.abs().toFixed()}`
+              : `${UI_COPY.cash.shortagePrefix} ${symbol} ${diffMoney.abs().toFixed()}`;
+          return (
+            <Badge variant={diffMoney.isZero() ? 'success' : 'warning'} className="gap-1">
+              {diffMoney.isZero() ? (
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span className="font-mono tabular-nums">{diffLabel}</span>
+            </Badge>
+          );
+        },
+      },
+    ],
+    [],
+  );
   const current = currentQuery.data;
   const openSession = current?.session ?? null;
   const breakdown = current?.breakdown ?? null;
@@ -672,133 +818,103 @@ export function CashSessionView({ me }: { me: MeResponse }) {
           <CardDescription>{UI_COPY.cash.historySubtitle}</CardDescription>
         </CardHeader>
         <Separator />
-        <CardContent className="space-y-4 pt-5">
-          {historyQuery.isLoading ? (
-            <p className="text-sm text-muted-foreground">Cargando historial de caja...</p>
-          ) : historyQuery.error ? (
-            <Alert tone="error">No pudimos cargar el historial de cierres.</Alert>
-          ) : historyItems.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-border bg-muted/40 px-4 py-8 text-center">
-              <h3 className="text-base font-bold text-foreground">
-                {UI_COPY.cash.historyEmptyTitle}
-              </h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {UI_COPY.cash.historyEmptyDescription}
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {historyItems.map((item) => {
-                const symbol = formatSymbol(item.currency);
-                const isClosed = item.status === 'closed';
-                const diffMoney =
-                  item.differenceAmount !== null ? Money.fromString(item.differenceAmount) : null;
-                const diffLabel =
-                  diffMoney === null
-                    ? null
-                    : diffMoney.isZero()
-                      ? UI_COPY.cash.matchLabel
-                      : diffMoney.isPositive()
-                        ? `${UI_COPY.cash.surplusPrefix} ${symbol} ${diffMoney.abs().toFixed()}`
-                        : `${UI_COPY.cash.shortagePrefix} ${symbol} ${diffMoney.abs().toFixed()}`;
+        <CardContent className="pt-5">
+          <DataTable
+            tableId="cash-sessions"
+            columns={historyColumns}
+            data={historyItems}
+            getRowId={(row) => row.id}
+            getRowTestId={(row) => `cash-history-item-${row.id}`}
+            manualPagination
+            page={historyPage}
+            pageSize={historyPageSize}
+            totalCount={historyTotalCount}
+            onPageChange={setHistoryPage}
+            onPageSizeChange={(nextSize) => {
+              setHistoryPageSize(nextSize);
+              setHistoryPage(1);
+            }}
+            manualSorting
+            sortBy={historySortBy}
+            sortDir={historySortDir}
+            onSortChange={(nextKey, nextDir) => {
+              setHistorySortBy(nextKey as 'openedAt' | 'closedAt' | 'difference' | 'status');
+              setHistorySortDir(nextDir);
+              setHistoryPage(1);
+            }}
+            isLoading={historyQuery.isLoading}
+            isFetching={historyQuery.isFetching}
+            errorMessage={historyQuery.error ? 'No pudimos cargar el historial de cierres.' : null}
+            toolbarLeft={
+              <span className="text-xs font-semibold text-slate-700 tabular-nums">
+                {historyTotalCount} {historyTotalCount === 1 ? 'sesión' : 'sesiones'}
+              </span>
+            }
+            emptyTitle={UI_COPY.cash.historyEmptyTitle}
+            emptyDescription={UI_COPY.cash.historyEmptyDescription}
+            labels={UI_COPY.dataTable}
+            renderMobileCard={(item) => {
+              const symbol = formatSymbol(item.currency);
+              const isClosed = item.status === 'closed';
+              const diffMoney =
+                item.differenceAmount !== null ? Money.fromString(item.differenceAmount) : null;
+              const diffLabel =
+                diffMoney === null
+                  ? null
+                  : diffMoney.isZero()
+                    ? UI_COPY.cash.matchLabel
+                    : diffMoney.isPositive()
+                      ? `${UI_COPY.cash.surplusPrefix} ${symbol} ${diffMoney.abs().toFixed()}`
+                      : `${UI_COPY.cash.shortagePrefix} ${symbol} ${diffMoney.abs().toFixed()}`;
 
-                return (
-                  <div
-                    key={item.id}
-                    data-testid={`cash-history-item-${item.id}`}
-                    className="space-y-2 rounded-xl border border-border bg-card p-4"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant={isClosed ? 'default' : 'success'}>
-                          {isClosed
-                            ? UI_COPY.cash.closedSessionBadge
-                            : UI_COPY.cash.openSessionBadge}
-                        </Badge>
-                        <span className="text-base font-bold text-foreground">
-                          {item.accountName}
-                        </span>
-                      </div>
-
-                      {diffLabel ? (
-                        <Badge
-                          variant={diffMoney?.isZero() ? 'success' : 'warning'}
-                          className="gap-1"
-                        >
-                          {diffMoney?.isZero() ? (
-                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          ) : (
-                            <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                          )}
-                          <span>{diffLabel}</span>
-                        </Badge>
-                      ) : null}
+              return (
+                <div className="space-y-2" data-testid={`cash-history-item-${item.id}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant={isClosed ? 'default' : 'success'}>
+                        {isClosed ? UI_COPY.cash.closedSessionBadge : UI_COPY.cash.openSessionBadge}
+                      </Badge>
+                      <span className="text-sm font-bold text-foreground">{item.accountName}</span>
                     </div>
-
-                    <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-muted-foreground">
-                      <span>
-                        {UI_COPY.cash.openedAtPrefix} {formatLimaDateTime(item.openedAt)} ·{' '}
-                        <strong className="text-foreground">{item.openedByName}</strong> ({symbol}{' '}
-                        {item.openingAmount})
-                      </span>
-                      {item.closedAt ? (
-                        <span>
-                          {UI_COPY.cash.closedAtPrefix} {formatLimaTimeHHMM(item.closedAt)} ·{' '}
-                          <strong className="text-foreground">{item.closedByName}</strong>
-                        </span>
-                      ) : null}
-                    </div>
-
-                    {isClosed ? (
-                      <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
-                        <span>
-                          {UI_COPY.cash.expectedTitle}:{' '}
-                          <strong className="font-mono tabular-nums">
-                            {symbol} {item.expectedAmount}
-                          </strong>
-                        </span>
-                        <span>
-                          {UI_COPY.cash.countedTotalLabel}:{' '}
-                          <strong className="font-mono tabular-nums">
-                            {symbol} {item.countedAmount}
-                          </strong>
-                        </span>
-                      </div>
-                    ) : null}
-
-                    {item.adjustment ? (
-                      <div className="rounded-lg border border-border/80 bg-muted/40 px-3 py-2 text-xs text-foreground">
-                        <div className="flex flex-wrap items-center gap-2 font-semibold">
-                          <Badge variant="info">{UI_COPY.cash.adjustmentRegisteredBadge}</Badge>
-                          <span>{item.adjustment.reason}</span>
-                        </div>
-                        <p className="mt-1 text-muted-foreground">
-                          {UI_COPY.cash.approvedByPrefix} {item.adjustment.approvedByName}
-                        </p>
-                      </div>
-                    ) : isClosed && diffMoney && !diffMoney.isZero() ? (
-                      <p className="text-xs font-medium text-amber-900">
-                        {UI_COPY.cash.adjustmentLeftBadge}
-                      </p>
+                    {diffLabel ? (
+                      <Badge
+                        variant={diffMoney?.isZero() ? 'success' : 'warning'}
+                        className="gap-1"
+                      >
+                        <span>{diffLabel}</span>
+                      </Badge>
                     ) : null}
                   </div>
-                );
-              })}
-            </div>
-          )}
-
-          {nextCursor ? (
-            <div>
-              <Button
-                variant="outline"
-                onClick={handleLoadMoreHistory}
-                disabled={loadingMore}
-                className="min-h-11"
-              >
-                {UI_COPY.cash.historyLoadMoreButton}
-              </Button>
-            </div>
-          ) : null}
+                  <p className="text-xs text-muted-foreground">
+                    {UI_COPY.cash.openedAtPrefix} {formatLimaDateTime(item.openedAt)} ·{' '}
+                    <strong className="text-foreground">{item.openedByName}</strong> ({symbol}{' '}
+                    {item.openingAmount})
+                  </p>
+                  {isClosed ? (
+                    <p className="font-mono text-xs tabular-nums">
+                      {UI_COPY.cash.expectedTitle}: {symbol} {item.expectedAmount} ·{' '}
+                      {UI_COPY.cash.countedTotalLabel}: {symbol} {item.countedAmount}
+                    </p>
+                  ) : null}
+                  {item.adjustment ? (
+                    <div className="rounded-lg border border-border/80 bg-muted/40 px-3 py-2 text-xs text-foreground">
+                      <div className="flex flex-wrap items-center gap-2 font-semibold">
+                        <Badge variant="info">{UI_COPY.cash.adjustmentRegisteredBadge}</Badge>
+                        <span>{item.adjustment.reason}</span>
+                      </div>
+                      <p className="mt-1 text-muted-foreground">
+                        {UI_COPY.cash.approvedByPrefix} {item.adjustment.approvedByName}
+                      </p>
+                    </div>
+                  ) : isClosed && diffMoney && !diffMoney.isZero() ? (
+                    <p className="text-xs font-medium text-amber-900">
+                      {UI_COPY.cash.adjustmentLeftBadge}
+                    </p>
+                  ) : null}
+                </div>
+              );
+            }}
+          />
         </CardContent>
       </Card>
     </div>

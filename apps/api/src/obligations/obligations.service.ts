@@ -161,6 +161,7 @@ export class ObligationsService {
           },
           items: [],
           nextCursor: null,
+          totalCount: 0,
         };
       }
 
@@ -203,6 +204,9 @@ export class ObligationsService {
       const normalizedSearch = query.q?.trim().toLowerCase() ?? '';
       let filtered = visibleItems.map((entry) => entry.item);
 
+      if (query.openOnly) {
+        filtered = filtered.filter((item) => item.status !== 'settled');
+      }
       if (query.status) {
         filtered = filtered.filter((item) => item.status === query.status);
       }
@@ -221,21 +225,67 @@ export class ObligationsService {
         );
       }
 
-      if (query.cursor) {
-        const sep = query.cursor.lastIndexOf('|');
-        if (sep > 0) {
-          const cursorDate = query.cursor.slice(0, sep);
-          const cursorId = query.cursor.slice(sep + 1);
-          filtered = filtered.filter(
-            (item) =>
-              item.dueDate > cursorDate || (item.dueDate === cursorDate && item.id > cursorId),
-          );
+      const sortMul = query.sortDir === 'desc' ? -1 : 1;
+      const sortBy = query.sortBy ?? 'dueDate';
+      filtered.sort((a, b) => {
+        let cmp = 0;
+        switch (sortBy) {
+          case 'counterpartyName':
+            cmp = a.counterpartyName.localeCompare(b.counterpartyName, 'es');
+            break;
+          case 'remainingAmount': {
+            const am = Money.fromString(a.remainingAmount);
+            const bm = Money.fromString(b.remainingAmount);
+            cmp = am.lt(bm) ? -1 : am.gt(bm) ? 1 : 0;
+            break;
+          }
+          case 'expectedAmount': {
+            const am = Money.fromString(a.expectedAmount);
+            const bm = Money.fromString(b.expectedAmount);
+            cmp = am.lt(bm) ? -1 : am.gt(bm) ? 1 : 0;
+            break;
+          }
+          case 'status':
+            cmp = a.status.localeCompare(b.status);
+            break;
+          case 'dueDate':
+          default:
+            cmp = a.dueDate.localeCompare(b.dueDate);
+            break;
         }
+        if (cmp !== 0) return cmp * sortMul;
+        const dateCmp = a.dueDate.localeCompare(b.dueDate);
+        if (dateCmp !== 0) return dateCmp;
+        return a.id.localeCompare(b.id);
+      });
+
+      const totalCount = filtered.length;
+      const limit = query.limit ?? 25;
+      const pageNum = query.page;
+
+      let sliced: typeof filtered;
+      let hasMore: boolean;
+
+      if (pageNum !== undefined) {
+        const offset = (pageNum - 1) * limit;
+        sliced = filtered.slice(offset, offset + limit);
+        hasMore = offset + sliced.length < totalCount;
+      } else {
+        if (query.cursor) {
+          const sep = query.cursor.lastIndexOf('|');
+          if (sep > 0) {
+            const cursorDate = query.cursor.slice(0, sep);
+            const cursorId = query.cursor.slice(sep + 1);
+            filtered = filtered.filter(
+              (item) =>
+                item.dueDate > cursorDate || (item.dueDate === cursorDate && item.id > cursorId),
+            );
+          }
+        }
+        hasMore = filtered.length > limit;
+        sliced = hasMore ? filtered.slice(0, limit) : filtered;
       }
 
-      const limit = query.limit ?? 25;
-      const hasMore = filtered.length > limit;
-      const sliced = hasMore ? filtered.slice(0, limit) : filtered;
       const last = sliced[sliced.length - 1];
       const nextCursor = hasMore && last ? `${last.dueDate}|${last.id}` : null;
 
@@ -250,6 +300,7 @@ export class ObligationsService {
         },
         items: sliced,
         nextCursor,
+        totalCount,
       };
     });
   }

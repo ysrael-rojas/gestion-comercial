@@ -10,20 +10,16 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  type ColumnDef,
+  DataTable,
   Input,
   Label,
   Select,
   Separator,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
 } from '@gestion-comercial/ui-web';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ConfigLayout } from '../../../components/config/config-layout';
 import { RecentChangesPanel } from '../../../components/config/recent-changes-panel';
 import {
@@ -32,6 +28,7 @@ import {
   fetchLegalThresholds,
   fetchTaxRates,
   type LegalThreshold,
+  type TaxRate,
 } from '../../../lib/api';
 
 type ThresholdKind = LegalThreshold['kind'];
@@ -121,6 +118,103 @@ function TaxesAndThresholdsView({ readOnly }: { readOnly: boolean }) {
     });
   }
 
+  const taxRateColumns = useMemo<ColumnDef<TaxRate, unknown>[]>(
+    () => [
+      {
+        id: 'percentageLabel',
+        accessorKey: 'percentageLabel',
+        meta: { label: 'Tasa y vigencia', hideable: false, cellClassName: 'whitespace-normal' },
+        header: 'Tasa y vigencia',
+        cell: ({ row }) => {
+          const item = row.original;
+          return (
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-base font-bold text-foreground">
+                  IGV {item.percentageLabel}
+                </span>
+                <Badge variant={item.isActive ? 'success' : 'neutral'}>
+                  {item.isActive ? 'Vigente' : 'Histórica'}
+                </Badge>
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Desde {item.validFrom}
+                {item.validTo ? ` hasta ${item.validTo}` : ' en adelante'}
+                {item.legalReference ? ` · ${item.legalReference}` : ''}
+              </p>
+            </div>
+          );
+        },
+      },
+      {
+        id: 'validFrom',
+        accessorKey: 'validFrom',
+        meta: { label: 'Vigencia desde', cellClassName: 'font-mono text-xs tabular-nums' },
+        header: 'Vigencia desde',
+      },
+      {
+        id: 'rate',
+        accessorKey: 'rate',
+        meta: {
+          label: 'Factor',
+          align: 'right',
+          cellClassName: 'font-mono tabular-nums text-muted-foreground',
+        },
+        header: 'Factor',
+      },
+    ],
+    [],
+  );
+
+  const thresholdColumns = useMemo<ColumnDef<LegalThreshold, unknown>[]>(
+    () => [
+      {
+        id: 'kind',
+        accessorFn: (row) => LEGAL_THRESHOLD_LABELS[row.kind],
+        meta: { label: 'Regla y vigencia', hideable: false, cellClassName: 'whitespace-normal' },
+        header: 'Regla y vigencia',
+        cell: ({ row }) => {
+          const item = row.original;
+          return (
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-base font-bold text-foreground">
+                  {LEGAL_THRESHOLD_LABELS[item.kind]}
+                </span>
+                <Badge variant={item.isActive ? 'success' : 'neutral'}>
+                  {item.isActive ? 'Vigente' : 'Histórico'}
+                </Badge>
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Desde {item.validFrom}
+                {item.validTo ? ` hasta ${item.validTo}` : ' en adelante'}
+                {item.legalReference ? ` · ${item.legalReference}` : ''}
+              </p>
+            </div>
+          );
+        },
+      },
+      {
+        id: 'validFrom',
+        accessorKey: 'validFrom',
+        meta: { label: 'Vigencia desde', cellClassName: 'font-mono text-xs tabular-nums' },
+        header: 'Vigencia desde',
+      },
+      {
+        id: 'amount',
+        accessorFn: (row) => Number.parseFloat(row.amount) || 0,
+        meta: { label: 'Monto límite', align: 'right', hideable: false },
+        header: 'Monto límite',
+        cell: ({ row }) => (
+          <span className="font-mono text-base font-bold text-foreground tabular-nums">
+            {row.original.currency === 'PEN' ? 'S/' : 'US$'} {row.original.amount}
+          </span>
+        ),
+      },
+    ],
+    [],
+  );
+
   return (
     <div className="space-y-6">
       <div className="space-y-1">
@@ -136,44 +230,19 @@ function TaxesAndThresholdsView({ readOnly }: { readOnly: boolean }) {
         </CardHeader>
 
         <CardContent className="space-y-4">
-          {taxRatesQuery.isLoading ? (
-            <p className="text-sm text-muted-foreground">Cargando tasas de IGV...</p>
-          ) : taxRatesQuery.error ? (
-            <Alert tone="error">No pudimos cargar las tasas de IGV.</Alert>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Tasa y vigencia</TableHead>
-                  <TableHead className="text-right">Factor</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {(taxRatesQuery.data?.items ?? []).map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell className="whitespace-normal">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-base font-bold text-foreground">
-                          IGV {item.percentageLabel}
-                        </span>
-                        <Badge variant={item.isActive ? 'success' : 'neutral'}>
-                          {item.isActive ? 'Vigente' : 'Histórica'}
-                        </Badge>
-                      </div>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Desde {item.validFrom}
-                        {item.validTo ? ` hasta ${item.validTo}` : ' en adelante'}
-                        {item.legalReference ? ` · ${item.legalReference}` : ''}
-                      </p>
-                    </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
-                      {item.rate}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
+          <DataTable
+            tableId="config-tax-rates"
+            columns={taxRateColumns}
+            data={taxRatesQuery.data?.items ?? []}
+            getRowId={(row) => row.id}
+            defaultPageSize={10}
+            isLoading={taxRatesQuery.isLoading}
+            isFetching={taxRatesQuery.isFetching}
+            errorMessage={taxRatesQuery.error ? 'No pudimos cargar las tasas de IGV.' : null}
+            emptyTitle="Sin tasas registradas"
+            hidePaginationWhenSinglePage
+            labels={UI_COPY.dataTable}
+          />
 
           {!readOnly ? (
             <>
@@ -234,44 +303,19 @@ function TaxesAndThresholdsView({ readOnly }: { readOnly: boolean }) {
         </CardHeader>
 
         <CardContent className="space-y-4">
-          {thresholdsQuery.isLoading ? (
-            <p className="text-sm text-muted-foreground">Cargando topes legales...</p>
-          ) : thresholdsQuery.error ? (
-            <Alert tone="error">No pudimos cargar los topes legales.</Alert>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Regla y vigencia</TableHead>
-                  <TableHead className="text-right">Monto límite</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {(thresholdsQuery.data?.items ?? []).map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell className="whitespace-normal">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-base font-bold text-foreground">
-                          {LEGAL_THRESHOLD_LABELS[item.kind]}
-                        </span>
-                        <Badge variant={item.isActive ? 'success' : 'neutral'}>
-                          {item.isActive ? 'Vigente' : 'Histórico'}
-                        </Badge>
-                      </div>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Desde {item.validFrom}
-                        {item.validTo ? ` hasta ${item.validTo}` : ' en adelante'}
-                        {item.legalReference ? ` · ${item.legalReference}` : ''}
-                      </p>
-                    </TableCell>
-                    <TableCell className="text-right font-mono text-base font-bold tabular-nums text-foreground">
-                      {item.currency === 'PEN' ? 'S/' : 'US$'} {item.amount}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
+          <DataTable
+            tableId="config-legal-thresholds"
+            columns={thresholdColumns}
+            data={thresholdsQuery.data?.items ?? []}
+            getRowId={(row) => row.id}
+            defaultPageSize={10}
+            isLoading={thresholdsQuery.isLoading}
+            isFetching={thresholdsQuery.isFetching}
+            errorMessage={thresholdsQuery.error ? 'No pudimos cargar los topes legales.' : null}
+            emptyTitle="Sin topes registrados"
+            hidePaginationWhenSinglePage
+            labels={UI_COPY.dataTable}
+          />
 
           {!readOnly ? (
             <>

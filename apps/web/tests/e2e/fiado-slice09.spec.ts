@@ -139,6 +139,7 @@ test.describe('Slice 09 E2E: Fiado, Por cobrar, Por pagar, abonos divididos y re
     await expect(page.getByText('Listo, registramos el abono')).toBeVisible({ timeout: 15_000 });
 
     // Verify installment #1 appears in Pagados with both allocations
+    await page.getByRole('searchbox', { name: 'Buscar' }).fill(customerName);
     await page.getByTestId('obligations-filter-settled').click();
     const settledCard = page
       .getByTestId('obligation-card')
@@ -171,6 +172,7 @@ test.describe('Slice 09 E2E: Fiado, Por cobrar, Por pagar, abonos divididos y re
     await expect(page).toHaveURL(/\/compras\/[^/]+\?created=1/, { timeout: 15_000 });
 
     await page.goto('/por-pagar');
+    await page.getByRole('searchbox', { name: 'Buscar' }).fill(supplierName);
     const payableCard = page
       .getByTestId('obligation-card')
       .filter({ hasText: supplierName })
@@ -195,6 +197,7 @@ test.describe('Slice 09 E2E: Fiado, Por cobrar, Por pagar, abonos divididos y re
 
     // Admin reverses the S/ 40.00 Efectivo allocation on customer's settled installment
     await page.goto('/por-cobrar');
+    await page.getByRole('searchbox', { name: 'Buscar' }).fill(customerName);
     await page.getByTestId('obligations-filter-settled').click();
     const adminSettledCard = page
       .getByTestId('obligation-card')

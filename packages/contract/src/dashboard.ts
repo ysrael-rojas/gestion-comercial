@@ -86,6 +86,7 @@ export const ListDashboardMovementsResponseSchema = z.object({
   asOf: z.string(),
   items: z.array(DashboardMovementItemSchema),
   nextCursor: z.string().nullable(),
+  totalCount: z.number().int().nonnegative(),
 });
 
 export type DashboardCashStatus = z.infer<typeof DashboardCashStatusSchema>;

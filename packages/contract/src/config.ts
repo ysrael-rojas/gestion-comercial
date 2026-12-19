@@ -240,11 +240,13 @@ export const ListAuditLogQuerySchema = z.object({
   entityType: z.string().trim().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   cursor: z.string().optional(),
+  page: z.coerce.number().int().min(1).optional(),
 });
 
 export const ListAuditLogResponseSchema = z.object({
   items: z.array(ConfigAuditLogItemSchema),
   nextCursor: z.string().nullable(),
+  totalCount: z.number().int().nonnegative(),
 });
 
 export const RevertAuditLogBodySchema = z.object({

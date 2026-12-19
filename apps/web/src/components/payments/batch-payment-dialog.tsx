@@ -113,7 +113,7 @@ export function BatchPaymentDialog({
 
   const openObligationsQuery = useQuery({
     queryKey: ['obligations', 'batch-candidates', kind],
-    queryFn: () => fetchObligations({ kind, limit: 100 }),
+    queryFn: () => fetchObligations({ kind, openOnly: 'true', limit: 100 }),
     enabled: open,
   });
 

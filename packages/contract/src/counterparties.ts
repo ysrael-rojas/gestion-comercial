@@ -4,6 +4,7 @@ import {
   isValidCounterpartyDocument,
 } from '@gestion-comercial/domain';
 import { z } from 'zod';
+import { SortDirSchema } from './common.js';
 
 export const CounterpartyDocumentTypeSchema = z.enum(COUNTERPARTY_DOCUMENT_TYPES);
 export const CounterpartyRoleFilterSchema = z.enum(['customer', 'supplier']);
@@ -60,17 +61,28 @@ export const CounterpartySchema = z.object({
   updatedBy: z.string().uuid().nullable(),
 });
 
+export const CounterpartySortBySchema = z.enum([
+  'legalName',
+  'documentNumber',
+  'isActive',
+  'createdAt',
+]);
+
 export const ListCounterpartiesQuerySchema = z.object({
   role: CounterpartyRoleFilterSchema.optional(),
   q: z.string().trim().max(120).optional(),
   activeOnly: z.enum(['true', 'false']).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
   cursor: z.string().optional(),
+  page: z.coerce.number().int().min(1).optional(),
+  sortBy: CounterpartySortBySchema.optional(),
+  sortDir: SortDirSchema.optional(),
 });
 
 export const ListCounterpartiesResponseSchema = z.object({
   items: z.array(CounterpartySchema),
   nextCursor: z.string().nullable(),
+  totalCount: z.number().int().nonnegative(),
 });
 
 export const CreateCounterpartyBodySchema = z

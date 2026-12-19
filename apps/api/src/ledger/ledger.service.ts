@@ -20,7 +20,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, desc, eq, gte, lt, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, lt, lte, or, sql } from 'drizzle-orm';
 import type { TenantContext } from '../auth/tenant-context.js';
 import { isPgUniqueViolation } from '../config/config.mappers.js';
 import { DatabaseService } from '../db/database.service.js';
@@ -36,22 +36,32 @@ export class LedgerService {
     const asOf = new Date().toISOString();
 
     return withOrganization(this.database.db, tenant.organizationId, async (tx) => {
-      const conditions = [eq(ledgerEntries.organizationId, tenant.organizationId)];
+      const baseConditions = [eq(ledgerEntries.organizationId, tenant.organizationId)];
 
       if (query.accountId) {
-        conditions.push(eq(ledgerEntries.accountId, query.accountId));
+        baseConditions.push(eq(ledgerEntries.accountId, query.accountId));
       }
       if (query.from) {
-        conditions.push(gte(ledgerEntries.businessDate, query.from));
+        baseConditions.push(gte(ledgerEntries.businessDate, query.from));
       }
       if (query.to) {
-        conditions.push(lte(ledgerEntries.businessDate, query.to));
+        baseConditions.push(lte(ledgerEntries.businessDate, query.to));
       }
       if (tenant.role === 'cashier') {
-        conditions.push(eq(accounts.kind, 'cash_box'));
+        baseConditions.push(eq(accounts.kind, 'cash_box'));
       }
 
-      if (query.cursor) {
+      const [countRow] = await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(ledgerEntries)
+        .innerJoin(accounts, eq(ledgerEntries.accountId, accounts.id))
+        .where(and(...baseConditions));
+      const totalCount = countRow?.count ?? 0;
+
+      const isPageMode = query.page !== undefined;
+      const conditions = [...baseConditions];
+
+      if (!isPageMode && query.cursor) {
         const [cursorTimeRaw, cursorId] = query.cursor.split('|');
         if (cursorTimeRaw && cursorId) {
           const cursorDate = new Date(cursorTimeRaw);
@@ -67,7 +77,34 @@ export class LedgerService {
         }
       }
 
-      const rows = await tx
+      const dirFn = query.sortDir === 'asc' ? asc : desc;
+      const orderByClauses = (() => {
+        switch (query.sortBy) {
+          case 'businessDate':
+            return [
+              dirFn(ledgerEntries.businessDate),
+              desc(ledgerEntries.occurredAt),
+              desc(ledgerEntries.id),
+            ];
+          case 'amount':
+            return [
+              dirFn(ledgerEntries.amount),
+              desc(ledgerEntries.occurredAt),
+              desc(ledgerEntries.id),
+            ];
+          case 'direction':
+            return [
+              dirFn(ledgerEntries.direction),
+              desc(ledgerEntries.occurredAt),
+              desc(ledgerEntries.id),
+            ];
+          case 'occurredAt':
+          default:
+            return [dirFn(ledgerEntries.occurredAt), dirFn(ledgerEntries.id)];
+        }
+      })();
+
+      const baseQuery = tx
         .select({
           entry: ledgerEntries,
           accountName: accounts.name,
@@ -78,8 +115,13 @@ export class LedgerService {
         .innerJoin(accounts, eq(ledgerEntries.accountId, accounts.id))
         .leftJoin(user, eq(ledgerEntries.createdBy, user.id))
         .where(and(...conditions))
-        .orderBy(desc(ledgerEntries.occurredAt), desc(ledgerEntries.id))
+        .orderBy(...orderByClauses)
         .limit(query.limit + 1);
+
+      const rows =
+        query.page !== undefined
+          ? await baseQuery.offset((query.page - 1) * query.limit)
+          : await baseQuery;
 
       const hasMore = rows.length > query.limit;
       const sliced = hasMore ? rows.slice(0, query.limit) : rows;
@@ -90,7 +132,7 @@ export class LedgerService {
       const last = sliced[sliced.length - 1]?.entry;
       const nextCursor = hasMore && last ? `${last.occurredAt.toISOString()}|${last.id}` : null;
 
-      return { items, nextCursor, asOf };
+      return { items, nextCursor, totalCount, asOf };
     });
   }
 

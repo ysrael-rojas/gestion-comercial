@@ -15,18 +15,14 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  type ColumnDef,
+  DataTable,
   Input,
   Label,
   Select,
   Separator,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
 } from '@gestion-comercial/ui-web';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowDownLeft,
   ArrowLeft,
@@ -39,7 +35,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { AppShell, canAccessMovements } from '../../components/app-shell';
 import {
   type AccountWithBalance,
@@ -49,6 +45,10 @@ import {
   type LedgerEntry,
   type MeResponse,
 } from '../../lib/api';
+import { useUrlTableState } from '../../lib/use-url-table-state';
+
+const LEDGER_SORT_KEYS = ['occurredAt', 'businessDate', 'amount', 'direction'] as const;
+type LedgerSortKey = (typeof LEDGER_SORT_KEYS)[number];
 
 const ACCOUNT_KIND_ICONS: Record<AccountWithBalance['kind'], typeof Wallet> = {
   cash_box: Wallet,
@@ -131,12 +131,16 @@ function MovementsContent({ me }: { me: MeResponse }) {
     text: string;
   } | null>(null);
 
-  const [filterAccountId, setFilterAccountId] = useState('');
-  const [filterFrom, setFilterFrom] = useState('');
-  const [filterTo, setFilterTo] = useState('');
-  const [extraEntries, setExtraEntries] = useState<LedgerEntry[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const tableState = useUrlTableState<LedgerSortKey>({
+    defaultLimit: 25,
+    defaultSortBy: 'occurredAt',
+    defaultSortDir: 'desc',
+    allowedSortKeys: LEDGER_SORT_KEYS,
+  });
+
+  const filterAccountId = tableState.getParam('accountId');
+  const filterFrom = tableState.getParam('from');
+  const filterTo = tableState.getParam('to');
 
   const accountsQuery = useQuery({
     queryKey: ['accounts'],
@@ -144,20 +148,29 @@ function MovementsContent({ me }: { me: MeResponse }) {
   });
 
   const ledgerQuery = useQuery({
-    queryKey: ['ledger', 'entries', filterAccountId, filterFrom, filterTo],
+    queryKey: [
+      'ledger',
+      'entries',
+      tableState.page,
+      tableState.limit,
+      tableState.sortBy,
+      tableState.sortDir,
+      filterAccountId,
+      filterFrom,
+      filterTo,
+    ],
+    placeholderData: keepPreviousData,
     queryFn: () =>
       fetchLedgerEntries({
         accountId: filterAccountId || undefined,
         from: filterFrom || undefined,
         to: filterTo || undefined,
-        limit: 25,
+        limit: tableState.limit,
+        page: tableState.page,
+        sortBy: tableState.sortBy,
+        sortDir: tableState.sortDir,
       }),
   });
-
-  useEffect(() => {
-    setExtraEntries([]);
-    setNextCursor(ledgerQuery.data?.nextCursor ?? null);
-  }, [ledgerQuery.data]);
 
   const activeAccounts = (accountsQuery.data?.items ?? []).filter((a) => a.isActive);
 
@@ -208,28 +221,98 @@ function MovementsContent({ me }: { me: MeResponse }) {
     });
   }
 
-  async function handleLoadMore() {
-    if (!nextCursor || loadingMore) return;
-    setLoadingMore(true);
-    try {
-      const page = await fetchLedgerEntries({
-        accountId: filterAccountId || undefined,
-        from: filterFrom || undefined,
-        to: filterTo || undefined,
-        limit: 25,
-        cursor: nextCursor,
-      });
-      setExtraEntries((prev) => [...prev, ...page.items]);
-      setNextCursor(page.nextCursor);
-    } finally {
-      setLoadingMore(false);
-    }
-  }
-
   const accountsList = accountsQuery.data?.items ?? [];
-  const entriesList = [...(ledgerQuery.data?.items ?? []), ...extraEntries];
+  const entriesList = ledgerQuery.data?.items ?? [];
+  const totalCount = ledgerQuery.data?.totalCount ?? 0;
+  const hasFilters = Boolean(filterAccountId || filterFrom || filterTo);
   const cutoffIso = ledgerQuery.data?.asOf ?? accountsQuery.data?.asOf;
   const cutoffHHMM = cutoffIso ? formatLimaTimeHHMM(cutoffIso) : null;
+
+  const columns = useMemo<ColumnDef<LedgerEntry, unknown>[]>(
+    () => [
+      {
+        id: 'occurredAt',
+        accessorKey: 'occurredAt',
+        meta: { label: 'Fecha', sortKey: 'occurredAt', hideable: false },
+        header: 'Fecha',
+        cell: ({ row }) => {
+          const { date, time } = formatLimaDateTime(row.original.occurredAt);
+          return (
+            <div className="font-mono text-xs text-muted-foreground tabular-nums">
+              <div className="font-semibold text-foreground">{date}</div>
+              <div>{time}</div>
+            </div>
+          );
+        },
+      },
+      {
+        id: 'direction',
+        accessorKey: 'direction',
+        meta: { label: 'Tipo', sortKey: 'direction' },
+        header: 'Tipo',
+        cell: ({ row }) => {
+          const entry = row.original;
+          const isIn = entry.direction === 'in';
+          return (
+            <Badge variant={isIn ? 'success' : 'warning'}>
+              {isIn ? (
+                <ArrowDownLeft className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <ArrowUpRight className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              {LEDGER_DIRECTION_LABELS[entry.direction]}
+            </Badge>
+          );
+        },
+      },
+      {
+        id: 'movement',
+        enableSorting: false,
+        meta: { label: 'Movimiento', cellClassName: 'whitespace-normal' },
+        header: 'Movimiento',
+        cell: ({ row }) => {
+          const entry = row.original;
+          return (
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-bold text-foreground">{entry.accountName}</span>
+                {entry.sourceType !== 'manual' ? (
+                  <Badge variant={entry.sourceType === 'adjustment' ? 'warning' : 'info'}>
+                    {resolveEntrySourceLabel(entry)}
+                  </Badge>
+                ) : null}
+              </div>
+              {entry.note ? <p className="mt-1 text-sm text-foreground">{entry.note}</p> : null}
+              <p className="mt-1 text-xs text-muted-foreground">
+                {UI_COPY.movements.registeredByPrefix}{' '}
+                <span className="font-semibold text-foreground">{entry.createdByName}</span>
+              </p>
+            </div>
+          );
+        },
+      },
+      {
+        id: 'amount',
+        accessorKey: 'amount',
+        meta: { label: 'Importe', sortKey: 'amount', align: 'right', hideable: false },
+        header: 'Importe',
+        cell: ({ row }) => {
+          const entry = row.original;
+          const isIn = entry.direction === 'in';
+          return (
+            <span
+              className={`font-mono text-base font-bold tabular-nums ${
+                isIn ? 'text-emerald-800' : 'text-foreground'
+              }`}
+            >
+              {isIn ? '+' : '-'} {formatMoneyDisplay(entry.currency, entry.amount)}
+            </span>
+          );
+        },
+      },
+    ],
+    [],
+  );
 
   return (
     <div className="space-y-6">
@@ -422,7 +505,9 @@ function MovementsContent({ me }: { me: MeResponse }) {
               <Select
                 id="filter-account"
                 value={filterAccountId}
-                onChange={(e) => setFilterAccountId(e.target.value)}
+                onChange={(e) =>
+                  tableState.updateParams({ accountId: e.target.value || null }, true)
+                }
               >
                 <option value="">{UI_COPY.movements.allAccountsOption}</option>
                 {accountsList.map((account) => (
@@ -440,7 +525,7 @@ function MovementsContent({ me }: { me: MeResponse }) {
                 id="filter-from"
                 type="date"
                 value={filterFrom}
-                onChange={(e) => setFilterFrom(e.target.value)}
+                onChange={(e) => tableState.updateParams({ from: e.target.value || null }, true)}
               />
             </div>
             <div className="space-y-1">
@@ -451,7 +536,7 @@ function MovementsContent({ me }: { me: MeResponse }) {
                 id="filter-to"
                 type="date"
                 value={filterTo}
-                onChange={(e) => setFilterTo(e.target.value)}
+                onChange={(e) => tableState.updateParams({ to: e.target.value || null }, true)}
               />
             </div>
           </div>
@@ -460,90 +545,68 @@ function MovementsContent({ me }: { me: MeResponse }) {
         <Separator />
 
         <CardContent className="space-y-4">
-          {ledgerQuery.isLoading ? (
-            <p className="text-sm text-muted-foreground">Cargando movimientos...</p>
-          ) : ledgerQuery.error ? (
-            <Alert tone="error">No pudimos cargar los movimientos.</Alert>
-          ) : entriesList.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-border bg-muted/40 px-4 py-8 text-center">
-              <h3 className="text-base font-bold text-foreground">
-                {UI_COPY.movements.emptyTitle}
-              </h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {UI_COPY.movements.emptyDescription}
-              </p>
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Fecha</TableHead>
-                  <TableHead>Movimiento</TableHead>
-                  <TableHead className="text-right">Importe</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {entriesList.map((entry) => {
-                  const { date, time } = formatLimaDateTime(entry.occurredAt);
-                  const isIn = entry.direction === 'in';
-                  const signedPrefix = isIn ? '+' : '-';
-
-                  return (
-                    <TableRow key={entry.id} data-testid={`ledger-entry-${entry.id}`}>
-                      <TableCell className="align-top text-xs text-muted-foreground">
-                        <div className="font-medium text-foreground">{date}</div>
-                        <div>{time}</div>
-                      </TableCell>
-                      <TableCell className="whitespace-normal">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant={isIn ? 'success' : 'warning'}>
-                            {isIn ? (
-                              <ArrowDownLeft className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                            ) : (
-                              <ArrowUpRight className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                            )}
-                            {LEDGER_DIRECTION_LABELS[entry.direction]}
-                          </Badge>
-                          <span className="text-sm font-bold text-foreground">
-                            {entry.accountName}
-                          </span>
-                          {entry.sourceType !== 'manual' ? (
-                            <Badge variant={entry.sourceType === 'adjustment' ? 'warning' : 'info'}>
-                              {resolveEntrySourceLabel(entry)}
-                            </Badge>
-                          ) : null}
-                        </div>
-                        {entry.note ? (
-                          <p className="mt-1 text-sm text-foreground">{entry.note}</p>
-                        ) : null}
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {UI_COPY.movements.registeredByPrefix}{' '}
-                          <span className="font-semibold text-foreground">
-                            {entry.createdByName}
-                          </span>
-                        </p>
-                      </TableCell>
-                      <TableCell
-                        className={`text-right align-top font-mono text-base font-bold tabular-nums ${
-                          isIn ? 'text-emerald-800' : 'text-foreground'
-                        }`}
-                      >
-                        {signedPrefix} {formatMoneyDisplay(entry.currency, entry.amount)}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          )}
-
-          {nextCursor ? (
-            <div>
-              <Button variant="outline" onClick={handleLoadMore} disabled={loadingMore}>
-                {UI_COPY.movements.loadMoreButton}
-              </Button>
-            </div>
-          ) : null}
+          <DataTable
+            tableId="ledger-entries"
+            columns={columns}
+            data={entriesList}
+            getRowId={(row) => row.id}
+            getRowTestId={(row) => `ledger-entry-${row.id}`}
+            manualPagination
+            page={tableState.page}
+            pageSize={tableState.limit}
+            totalCount={totalCount}
+            onPageChange={tableState.setPage}
+            onPageSizeChange={tableState.setLimit}
+            manualSorting
+            sortBy={tableState.sortBy}
+            sortDir={tableState.sortDir}
+            onSortChange={tableState.setSort}
+            isLoading={ledgerQuery.isLoading}
+            isFetching={ledgerQuery.isFetching}
+            errorMessage={ledgerQuery.error ? 'No pudimos cargar los movimientos.' : null}
+            hasActiveFilters={hasFilters}
+            onResetFilters={tableState.clearAll}
+            toolbarLeft={
+              <span className="text-xs font-semibold text-slate-700 tabular-nums">
+                {totalCount} {totalCount === 1 ? 'movimiento' : 'movimientos'}
+              </span>
+            }
+            emptyTitle={UI_COPY.movements.emptyTitle}
+            emptyDescription={UI_COPY.movements.emptyDescription}
+            labels={UI_COPY.dataTable}
+            renderMobileCard={(entry) => {
+              const { date, time } = formatLimaDateTime(entry.occurredAt);
+              const isIn = entry.direction === 'in';
+              return (
+                <div className="space-y-2" data-testid={`ledger-entry-${entry.id}`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant={isIn ? 'success' : 'warning'}>
+                        {LEDGER_DIRECTION_LABELS[entry.direction]}
+                      </Badge>
+                      <span className="text-sm font-bold text-foreground">{entry.accountName}</span>
+                      {entry.sourceType !== 'manual' ? (
+                        <Badge variant={entry.sourceType === 'adjustment' ? 'warning' : 'info'}>
+                          {resolveEntrySourceLabel(entry)}
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <span
+                      className={`shrink-0 font-mono text-sm font-bold tabular-nums ${
+                        isIn ? 'text-emerald-800' : 'text-foreground'
+                      }`}
+                    >
+                      {isIn ? '+' : '-'} {formatMoneyDisplay(entry.currency, entry.amount)}
+                    </span>
+                  </div>
+                  {entry.note ? <p className="text-xs text-foreground">{entry.note}</p> : null}
+                  <p className="font-mono text-xs text-muted-foreground tabular-nums">
+                    {date} {time} · {entry.createdByName}
+                  </p>
+                </div>
+              );
+            }}
+          />
         </CardContent>
       </Card>
     </div>
@@ -585,7 +648,11 @@ export default function MovementsPage() {
           );
         }
 
-        return <MovementsContent me={me} />;
+        return (
+          <Suspense fallback={null}>
+            <MovementsContent me={me} />
+          </Suspense>
+        );
       }}
     </AppShell>
   );
