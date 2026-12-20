@@ -486,6 +486,9 @@ export const UI_COPY = {
     balancesTitle: 'Saldos actuales',
     updatedAtPrefix: 'actualizado',
     newMovementTitle: 'Registrar movimiento directo',
+    newMovementDescription:
+      'Registra ingresos o egresos manuales y actualiza el saldo de la cuenta al instante.',
+    cancelButton: 'Cancelar',
     accountLabel: 'Cuenta o caja',
     directionLabel: 'Tipo de movimiento',
     amountLabel: 'Importe',
@@ -520,7 +523,14 @@ export const UI_COPY = {
   customers: {
     title: 'Clientes',
     subtitle: 'Registra, busca y actualiza a tus clientes con validación rápida de RUC y DNI.',
+    newButton: 'Nuevo cliente',
     newTitle: 'Registrar cliente',
+    newSubtitle:
+      'Completa los datos tributarios y de contacto con validación inmediata de RUC o DNI.',
+    backToListButton: 'Volver a Clientes',
+    readOnlyCannotCreateTitle: 'No puedes registrar clientes con este perfil',
+    readOnlyCannotCreateDescription:
+      'Tu perfil actual es de solo lectura. Vuelve al directorio para consultar clientes.',
     listTitle: 'Directorio de clientes',
     readOnlyBanner: 'Tienes acceso de solo lectura. Puedes buscar y revisar clientes registrados.',
     searchPlaceholder: 'Busca por nombre, razón social, RUC o DNI',
@@ -541,7 +551,13 @@ export const UI_COPY = {
   suppliers: {
     title: 'Proveedores',
     subtitle: 'Administra a tus proveedores y su documento tributario.',
+    newButton: 'Nuevo proveedor',
     newTitle: 'Registrar proveedor',
+    newSubtitle: 'Completa los datos tributarios y de contacto de tu proveedor.',
+    backToListButton: 'Volver a Proveedores',
+    readOnlyCannotCreateTitle: 'No puedes registrar proveedores con este perfil',
+    readOnlyCannotCreateDescription:
+      'Tu perfil actual no permite registrar nuevos proveedores. Vuelve al directorio para consultarlos.',
     listTitle: 'Directorio de proveedores',
     readOnlyBanner:
       'Tienes acceso de solo lectura en Proveedores. Puedes buscar y consultar los datos registrados.',

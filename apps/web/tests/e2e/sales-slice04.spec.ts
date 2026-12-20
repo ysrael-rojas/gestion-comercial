@@ -57,17 +57,20 @@ test.describe('Slice 04 E2E: Registrar ventas, IGV derivado, USD e históricos',
     await page.getByRole('button', { name: 'Agregar serie' }).click();
     await expect(page.getByText('Serie creada correctamente.')).toBeVisible();
 
-    await page.goto('/clientes');
+    await page.goto('/clientes/nuevo');
     await page.getByLabel('Tipo de documento').selectOption('6');
     await page.getByLabel('Número de documento').fill(run.customerRuc);
     await page.getByLabel('Nombre o razón social').fill(customerRucName);
     await page.getByRole('button', { name: 'Guardar registro' }).click();
+    await expect(page).toHaveURL(/\/clientes(?:\?.*)?$/, { timeout: 15_000 });
     await expect(page.getByTestId(`counterparty-row-${run.customerRuc}`)).toBeVisible();
 
+    await page.goto('/clientes/nuevo');
     await page.getByLabel('Tipo de documento').selectOption('1');
     await page.getByLabel('Número de documento').fill(run.customerDni);
     await page.getByLabel('Nombre o razón social').fill(customerDniName);
     await page.getByRole('button', { name: 'Guardar registro' }).click();
+    await expect(page).toHaveURL(/\/clientes(?:\?.*)?$/, { timeout: 15_000 });
     await expect(page.getByTestId(`counterparty-row-${run.customerDni}`)).toBeVisible();
 
     // 2. Demo 1: Venta normal 118.00 with Ver desglose

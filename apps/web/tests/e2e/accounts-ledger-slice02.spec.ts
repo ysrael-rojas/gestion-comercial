@@ -69,18 +69,25 @@ test.describe('Slice 02 E2E: Cajas, bancos y movimientos', () => {
     await page.getByRole('link', { name: 'Movimientos', exact: true }).click();
     await expect(page).toHaveURL(/\/movimientos$/);
 
-    const accountSelect = page.getByLabel('Cuenta o caja', { exact: true });
+    await page.getByTestId('open-new-movement-button').click();
+    const movementDialog = page.getByRole('dialog');
+    await expect(movementDialog).toBeVisible();
+
+    const accountSelect = movementDialog.getByLabel('Cuenta o caja', { exact: true });
     const cajaOptionValue = await accountSelect
       .locator('option', { hasText: cajaName })
       .getAttribute('value');
     expect(cajaOptionValue).toBeTruthy();
     await accountSelect.selectOption(cajaOptionValue ?? '');
 
-    await page.getByLabel('Tipo de movimiento').selectOption('out');
-    await page.getByLabel('Importe').fill('50.00');
-    await page.getByLabel('Descripción o motivo (opcional)').fill(`Compra de agua ${tag}`);
-    await page.getByRole('button', { name: 'Registrar movimiento' }).click();
+    await movementDialog.getByLabel('Tipo de movimiento').selectOption('out');
+    await movementDialog.getByLabel('Importe').fill('50.00');
+    await movementDialog
+      .getByLabel('Descripción o motivo (opcional)')
+      .fill(`Compra de agua ${tag}`);
+    await movementDialog.getByRole('button', { name: 'Registrar movimiento' }).click();
 
+    await expect(movementDialog).toBeHidden();
     await expect(page.getByText('Listo, registramos el movimiento.')).toBeVisible();
 
     const balanceCard = page.getByTestId(`balance-card-${cajaName}`);

@@ -90,18 +90,20 @@ test.describe('Slice 14 E2E: Pago multi-comprobante por cliente y proveedor', ()
     await page.getByRole('button', { name: 'Agregar serie' }).click();
     await expect(page.getByText('Serie creada correctamente.')).toBeVisible();
 
-    await page.goto('/clientes');
+    await page.goto('/clientes/nuevo');
     await page.getByLabel('Tipo de documento').selectOption('1');
     await page.getByLabel('Número de documento').fill(customerDni);
     await page.getByLabel('Nombre o razón social').fill(customerName);
     await page.getByRole('button', { name: 'Guardar registro' }).click();
+    await expect(page).toHaveURL(/\/clientes(?:\?.*)?$/, { timeout: 15_000 });
     await expect(page.getByText('Listo, registramos al cliente.')).toBeVisible();
 
-    await page.goto('/proveedores');
+    await page.goto('/proveedores/nuevo');
     await page.getByLabel('Tipo de documento').selectOption('6');
     await page.getByLabel('Número de documento').fill(supplierRuc);
     await page.getByLabel('Nombre o razón social').fill(supplierName);
     await page.getByRole('button', { name: 'Guardar registro' }).click();
+    await expect(page).toHaveURL(/\/proveedores(?:\?.*)?$/, { timeout: 15_000 });
     await expect(page.getByText('Listo, registramos al proveedor.')).toBeVisible();
 
     // 2. Create 2 credit sales for same customer: S/ 100.00 and S/ 80.00
