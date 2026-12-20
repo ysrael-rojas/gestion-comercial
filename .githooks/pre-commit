@@ -1,6 +1,7 @@
 #!/bin/sh
 # Hook pre-commit generado por skill-workflow
-# Bloquea commits directos en main/master; solo permite finalizar merges desde dev o hotfix/*
+# 1) Bloquea commits directos en main/master; solo permite finalizar merges desde dev o hotfix/*
+# 2) Bloquea archivos sensibles y patrones de secretos en staging (en cualquier rama)
 
 branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
 
@@ -19,7 +20,6 @@ if [ "$branch" = "main" ] || [ "$branch" = "master" ]; then
     first_line=$(head -n 1 "$merge_msg" 2>/dev/null || cat "$merge_msg")
     case "$first_line" in
       *"branch 'dev'"*|*"branch 'origin/dev'"*|*"branch 'hotfix/"*|*"branch 'origin/hotfix/"*)
-        exit 0
         ;;
       *)
         echo "ERROR [skill-workflow]: Solo se permiten merges hacia '$branch' desde 'dev' o 'hotfix/*'." >&2
@@ -27,6 +27,39 @@ if [ "$branch" = "main" ] || [ "$branch" = "master" ]; then
         exit 1
         ;;
     esac
+  fi
+fi
+
+# Bloqueo anti-secretos en staging (en cualquier rama, salvo escape explicito)
+if [ "${SKILL_WORKFLOW_ALLOW_SECRETS:-0}" != "1" ]; then
+  staged_files=$(git diff --cached --name-only --diff-filter=ACM 2>/dev/null)
+  if [ -n "$staged_files" ]; then
+    while IFS= read -r file; do
+      [ -z "$file" ] && continue
+      base=$(basename "$file" | tr '[:upper:]' '[:lower:]')
+      case "$base" in
+        .env.example|.env.prod.example|.env.sample|.env.template)
+          continue
+          ;;
+        .env|.env.*|*.pem|*.key|id_rsa|id_ed25519|credentials.json|secrets.json)
+          echo "ERROR [skill-workflow]: Archivo sensible detectado en staging: $file" >&2
+          echo "Quitalo con: git reset HEAD -- \"$file\"" >&2
+          echo "Si es un caso justificado sin secretos reales, usa: SKILL_WORKFLOW_ALLOW_SECRETS=1 git commit ..." >&2
+          exit 1
+          ;;
+      esac
+    done <<EOF
+$staged_files
+EOF
+  fi
+
+  secret_pattern='-----BEGIN (RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9]{36}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|sk-(proj-|ant-api03-)?[A-Za-z0-9_-]{20,}|sk_live_[0-9A-Za-z]{24,}|xox[baprs]-[0-9A-Za-z-]{10,}'
+  if git diff --cached -U0 --diff-filter=ACM -- ':!.githooks/*' ':!.github/workflows/ci.yml' 2>/dev/null | grep -E '^\+[^+]' | grep -Eq -e "$secret_pattern"; then
+    echo "ERROR [skill-workflow]: Posible secreto o API key detectado en las lineas agregadas del staging." >&2
+    echo "Revisa con: git diff --cached" >&2
+    echo "Quita el archivo con: git reset HEAD -- <archivo>" >&2
+    echo "Si es un falso positivo justificado, usa: SKILL_WORKFLOW_ALLOW_SECRETS=1 git commit ..." >&2
+    exit 1
   fi
 fi
 
