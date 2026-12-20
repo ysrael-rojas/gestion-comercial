@@ -39,10 +39,14 @@ test.describe('Slice 13 E2E: Recibos de pago RP-XXXXXX, vuelto, fecha histórica
     };
     if (!accJson.items.some((a) => a.kind === 'cash_box' && a.isActive)) {
       await page.goto('/configuracion/cuentas');
-      await page.getByLabel('Tipo de cuenta').selectOption('cash_box');
-      await page.getByLabel('Nombre para identificarla').fill(cashBoxName);
-      await page.getByLabel('Saldo inicial').fill('100.00');
-      await page.getByRole('button', { name: 'Agregar cuenta' }).click();
+      await page.getByTestId('open-new-account-button').click();
+      const accountDialog = page.getByRole('dialog');
+      await expect(accountDialog).toBeVisible();
+      await accountDialog.getByLabel('Tipo de cuenta').selectOption('cash_box');
+      await accountDialog.getByLabel('Nombre para identificarla').fill(cashBoxName);
+      await accountDialog.getByLabel('Saldo inicial').fill('100.00');
+      await accountDialog.getByRole('button', { name: 'Agregar cuenta' }).click();
+      await expect(accountDialog).toBeHidden();
       await expect(page.getByText('Listo, agregamos la cuenta.')).toBeVisible();
     }
 
@@ -59,11 +63,17 @@ test.describe('Slice 13 E2E: Recibos de pago RP-XXXXXX, vuelto, fecha histórica
     await expect(page.getByText('Listo, guardamos el orden y las formas de pago.')).toBeVisible();
 
     await page.goto('/configuracion/comprobantes');
-    await page.getByLabel('Tipo de comprobante', { exact: true }).selectOption('03');
-    await page.getByLabel('Código de serie (4 caracteres)').fill(boletaSeries);
-    await page.getByLabel('¿Cómo se numerarán estos comprobantes?').selectOption('auto');
-    await page.getByLabel('Usar como serie predeterminada para este tipo de comprobante').check();
-    await page.getByRole('button', { name: 'Agregar serie' }).click();
+    await page.getByTestId('open-new-series-button').click();
+    const seriesDialog = page.getByRole('dialog');
+    await expect(seriesDialog).toBeVisible();
+    await seriesDialog.getByLabel('Tipo de comprobante', { exact: true }).selectOption('03');
+    await seriesDialog.getByLabel('Código de serie (4 caracteres)').fill(boletaSeries);
+    await seriesDialog.getByLabel('¿Cómo se numerarán estos comprobantes?').selectOption('auto');
+    await seriesDialog
+      .getByLabel('Usar como serie predeterminada para este tipo de comprobante')
+      .check();
+    await seriesDialog.getByRole('button', { name: 'Agregar serie' }).click();
+    await expect(seriesDialog).toBeHidden();
     await expect(page.getByText('Serie creada correctamente.')).toBeVisible();
 
     // 2. Create cash Boleta S/ 65.00, tender S/ 100.00 -> Vuelto S/ 35.00, Receipt RP-XXXXXX + PDF

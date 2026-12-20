@@ -415,6 +415,9 @@ export const UI_COPY = {
       thresholdsSectionTitle: 'Límites legales vigentes e históricos',
       newTaxRateTitle: 'Registrar nueva tasa de IGV',
       newThresholdTitle: 'Registrar nuevo tope legal',
+      newTaxRateButton: 'Nueva tasa de IGV',
+      newThresholdButton: 'Nuevo tope legal',
+      cancelButton: 'Cancelar',
       rateLabel: 'Tasa en decimal (ej. 0.1800 para 18%)',
       amountLabel: 'Monto límite',
       currencyLabel: 'Moneda',
@@ -426,6 +429,8 @@ export const UI_COPY = {
     audit: {
       title: 'Cambios recientes',
       subtitle: 'Registro inmutable de todo lo que se ha modificado en la configuración.',
+      showButton: 'Ver historial',
+      hideButton: 'Ocultar historial',
       empty: 'Todavía no hay cambios registrados en esta sección.',
       undoButton: 'Deshacer',
       undoingButton: 'Deshaciendo...',
@@ -486,6 +491,9 @@ export const UI_COPY = {
     balancesTitle: 'Saldos actuales',
     updatedAtPrefix: 'actualizado',
     newMovementTitle: 'Registrar movimiento directo',
+    newMovementDescription:
+      'Registra ingresos o egresos manuales y actualiza el saldo de la cuenta al instante.',
+    cancelButton: 'Cancelar',
     accountLabel: 'Cuenta o caja',
     directionLabel: 'Tipo de movimiento',
     amountLabel: 'Importe',
@@ -520,7 +528,14 @@ export const UI_COPY = {
   customers: {
     title: 'Clientes',
     subtitle: 'Registra, busca y actualiza a tus clientes con validación rápida de RUC y DNI.',
+    newButton: 'Nuevo cliente',
     newTitle: 'Registrar cliente',
+    newSubtitle:
+      'Completa los datos tributarios y de contacto con validación inmediata de RUC o DNI.',
+    backToListButton: 'Volver a Clientes',
+    readOnlyCannotCreateTitle: 'No puedes registrar clientes con este perfil',
+    readOnlyCannotCreateDescription:
+      'Tu perfil actual es de solo lectura. Vuelve al directorio para consultar clientes.',
     listTitle: 'Directorio de clientes',
     readOnlyBanner: 'Tienes acceso de solo lectura. Puedes buscar y revisar clientes registrados.',
     searchPlaceholder: 'Busca por nombre, razón social, RUC o DNI',
@@ -541,7 +556,13 @@ export const UI_COPY = {
   suppliers: {
     title: 'Proveedores',
     subtitle: 'Administra a tus proveedores y su documento tributario.',
+    newButton: 'Nuevo proveedor',
     newTitle: 'Registrar proveedor',
+    newSubtitle: 'Completa los datos tributarios y de contacto de tu proveedor.',
+    backToListButton: 'Volver a Proveedores',
+    readOnlyCannotCreateTitle: 'No puedes registrar proveedores con este perfil',
+    readOnlyCannotCreateDescription:
+      'Tu perfil actual no permite registrar nuevos proveedores. Vuelve al directorio para consultarlos.',
     listTitle: 'Directorio de proveedores',
     readOnlyBanner:
       'Tienes acceso de solo lectura en Proveedores. Puedes buscar y consultar los datos registrados.',
@@ -853,6 +874,10 @@ export const UI_COPY = {
     historyEmptyTitle: 'Todavía no hay cierres de caja registrados',
     historyEmptyDescription: 'Cuando abras y cierres una caja, aparecerá aquí con su detalle.',
     historyLoadMoreButton: 'Cargar más cierres',
+    tabCurrentLabel: 'Caja actual',
+    tabHistoryLabel: 'Historial de cierres',
+    openCountingButton: 'Contar y cerrar caja',
+    hideCountingButton: 'Ocultar conteo',
     adjustmentRegisteredBadge: 'Diferencia registrada',
     adjustmentLeftBadge: 'Pendiente de revisar',
     approvedByPrefix: 'Aprobado por',

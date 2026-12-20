@@ -22,7 +22,7 @@ import {
   Select,
   Separator,
 } from '@gestion-comercial/ui-web';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   ArrowDownLeft,
   ArrowLeft,
@@ -35,11 +35,11 @@ import {
   Wallet,
 } from 'lucide-react';
 import Link from 'next/link';
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
 import { AppShell, canAccessMovements } from '../../components/app-shell';
+import { NewMovementDialog } from '../../components/movements/new-movement-dialog';
 import {
   type AccountWithBalance,
-  createLedgerEntryItem,
   fetchAccounts,
   fetchLedgerEntries,
   type LedgerEntry,
@@ -109,24 +109,12 @@ function formatMoneyDisplay(currency: 'PEN' | 'USD', amount: string): string {
   return `${symbol} ${amount}`;
 }
 
-function createIdempotencyKey(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `mov-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
 function MovementsContent({ me }: { me: MeResponse }) {
-  const queryClient = useQueryClient();
   const canCreate = me.role === 'admin' || me.role === 'cashier';
   const readOnly = me.role === 'accountant';
 
-  const [selectedAccountId, setSelectedAccountId] = useState('');
-  const [direction, setDirection] = useState<'in' | 'out'>('out');
-  const [amount, setAmount] = useState('');
-  const [note, setNote] = useState('');
-  const [idempotencyKey, setIdempotencyKey] = useState(() => createIdempotencyKey());
-  const [formMessage, setFormMessage] = useState<{
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [pageMessage, setPageMessage] = useState<{
     tone: 'success' | 'error';
     text: string;
   } | null>(null);
@@ -173,53 +161,6 @@ function MovementsContent({ me }: { me: MeResponse }) {
   });
 
   const activeAccounts = (accountsQuery.data?.items ?? []).filter((a) => a.isActive);
-
-  useEffect(() => {
-    const firstActive = activeAccounts[0];
-    if (!selectedAccountId && firstActive) {
-      setSelectedAccountId(firstActive.id);
-    }
-  }, [activeAccounts, selectedAccountId]);
-
-  const createMutation = useMutation({
-    mutationFn: (payload: { key: string; body: Parameters<typeof createLedgerEntryItem>[1] }) =>
-      createLedgerEntryItem(payload.key, payload.body),
-    onSuccess: async () => {
-      setFormMessage({ tone: 'success', text: UI_COPY.movements.createSuccess });
-      setAmount('');
-      setNote('');
-      setIdempotencyKey(createIdempotencyKey());
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['accounts'] }),
-        queryClient.invalidateQueries({ queryKey: ['ledger'] }),
-      ]);
-    },
-    onError: (err) => {
-      setFormMessage({
-        tone: 'error',
-        text: err instanceof Error ? err.message : 'No pudimos registrar el movimiento.',
-      });
-    },
-  });
-
-  function handleSubmit(event: React.FormEvent) {
-    event.preventDefault();
-    setFormMessage(null);
-    if (!selectedAccountId) {
-      setFormMessage({ tone: 'error', text: UI_COPY.movements.noActiveAccountsHint });
-      return;
-    }
-
-    createMutation.mutate({
-      key: idempotencyKey,
-      body: {
-        accountId: selectedAccountId,
-        direction,
-        amount: amount.trim(),
-        note: note.trim() || null,
-      },
-    });
-  }
 
   const accountsList = accountsQuery.data?.items ?? [];
   const entriesList = ledgerQuery.data?.items ?? [];
@@ -316,25 +257,42 @@ function MovementsContent({ me }: { me: MeResponse }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-2 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
             {UI_COPY.movements.title}
           </h1>
           <p className="text-sm text-muted-foreground">{UI_COPY.movements.subtitle}</p>
         </div>
-        {cutoffHHMM ? (
-          <p
-            data-testid="movements-as-of"
-            className="inline-flex w-fit items-center rounded-full border border-border bg-secondary px-3 py-1 text-xs font-semibold tracking-tight text-secondary-foreground"
-          >
-            {UI_COPY.movements.updatedAtPrefix} {cutoffHHMM}
-          </p>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {cutoffHHMM ? (
+            <p
+              data-testid="movements-as-of"
+              className="inline-flex w-fit items-center rounded-full border border-border bg-secondary px-3 py-1 text-xs font-semibold tracking-tight text-secondary-foreground"
+            >
+              {UI_COPY.movements.updatedAtPrefix} {cutoffHHMM}
+            </p>
+          ) : null}
+          {canCreate ? (
+            <Button
+              type="button"
+              data-testid="open-new-movement-button"
+              onClick={() => {
+                setPageMessage(null);
+                setDialogOpen(true);
+              }}
+              className="min-h-11"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>{UI_COPY.movements.submitButton}</span>
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       {readOnly ? <Alert tone="info">{UI_COPY.movements.readOnlyBanner}</Alert> : null}
       {me.role === 'cashier' ? <Alert tone="info">{UI_COPY.movements.cashierHint}</Alert> : null}
+      {pageMessage ? <Alert tone={pageMessage.tone}>{pageMessage.text}</Alert> : null}
 
       <section aria-labelledby="balances-heading" className="space-y-3">
         <h2 id="balances-heading" className="text-lg font-bold text-foreground">
@@ -399,96 +357,12 @@ function MovementsContent({ me }: { me: MeResponse }) {
       </section>
 
       {canCreate ? (
-        <Card className="space-y-4">
-          <CardHeader>
-            <CardTitle className="text-lg">
-              <h2>{UI_COPY.movements.newMovementTitle}</h2>
-            </CardTitle>
-          </CardHeader>
-
-          <CardContent className="space-y-4">
-            {formMessage ? <Alert tone={formMessage.tone}>{formMessage.text}</Alert> : null}
-
-            {activeAccounts.length === 0 ? (
-              <Alert tone="info">{UI_COPY.movements.noActiveAccountsHint}</Alert>
-            ) : (
-              <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="movement-account">{UI_COPY.movements.accountLabel}</Label>
-                  <Select
-                    id="movement-account"
-                    value={selectedAccountId}
-                    onChange={(e) => {
-                      setSelectedAccountId(e.target.value);
-                      setIdempotencyKey(createIdempotencyKey());
-                    }}
-                  >
-                    {activeAccounts.map((account) => (
-                      <option key={account.id} value={account.id}>
-                        {account.name} ({formatMoneyDisplay(account.currency, account.balance)})
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="movement-direction">{UI_COPY.movements.directionLabel}</Label>
-                  <Select
-                    id="movement-direction"
-                    value={direction}
-                    onChange={(e) => {
-                      setDirection(e.target.value as 'in' | 'out');
-                      setIdempotencyKey(createIdempotencyKey());
-                    }}
-                  >
-                    <option value="out">{LEDGER_DIRECTION_LABELS.out}</option>
-                    <option value="in">{LEDGER_DIRECTION_LABELS.in}</option>
-                  </Select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="movement-amount">{UI_COPY.movements.amountLabel}</Label>
-                  <Input
-                    id="movement-amount"
-                    inputMode="decimal"
-                    placeholder="50.00"
-                    value={amount}
-                    onChange={(e) => {
-                      setAmount(e.target.value);
-                      setIdempotencyKey(createIdempotencyKey());
-                    }}
-                    required
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="movement-note">{UI_COPY.movements.noteLabel}</Label>
-                  <Input
-                    id="movement-note"
-                    placeholder={UI_COPY.movements.notePlaceholder}
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <Button
-                    type="submit"
-                    disabled={createMutation.isPending}
-                    className="w-full sm:w-auto"
-                  >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    <span>
-                      {createMutation.isPending
-                        ? UI_COPY.movements.submittingButton
-                        : UI_COPY.movements.submitButton}
-                    </span>
-                  </Button>
-                </div>
-              </form>
-            )}
-          </CardContent>
-        </Card>
+        <NewMovementDialog
+          open={dialogOpen}
+          onOpenChange={setDialogOpen}
+          activeAccounts={activeAccounts}
+          onCreated={(text) => setPageMessage({ tone: 'success', text })}
+        />
       ) : null}
 
       <Card className="space-y-4">

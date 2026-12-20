@@ -15,7 +15,7 @@ import {
   Separator,
 } from '@gestion-comercial/ui-web';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { History, RotateCcw } from 'lucide-react';
+import { ChevronDown, ChevronUp, History, RotateCcw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { type ConfigAuditLogItem, fetchAuditLog, revertAuditLogItem } from '../../lib/api';
 
@@ -119,10 +119,16 @@ function formatPrimitive(value: unknown): string {
 interface RecentChangesPanelProps {
   entityType?: string;
   readOnly: boolean;
+  defaultOpen?: boolean;
 }
 
-export function RecentChangesPanel({ entityType, readOnly }: RecentChangesPanelProps) {
+export function RecentChangesPanel({
+  entityType,
+  readOnly,
+  defaultOpen = false,
+}: RecentChangesPanelProps) {
   const queryClient = useQueryClient();
+  const [isOpen, setIsOpen] = useState(defaultOpen);
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(
     null,
   );
@@ -133,6 +139,7 @@ export function RecentChangesPanel({ entityType, readOnly }: RecentChangesPanelP
   const auditQuery = useQuery({
     queryKey: ['config', 'audit-log', entityType ?? 'all', page, pageSize],
     placeholderData: keepPreviousData,
+    enabled: isOpen,
     queryFn: () => fetchAuditLog({ entityType, limit: pageSize, page }),
   });
 
@@ -261,44 +268,65 @@ export function RecentChangesPanel({ entityType, readOnly }: RecentChangesPanelP
 
   return (
     <Card className="space-y-4">
-      <CardHeader className="flex flex-row items-start gap-3">
-        <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <History className="h-5 w-5" aria-hidden="true" />
-        </span>
-        <div className="space-y-1">
-          <CardTitle className="text-lg">
-            <h2>{UI_COPY.config.audit.title}</h2>
-          </CardTitle>
-          <CardDescription>{UI_COPY.config.audit.subtitle}</CardDescription>
+      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-row items-start gap-3">
+          <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <History className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div className="space-y-1">
+            <CardTitle className="text-lg">
+              <h2>{UI_COPY.config.audit.title}</h2>
+            </CardTitle>
+            <CardDescription>{UI_COPY.config.audit.subtitle}</CardDescription>
+          </div>
         </div>
+        <Button
+          type="button"
+          variant="outline"
+          data-testid="toggle-recent-changes-button"
+          aria-expanded={isOpen}
+          onClick={() => setIsOpen((prev) => !prev)}
+          className="w-full shrink-0 sm:w-auto"
+        >
+          {isOpen ? (
+            <ChevronUp className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="h-4 w-4" aria-hidden="true" />
+          )}
+          <span>{isOpen ? UI_COPY.config.audit.hideButton : UI_COPY.config.audit.showButton}</span>
+        </Button>
       </CardHeader>
 
-      <Separator />
+      {isOpen ? (
+        <>
+          <Separator />
 
-      <CardContent className="space-y-4">
-        {feedback ? <Alert tone={feedback.tone}>{feedback.message}</Alert> : null}
+          <CardContent className="space-y-4">
+            {feedback ? <Alert tone={feedback.tone}>{feedback.message}</Alert> : null}
 
-        <DataTable
-          tableId={`config-audit-${entityType ?? 'all'}`}
-          columns={columns}
-          data={items}
-          getRowId={(row) => row.id}
-          manualPagination
-          page={page}
-          pageSize={pageSize}
-          totalCount={totalCount}
-          onPageChange={setPage}
-          onPageSizeChange={(nextSize) => {
-            setPageSize(nextSize);
-            setPage(1);
-          }}
-          isLoading={auditQuery.isLoading}
-          isFetching={auditQuery.isFetching}
-          errorMessage={auditQuery.error ? 'No pudimos cargar el historial de cambios.' : null}
-          emptyTitle={UI_COPY.config.audit.empty}
-          labels={UI_COPY.dataTable}
-        />
-      </CardContent>
+            <DataTable
+              tableId={`config-audit-${entityType ?? 'all'}`}
+              columns={columns}
+              data={items}
+              getRowId={(row) => row.id}
+              manualPagination
+              page={page}
+              pageSize={pageSize}
+              totalCount={totalCount}
+              onPageChange={setPage}
+              onPageSizeChange={(nextSize) => {
+                setPageSize(nextSize);
+                setPage(1);
+              }}
+              isLoading={auditQuery.isLoading}
+              isFetching={auditQuery.isFetching}
+              errorMessage={auditQuery.error ? 'No pudimos cargar el historial de cambios.' : null}
+              emptyTitle={UI_COPY.config.audit.empty}
+              labels={UI_COPY.dataTable}
+            />
+          </CardContent>
+        </>
+      ) : null}
     </Card>
   );
 }

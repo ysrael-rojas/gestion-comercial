@@ -37,10 +37,14 @@ test.describe('Slice 06 E2E: Abrir, continuar, contar billetes y monedas, difere
     if (!targetCashBoxId || !targetCashBoxName) {
       targetCashBoxName = `Caja ${tag}`;
       await page.goto('/configuracion/cuentas');
-      await page.getByLabel('Tipo de cuenta').selectOption('cash_box');
-      await page.getByLabel('Nombre para identificarla').fill(targetCashBoxName);
-      await page.getByLabel('Saldo inicial').fill('0.00');
-      await page.getByRole('button', { name: 'Agregar cuenta' }).click();
+      await page.getByTestId('open-new-account-button').click();
+      const accountDialog = page.getByRole('dialog');
+      await expect(accountDialog).toBeVisible();
+      await accountDialog.getByLabel('Tipo de cuenta').selectOption('cash_box');
+      await accountDialog.getByLabel('Nombre para identificarla').fill(targetCashBoxName);
+      await accountDialog.getByLabel('Saldo inicial').fill('0.00');
+      await accountDialog.getByRole('button', { name: 'Agregar cuenta' }).click();
+      await expect(accountDialog).toBeHidden();
       await expect(page.getByText('Listo, agregamos la cuenta.')).toBeVisible();
 
       const updatedAccRes = await page.request.get('/api/v1/accounts');
@@ -69,11 +73,17 @@ test.describe('Slice 06 E2E: Abrir, continuar, contar billetes y monedas, difere
 
     // Ensure an active auto Boleta series exists
     await page.goto('/configuracion/comprobantes');
-    await page.getByLabel('Tipo de comprobante', { exact: true }).selectOption('03');
-    await page.getByLabel('Código de serie (4 caracteres)').fill(boletaSeries);
-    await page.getByLabel('¿Cómo se numerarán estos comprobantes?').selectOption('auto');
-    await page.getByLabel('Usar como serie predeterminada para este tipo de comprobante').check();
-    await page.getByRole('button', { name: 'Agregar serie' }).click();
+    await page.getByTestId('open-new-series-button').click();
+    const seriesDialog = page.getByRole('dialog');
+    await expect(seriesDialog).toBeVisible();
+    await seriesDialog.getByLabel('Tipo de comprobante', { exact: true }).selectOption('03');
+    await seriesDialog.getByLabel('Código de serie (4 caracteres)').fill(boletaSeries);
+    await seriesDialog.getByLabel('¿Cómo se numerarán estos comprobantes?').selectOption('auto');
+    await seriesDialog
+      .getByLabel('Usar como serie predeterminada para este tipo de comprobante')
+      .check();
+    await seriesDialog.getByRole('button', { name: 'Agregar serie' }).click();
+    await expect(seriesDialog).toBeHidden();
     await expect(page.getByText('Serie creada correctamente.')).toBeVisible();
 
     // Verify Seller is denied access on /caja
@@ -96,6 +106,7 @@ test.describe('Slice 06 E2E: Abrir, continuar, contar billetes y monedas, difere
       page.getByTestId('open-cash-session-card').or(page.getByTestId('open-cash-form-card')),
     ).toBeVisible();
     if (await page.getByTestId('open-cash-session-card').isVisible()) {
+      await page.getByTestId('continue-open-cash-button').click();
       await page.getByTestId('close-cash-submit-button').click();
       await expect(page.getByTestId('open-cash-form-card')).toBeVisible({ timeout: 10_000 });
     }
@@ -138,16 +149,23 @@ test.describe('Slice 06 E2E: Abrir, continuar, contar billetes y monedas, difere
     }
 
     await page.goto('/movimientos');
-    await page.getByLabel('Cuenta o caja').selectOption(targetCashBoxId);
-    await page.getByLabel('Tipo de movimiento').selectOption('out');
-    await page.getByLabel('Importe').fill('50.00');
-    await page.getByLabel('Descripción o motivo (opcional)').fill(`Compra de agua ${tag}`);
-    await page.getByRole('button', { name: 'Registrar movimiento' }).click();
+    await page.getByTestId('open-new-movement-button').click();
+    const movementDialog = page.getByRole('dialog');
+    await expect(movementDialog).toBeVisible();
+    await movementDialog.getByLabel('Cuenta o caja').selectOption(targetCashBoxId);
+    await movementDialog.getByLabel('Tipo de movimiento').selectOption('out');
+    await movementDialog.getByLabel('Importe').fill('50.00');
+    await movementDialog
+      .getByLabel('Descripción o motivo (opcional)')
+      .fill(`Compra de agua ${tag}`);
+    await movementDialog.getByRole('button', { name: 'Registrar movimiento' }).click();
+    await expect(movementDialog).toBeHidden();
     await expect(page.getByText('Listo, registramos el movimiento.')).toBeVisible();
 
     // Return to /caja: expected should be 200 + 1300 - 50 = 1450.00
     await page.goto('/caja');
     await expect(page.getByTestId('expected-amount-value')).toContainText('1450.00');
+    await page.getByTestId('continue-open-cash-button').click();
 
     // Count denominations matching S/ 1,450.00: 200×2 + 100×8 + 50×3 + 20×5
     await page.getByTestId('denom-bill-200').fill('2');
@@ -180,6 +198,7 @@ test.describe('Slice 06 E2E: Abrir, continuar, contar billetes y monedas, difere
     await page.getByTestId('opening-amount-input').fill('100.00');
     await page.getByTestId('open-cash-submit-button').click();
     await expect(page.getByTestId('open-cash-session-card')).toBeVisible();
+    await page.getByTestId('continue-open-cash-button').click();
 
     await page.getByTestId('denom-bill-20').fill('4');
     await expect(page.getByTestId('counted-total-value')).toContainText('80.00');
@@ -204,6 +223,7 @@ test.describe('Slice 06 E2E: Abrir, continuar, contar billetes y monedas, difere
     await page.getByTestId('opening-amount-input').fill('100.00');
     await page.getByTestId('open-cash-submit-button').click();
     await expect(page.getByTestId('open-cash-session-card')).toBeVisible();
+    await page.getByTestId('continue-open-cash-button').click();
 
     await page.getByTestId('denom-bill-20').fill('4');
     await expect(page.getByTestId('cash-difference-banner')).toContainText('Faltan S/ 20.00');
@@ -215,6 +235,7 @@ test.describe('Slice 06 E2E: Abrir, continuar, contar billetes y monedas, difere
 
     await page.getByTestId('close-cash-submit-button').click();
     await expect(page.getByText('Listo, cerramos la caja con S/ 80.00.')).toBeVisible();
+    await page.getByTestId('cash-tab-history').click();
     await expect(page.getByTestId('cash-sessions-history')).toContainText(`Vuelto de más ${tag}`);
     await expect(page.getByTestId('cash-sessions-history')).toContainText(
       'Aprobado por Carlos Mendoza',

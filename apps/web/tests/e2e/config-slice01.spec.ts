@@ -50,13 +50,17 @@ test.describe('Slice 01 E2E: Configuración, Comprobantes, Impuestos y Auditorí
     await page.getByRole('link', { name: 'Comprobantes' }).click();
     await expect(page).toHaveURL(/\/configuracion\/comprobantes$/);
 
-    await page.getByLabel('Tipo de comprobante', { exact: true }).selectOption('01');
-    await page.getByLabel('Código de serie (4 caracteres)').fill(manualSeries);
-    await page.getByLabel('¿Cómo se numerarán estos comprobantes?').selectOption('manual');
-    await page.getByLabel('¿En qué número te quedaste en el sistema anterior?').fill('42');
-    await expect(page.getByText(`${manualSeries}-00000043`)).toBeVisible();
-    await page.getByLabel('Sistema anterior o externo (opcional)').fill('Alegra');
-    await page.getByRole('button', { name: 'Agregar serie' }).click();
+    await page.getByTestId('open-new-series-button').click();
+    let seriesDialog = page.getByRole('dialog');
+    await expect(seriesDialog).toBeVisible();
+    await seriesDialog.getByLabel('Tipo de comprobante', { exact: true }).selectOption('01');
+    await seriesDialog.getByLabel('Código de serie (4 caracteres)').fill(manualSeries);
+    await seriesDialog.getByLabel('¿Cómo se numerarán estos comprobantes?').selectOption('manual');
+    await seriesDialog.getByLabel('¿En qué número te quedaste en el sistema anterior?').fill('42');
+    await expect(seriesDialog.getByText(`${manualSeries}-00000043`)).toBeVisible();
+    await seriesDialog.getByLabel('Sistema anterior o externo (opcional)').fill('Alegra');
+    await seriesDialog.getByRole('button', { name: 'Agregar serie' }).click();
+    await expect(seriesDialog).toBeHidden();
 
     const manualRow = page.getByTestId(`series-row-${manualSeries}`);
     await expect(manualRow).toBeVisible();
@@ -69,10 +73,14 @@ test.describe('Slice 01 E2E: Configuración, Comprobantes, Impuestos y Auditorí
     await expect(manualRow.getByText('Cerrada', { exact: true })).toBeVisible();
 
     // Create auto default series starting at 0
-    await page.getByLabel('Código de serie (4 caracteres)').fill(autoSeries);
-    await page.getByLabel('¿Cómo se numerarán estos comprobantes?').selectOption('auto');
-    await page.getByLabel('¿En qué número te quedaste en el sistema anterior?').fill('0');
-    await page.getByRole('button', { name: 'Agregar serie' }).click();
+    await page.getByTestId('open-new-series-button').click();
+    seriesDialog = page.getByRole('dialog');
+    await expect(seriesDialog).toBeVisible();
+    await seriesDialog.getByLabel('Código de serie (4 caracteres)').fill(autoSeries);
+    await seriesDialog.getByLabel('¿Cómo se numerarán estos comprobantes?').selectOption('auto');
+    await seriesDialog.getByLabel('¿En qué número te quedaste en el sistema anterior?').fill('0');
+    await seriesDialog.getByRole('button', { name: 'Agregar serie' }).click();
+    await expect(seriesDialog).toBeHidden();
 
     const autoRow = page.getByTestId(`series-row-${autoSeries}`);
     await expect(autoRow).toBeVisible();
@@ -86,6 +94,7 @@ test.describe('Slice 01 E2E: Configuración, Comprobantes, Impuestos y Auditorí
     await expect(autoRow.getByText(`${autoSeries}-00000016`)).toBeVisible();
 
     // Undo the adjustment entry in Cambios recientes -> restores 00000001
+    await page.getByTestId('toggle-recent-changes-button').click();
     const adjustAuditRow = page.locator('li', { hasText: 'Talonario previo de respaldo' }).first();
     await expect(adjustAuditRow).toBeVisible();
     await adjustAuditRow.getByRole('button', { name: 'Deshacer' }).click();
@@ -120,6 +129,7 @@ test.describe('Slice 01 E2E: Configuración, Comprobantes, Impuestos y Auditorí
 
     await page.getByRole('link', { name: 'Comprobantes' }).click();
     await expect(page.getByRole('button', { name: 'Agregar serie' })).toHaveCount(0);
+    await page.getByTestId('toggle-recent-changes-button').click();
     await expect(page.getByRole('button', { name: 'Deshacer' })).toHaveCount(0);
   });
 

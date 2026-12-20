@@ -49,9 +49,14 @@ test.describe('Slice 03 E2E: Clientes y proveedores', () => {
 
     await loginAs(page, 'admin@elsol.pe', 'Admin1234!');
 
-    // 1. Go to Clientes
+    // 1. Go to Clientes (directory only; form lives on /clientes/nuevo)
     await page.getByRole('link', { name: 'Clientes', exact: true }).click();
     await expect(page).toHaveURL(/\/clientes$/, { timeout: 15_000 });
+    await expect(page.getByLabel('Número de documento')).toHaveCount(0);
+
+    // Open dedicated new customer page
+    await page.getByRole('link', { name: 'Nuevo cliente' }).click();
+    await expect(page).toHaveURL(/\/clientes\/nuevo$/, { timeout: 15_000 });
 
     // Live preventive RUC check-digit validation message
     await page.getByLabel('Tipo de documento').selectOption('6');
@@ -67,15 +72,19 @@ test.describe('Slice 03 E2E: Clientes y proveedores', () => {
     await expect(page.getByText('RUC válido.')).toBeVisible();
     await page.getByLabel('Nombre o razón social').fill(customerRucName);
     await page.getByRole('button', { name: 'Guardar registro' }).click();
+    await expect(page).toHaveURL(/\/clientes(?:\?.*)?$/, { timeout: 15_000 });
     await expect(page.getByText('Listo, registramos al cliente.')).toBeVisible();
     await expect(page.getByTestId(`counterparty-row-${ids.customerRuc}`)).toBeVisible();
 
     // Register valid DNI customer
+    await page.getByRole('link', { name: 'Nuevo cliente' }).click();
+    await expect(page).toHaveURL(/\/clientes\/nuevo$/, { timeout: 15_000 });
     await page.getByLabel('Tipo de documento').selectOption('1');
     await page.getByLabel('Número de documento').fill(ids.customerDni);
     await expect(page.getByText('DNI válido.')).toBeVisible();
     await page.getByLabel('Nombre o razón social').fill(customerDniName);
     await page.getByRole('button', { name: 'Guardar registro' }).click();
+    await expect(page).toHaveURL(/\/clientes(?:\?.*)?$/, { timeout: 15_000 });
     await expect(page.getByTestId(`counterparty-row-${ids.customerDni}`)).toBeVisible();
 
     // Search by DNI
@@ -96,11 +105,14 @@ test.describe('Slice 03 E2E: Clientes y proveedores', () => {
     );
     expect(overflowCustomers).toBe(false);
 
-    // 2. Go to Proveedores
+    // 2. Go to Proveedores (directory only; form lives on /proveedores/nuevo)
     await page.getByRole('link', { name: 'Proveedores', exact: true }).click();
     await expect(page).toHaveURL(/\/proveedores$/, { timeout: 15_000 });
+    await expect(page.getByLabel('Número de documento')).toHaveCount(0);
 
     // Unify existing RUC customer also as supplier via 409 inline action
+    await page.getByRole('link', { name: 'Nuevo proveedor' }).click();
+    await expect(page).toHaveURL(/\/proveedores\/nuevo$/, { timeout: 15_000 });
     await page.getByLabel('Tipo de documento').selectOption('6');
     await page.getByLabel('Número de documento').fill(ids.customerRuc);
     await page.getByLabel('Nombre o razón social').fill(customerRucName);
@@ -108,16 +120,20 @@ test.describe('Slice 03 E2E: Clientes y proveedores', () => {
 
     await expect(page.getByText(/Ya existe como cliente/i)).toBeVisible();
     await page.getByRole('button', { name: 'Marcar también como proveedor' }).click();
+    await expect(page).toHaveURL(/\/proveedores(?:\?.*)?$/, { timeout: 15_000 });
     await expect(
       page.getByText('Listo, actualizamos el registro para que también figure como proveedor.'),
     ).toBeVisible();
     await expect(page.getByTestId(`counterparty-row-${ids.customerRuc}`)).toBeVisible();
 
     // Create new supplier
+    await page.getByRole('link', { name: 'Nuevo proveedor' }).click();
+    await expect(page).toHaveURL(/\/proveedores\/nuevo$/, { timeout: 15_000 });
     await page.getByLabel('Tipo de documento').selectOption('6');
     await page.getByLabel('Número de documento').fill(ids.supplierRuc);
     await page.getByLabel('Nombre o razón social').fill(supplierRucName);
     await page.getByRole('button', { name: 'Guardar registro' }).click();
+    await expect(page).toHaveURL(/\/proveedores(?:\?.*)?$/, { timeout: 15_000 });
     await expect(page.getByText('Listo, registramos al proveedor.')).toBeVisible();
 
     const supplierRow = page.getByTestId(`counterparty-row-${ids.supplierRuc}`);
@@ -125,6 +141,8 @@ test.describe('Slice 03 E2E: Clientes y proveedores', () => {
 
     // Duplicate supplier document triggers RFC 9457 error and keeps typed input
     const draftName = `Intento Duplicado ${ids.tag}`;
+    await page.getByRole('link', { name: 'Nuevo proveedor' }).click();
+    await expect(page).toHaveURL(/\/proveedores\/nuevo$/, { timeout: 15_000 });
     await page.getByLabel('Número de documento').fill(ids.supplierRuc);
     await page.getByLabel('Nombre o razón social').fill(draftName);
     await page.getByRole('button', { name: 'Guardar registro' }).click();
@@ -132,7 +150,10 @@ test.describe('Slice 03 E2E: Clientes y proveedores', () => {
     await expect(page.getByLabel('Nombre o razón social')).toHaveValue(draftName);
     await expect(page.getByLabel('Número de documento')).toHaveValue(ids.supplierRuc);
 
-    // Soft deactivate supplier
+    // Return to directory and soft deactivate supplier
+    await page.getByRole('link', { name: 'Volver a Proveedores' }).click();
+    await expect(page).toHaveURL(/\/proveedores$/, { timeout: 15_000 });
+    await expect(supplierRow).toBeVisible();
     await supplierRow.getByRole('button', { name: 'Desactivar' }).click();
     await expect(supplierRow.getByText('Inactivo')).toBeVisible();
 

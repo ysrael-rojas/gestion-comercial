@@ -64,10 +64,14 @@ test.describe('Slice 14 E2E: Pago multi-comprobante por cliente y proveedor', ()
 
     // 1. Setup active cash box, Efectivo without ref, auto Boleta series, 1 customer, 1 supplier
     await page.goto('/configuracion/cuentas');
-    await page.getByLabel('Tipo de cuenta').selectOption('cash_box');
-    await page.getByLabel('Nombre para identificarla').fill(cashName);
-    await page.getByLabel('Saldo inicial').fill('500.00');
-    await page.getByRole('button', { name: 'Agregar cuenta' }).click();
+    await page.getByTestId('open-new-account-button').click();
+    const accountDialog = page.getByRole('dialog');
+    await expect(accountDialog).toBeVisible();
+    await accountDialog.getByLabel('Tipo de cuenta').selectOption('cash_box');
+    await accountDialog.getByLabel('Nombre para identificarla').fill(cashName);
+    await accountDialog.getByLabel('Saldo inicial').fill('500.00');
+    await accountDialog.getByRole('button', { name: 'Agregar cuenta' }).click();
+    await expect(accountDialog).toBeHidden();
     await expect(page.getByText('Listo, agregamos la cuenta.')).toBeVisible();
 
     await page.goto('/configuracion/formas-de-pago');
@@ -83,25 +87,33 @@ test.describe('Slice 14 E2E: Pago multi-comprobante por cliente y proveedor', ()
     await expect(page.getByText('Listo, guardamos el orden y las formas de pago.')).toBeVisible();
 
     await page.goto('/configuracion/comprobantes');
-    await page.getByLabel('Tipo de comprobante', { exact: true }).selectOption('03');
-    await page.getByLabel('Código de serie (4 caracteres)').fill(boletaSeries);
-    await page.getByLabel('¿Cómo se numerarán estos comprobantes?').selectOption('auto');
-    await page.getByLabel('Usar como serie predeterminada para este tipo de comprobante').check();
-    await page.getByRole('button', { name: 'Agregar serie' }).click();
+    await page.getByTestId('open-new-series-button').click();
+    const seriesDialog = page.getByRole('dialog');
+    await expect(seriesDialog).toBeVisible();
+    await seriesDialog.getByLabel('Tipo de comprobante', { exact: true }).selectOption('03');
+    await seriesDialog.getByLabel('Código de serie (4 caracteres)').fill(boletaSeries);
+    await seriesDialog.getByLabel('¿Cómo se numerarán estos comprobantes?').selectOption('auto');
+    await seriesDialog
+      .getByLabel('Usar como serie predeterminada para este tipo de comprobante')
+      .check();
+    await seriesDialog.getByRole('button', { name: 'Agregar serie' }).click();
+    await expect(seriesDialog).toBeHidden();
     await expect(page.getByText('Serie creada correctamente.')).toBeVisible();
 
-    await page.goto('/clientes');
+    await page.goto('/clientes/nuevo');
     await page.getByLabel('Tipo de documento').selectOption('1');
     await page.getByLabel('Número de documento').fill(customerDni);
     await page.getByLabel('Nombre o razón social').fill(customerName);
     await page.getByRole('button', { name: 'Guardar registro' }).click();
+    await expect(page).toHaveURL(/\/clientes(?:\?.*)?$/, { timeout: 15_000 });
     await expect(page.getByText('Listo, registramos al cliente.')).toBeVisible();
 
-    await page.goto('/proveedores');
+    await page.goto('/proveedores/nuevo');
     await page.getByLabel('Tipo de documento').selectOption('6');
     await page.getByLabel('Número de documento').fill(supplierRuc);
     await page.getByLabel('Nombre o razón social').fill(supplierName);
     await page.getByRole('button', { name: 'Guardar registro' }).click();
+    await expect(page).toHaveURL(/\/proveedores(?:\?.*)?$/, { timeout: 15_000 });
     await expect(page.getByText('Listo, registramos al proveedor.')).toBeVisible();
 
     // 2. Create 2 credit sales for same customer: S/ 100.00 and S/ 80.00

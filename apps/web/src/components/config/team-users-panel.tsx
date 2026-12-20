@@ -51,6 +51,8 @@ export function TeamUsersPanel({
   const queryClient = useQueryClient();
   const copy = UI_COPY.config.users;
 
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [dialogError, setDialogError] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -73,6 +75,8 @@ export function TeamUsersPanel({
   const createMutation = useMutation({
     mutationFn: createOrganizationUserItem,
     onSuccess: async () => {
+      setDialogError(null);
+      setCreateDialogOpen(false);
       setFormFeedback({ tone: 'success', text: copy.createSuccess });
       setName('');
       setEmail('');
@@ -86,13 +90,15 @@ export function TeamUsersPanel({
       onChanged?.();
     },
     onError: (err) => {
-      setFormFeedback({
-        tone: 'error',
-        text:
-          err instanceof ApiError
-            ? err.message
-            : 'No pudimos agregar el usuario. Inténtalo de nuevo.',
-      });
+      const message =
+        err instanceof ApiError
+          ? err.message
+          : 'No pudimos agregar el usuario. Inténtalo de nuevo.';
+      if (mode === 'wizard') {
+        setFormFeedback({ tone: 'error', text: message });
+      } else {
+        setDialogError(message);
+      }
     },
   });
 
@@ -121,6 +127,7 @@ export function TeamUsersPanel({
   function handleCreateSubmit(event: React.FormEvent) {
     event.preventDefault();
     setFormFeedback(null);
+    setDialogError(null);
     createMutation.mutate({
       name: name.trim(),
       email: email.trim(),
@@ -145,9 +152,66 @@ export function TeamUsersPanel({
   const items = usersQuery.data?.items ?? [];
   const activeAdminsCount = items.filter((item) => item.isActive && item.role === 'admin').length;
 
+  const createUserFields = (
+    <>
+      <div className="space-y-1.5">
+        <Label htmlFor="user-create-name">{copy.nameLabel}</Label>
+        <Input
+          id="user-create-name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={copy.namePlaceholder}
+          minLength={2}
+          required
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="user-create-email">{copy.emailLabel}</Label>
+        <Input
+          id="user-create-email"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder={copy.emailPlaceholder}
+          required
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="user-create-password">{copy.passwordLabel}</Label>
+        <Input
+          id="user-create-password"
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder={copy.passwordPlaceholder}
+          minLength={8}
+          required
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="user-create-role">{copy.roleLabel}</Label>
+        <Select
+          id="user-create-role"
+          value={role}
+          onChange={(e) => setRole(e.target.value as MeResponse['role'])}
+        >
+          {ROLE_ORDER.map((roleKey) => (
+            <option key={roleKey} value={roleKey}>
+              {ROLE_LABELS[roleKey]}
+            </option>
+          ))}
+        </Select>
+        <p className="text-xs text-muted-foreground">{ROLE_DESCRIPTIONS[role]}</p>
+      </div>
+    </>
+  );
+
   return (
     <div className="space-y-6">
-      {!readOnly ? (
+      {!readOnly && mode === 'wizard' ? (
         <Card className="space-y-5">
           <CardHeader>
             <CardTitle className="text-lg">
@@ -162,58 +226,7 @@ export function TeamUsersPanel({
             {formFeedback ? <Alert tone={formFeedback.tone}>{formFeedback.text}</Alert> : null}
 
             <form onSubmit={handleCreateSubmit} className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="user-create-name">{copy.nameLabel}</Label>
-                <Input
-                  id="user-create-name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder={copy.namePlaceholder}
-                  minLength={2}
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="user-create-email">{copy.emailLabel}</Label>
-                <Input
-                  id="user-create-email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder={copy.emailPlaceholder}
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="user-create-password">{copy.passwordLabel}</Label>
-                <Input
-                  id="user-create-password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={copy.passwordPlaceholder}
-                  minLength={8}
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="user-create-role">{copy.roleLabel}</Label>
-                <Select
-                  id="user-create-role"
-                  value={role}
-                  onChange={(e) => setRole(e.target.value as MeResponse['role'])}
-                >
-                  {ROLE_ORDER.map((roleKey) => (
-                    <option key={roleKey} value={roleKey}>
-                      {ROLE_LABELS[roleKey]}
-                    </option>
-                  ))}
-                </Select>
-                <p className="text-xs text-muted-foreground">{ROLE_DESCRIPTIONS[role]}</p>
-              </div>
+              {createUserFields}
 
               <div className="sm:col-span-2">
                 <Button
@@ -229,6 +242,60 @@ export function TeamUsersPanel({
             </form>
           </CardContent>
         </Card>
+      ) : null}
+
+      {mode === 'config' && formFeedback ? (
+        <Alert tone={formFeedback.tone}>{formFeedback.text}</Alert>
+      ) : null}
+
+      {!readOnly && mode === 'config' ? (
+        <Dialog
+          open={createDialogOpen}
+          onOpenChange={(open) => {
+            if (createMutation.isPending) return;
+            setCreateDialogOpen(open);
+            setDialogError(null);
+          }}
+        >
+          <DialogContent className="bg-card sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>{copy.newUserTitle}</DialogTitle>
+              <DialogDescription>{copy.newUserHint}</DialogDescription>
+            </DialogHeader>
+
+            <form onSubmit={handleCreateSubmit} className="grid gap-4 sm:grid-cols-2">
+              {dialogError ? (
+                <div className="sm:col-span-2">
+                  <Alert tone="error">{dialogError}</Alert>
+                </div>
+              ) : null}
+
+              {createUserFields}
+
+              <DialogFooter className="sm:col-span-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={createMutation.isPending}
+                  onClick={() => {
+                    setCreateDialogOpen(false);
+                    setDialogError(null);
+                  }}
+                >
+                  <span>{copy.cancelButton}</span>
+                </Button>
+                <Button
+                  type="submit"
+                  data-testid="create-user-submit"
+                  disabled={createMutation.isPending}
+                >
+                  <UserPlus className="h-4 w-4" aria-hidden="true" />
+                  <span>{createMutation.isPending ? copy.creatingButton : copy.createButton}</span>
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
       ) : null}
 
       {actionError && !editingUser ? <Alert tone="error">{actionError}</Alert> : null}
@@ -306,16 +373,33 @@ export function TeamUsersPanel({
       </Dialog>
 
       <Card className="space-y-4">
-        <CardHeader className="flex flex-row items-start gap-3">
-          <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Users className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div className="space-y-1">
-            <CardTitle className="text-lg">
-              <h2>{copy.listTitle}</h2>
-            </CardTitle>
-            <CardDescription>{copy.listSubtitle}</CardDescription>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-row items-start gap-3">
+            <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Users className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="space-y-1">
+              <CardTitle className="text-lg">
+                <h2>{copy.listTitle}</h2>
+              </CardTitle>
+              <CardDescription>{copy.listSubtitle}</CardDescription>
+            </div>
           </div>
+          {!readOnly && mode === 'config' ? (
+            <Button
+              type="button"
+              data-testid="open-new-user-button"
+              onClick={() => {
+                setDialogError(null);
+                setFormFeedback(null);
+                setCreateDialogOpen(true);
+              }}
+              className="w-full sm:w-auto"
+            >
+              <UserPlus className="h-4 w-4" aria-hidden="true" />
+              <span>{copy.createButton}</span>
+            </Button>
+          ) : null}
         </CardHeader>
 
         <Separator />

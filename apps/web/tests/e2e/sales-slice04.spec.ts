@@ -50,24 +50,33 @@ test.describe('Slice 04 E2E: Registrar ventas, IGV derivado, USD e históricos',
 
     // 1. Ensure active auto Boleta series & customer with RUC + customer with DNI
     await page.goto('/configuracion/comprobantes');
-    await page.getByLabel('Tipo de comprobante', { exact: true }).selectOption('03');
-    await page.getByLabel('Código de serie (4 caracteres)').fill(run.boletaSeries);
-    await page.getByLabel('¿Cómo se numerarán estos comprobantes?').selectOption('auto');
-    await page.getByLabel('Usar como serie predeterminada para este tipo de comprobante').check();
-    await page.getByRole('button', { name: 'Agregar serie' }).click();
+    await page.getByTestId('open-new-series-button').click();
+    const seriesDialog = page.getByRole('dialog');
+    await expect(seriesDialog).toBeVisible();
+    await seriesDialog.getByLabel('Tipo de comprobante', { exact: true }).selectOption('03');
+    await seriesDialog.getByLabel('Código de serie (4 caracteres)').fill(run.boletaSeries);
+    await seriesDialog.getByLabel('¿Cómo se numerarán estos comprobantes?').selectOption('auto');
+    await seriesDialog
+      .getByLabel('Usar como serie predeterminada para este tipo de comprobante')
+      .check();
+    await seriesDialog.getByRole('button', { name: 'Agregar serie' }).click();
+    await expect(seriesDialog).toBeHidden();
     await expect(page.getByText('Serie creada correctamente.')).toBeVisible();
 
-    await page.goto('/clientes');
+    await page.goto('/clientes/nuevo');
     await page.getByLabel('Tipo de documento').selectOption('6');
     await page.getByLabel('Número de documento').fill(run.customerRuc);
     await page.getByLabel('Nombre o razón social').fill(customerRucName);
     await page.getByRole('button', { name: 'Guardar registro' }).click();
+    await expect(page).toHaveURL(/\/clientes(?:\?.*)?$/, { timeout: 15_000 });
     await expect(page.getByTestId(`counterparty-row-${run.customerRuc}`)).toBeVisible();
 
+    await page.goto('/clientes/nuevo');
     await page.getByLabel('Tipo de documento').selectOption('1');
     await page.getByLabel('Número de documento').fill(run.customerDni);
     await page.getByLabel('Nombre o razón social').fill(customerDniName);
     await page.getByRole('button', { name: 'Guardar registro' }).click();
+    await expect(page).toHaveURL(/\/clientes(?:\?.*)?$/, { timeout: 15_000 });
     await expect(page.getByTestId(`counterparty-row-${run.customerDni}`)).toBeVisible();
 
     // 2. Demo 1: Venta normal 118.00 with Ver desglose

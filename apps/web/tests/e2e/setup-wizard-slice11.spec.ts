@@ -224,6 +224,7 @@ test.describe('Slice 11 E2E: Asistente de primera vez, Usuarios y perfiles, Bloq
     await page.getByTestId('save-user-role-button').click();
     await expect(page.getByText('Listo, actualizamos el acceso del usuario.')).toBeVisible();
     await expect(sellerRow.getByText('Cajero', { exact: true })).toBeVisible();
+    await page.getByTestId('toggle-recent-changes-button').click();
     await expect(page.getByText('Perfil: Vendedor → Cajero')).toBeVisible();
 
     // 8. Missing cash box guided CTA ("Te falta crear tu caja para poder cobrar. [Crear caja]")
@@ -268,6 +269,7 @@ test.describe('Slice 11 E2E: Asistente de primera vez, Usuarios y perfiles, Bloq
 
     await page.goto('/caja');
     await expect(page.getByTestId('expected-amount-value')).toContainText('S/ 150.00');
+    await page.getByTestId('continue-open-cash-button').click();
     await page.getByTestId('denom-bill-100').fill('1');
     await page.getByTestId('denom-bill-50').fill('1');
     await expect(page.getByTestId('counted-total-value')).toContainText('S/ 150.00');

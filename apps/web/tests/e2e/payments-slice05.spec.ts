@@ -26,31 +26,49 @@ test.describe('Slice 05 E2E: Formas de pago, pantalla Vendedor, cobro en 3 toque
     await loginAs(page, 'admin@elsol.pe', 'Admin1234!');
 
     await page.goto('/configuracion/cuentas');
-    await page.getByLabel('Tipo de cuenta').selectOption('cash_box');
-    await page.getByLabel('Nombre para identificarla').fill(cashName);
-    await page.getByLabel('Saldo inicial').fill('100.00');
-    await page.getByRole('button', { name: 'Agregar cuenta' }).click();
+    await page.getByTestId('open-new-account-button').click();
+    let accountDialog = page.getByRole('dialog');
+    await expect(accountDialog).toBeVisible();
+    await accountDialog.getByLabel('Tipo de cuenta').selectOption('cash_box');
+    await accountDialog.getByLabel('Nombre para identificarla').fill(cashName);
+    await accountDialog.getByLabel('Saldo inicial').fill('100.00');
+    await accountDialog.getByRole('button', { name: 'Agregar cuenta' }).click();
+    await expect(accountDialog).toBeHidden();
     await expect(page.getByText('Listo, agregamos la cuenta.')).toBeVisible();
 
-    await page.getByLabel('Tipo de cuenta').selectOption('wallet');
-    await page.getByLabel('Nombre para identificarla').fill(yapeName);
-    await page.getByLabel('Saldo inicial').fill('0.00');
-    await page.getByRole('button', { name: 'Agregar cuenta' }).click();
+    await page.getByTestId('open-new-account-button').click();
+    accountDialog = page.getByRole('dialog');
+    await expect(accountDialog).toBeVisible();
+    await accountDialog.getByLabel('Tipo de cuenta').selectOption('wallet');
+    await accountDialog.getByLabel('Nombre para identificarla').fill(yapeName);
+    await accountDialog.getByLabel('Saldo inicial').fill('0.00');
+    await accountDialog.getByRole('button', { name: 'Agregar cuenta' }).click();
+    await expect(accountDialog).toBeHidden();
     await expect(page.getByText('Listo, agregamos la cuenta.')).toBeVisible();
 
-    await page.getByLabel('Tipo de cuenta').selectOption('bank');
-    await page.getByLabel('Nombre para identificarla').fill(bankName);
-    await page.getByLabel('Banco (opcional)').fill('BCP');
-    await page.getByLabel('Saldo inicial').fill('0.00');
-    await page.getByRole('button', { name: 'Agregar cuenta' }).click();
+    await page.getByTestId('open-new-account-button').click();
+    accountDialog = page.getByRole('dialog');
+    await expect(accountDialog).toBeVisible();
+    await accountDialog.getByLabel('Tipo de cuenta').selectOption('bank');
+    await accountDialog.getByLabel('Nombre para identificarla').fill(bankName);
+    await accountDialog.getByLabel('Banco (opcional)').fill('BCP');
+    await accountDialog.getByLabel('Saldo inicial').fill('0.00');
+    await accountDialog.getByRole('button', { name: 'Agregar cuenta' }).click();
+    await expect(accountDialog).toBeHidden();
     await expect(page.getByText('Listo, agregamos la cuenta.')).toBeVisible();
 
     await page.goto('/configuracion/comprobantes');
-    await page.getByLabel('Tipo de comprobante', { exact: true }).selectOption('03');
-    await page.getByLabel('Código de serie (4 caracteres)').fill(boletaSeries);
-    await page.getByLabel('¿Cómo se numerarán estos comprobantes?').selectOption('auto');
-    await page.getByLabel('Usar como serie predeterminada para este tipo de comprobante').check();
-    await page.getByRole('button', { name: 'Agregar serie' }).click();
+    await page.getByTestId('open-new-series-button').click();
+    const seriesDialog = page.getByRole('dialog');
+    await expect(seriesDialog).toBeVisible();
+    await seriesDialog.getByLabel('Tipo de comprobante', { exact: true }).selectOption('03');
+    await seriesDialog.getByLabel('Código de serie (4 caracteres)').fill(boletaSeries);
+    await seriesDialog.getByLabel('¿Cómo se numerarán estos comprobantes?').selectOption('auto');
+    await seriesDialog
+      .getByLabel('Usar como serie predeterminada para este tipo de comprobante')
+      .check();
+    await seriesDialog.getByRole('button', { name: 'Agregar serie' }).click();
+    await expect(seriesDialog).toBeHidden();
     await expect(page.getByText('Serie creada correctamente.')).toBeVisible();
 
     // Demo 1: Configurar Formas de pago -> Yape primero + requiere referencia
