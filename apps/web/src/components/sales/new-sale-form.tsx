@@ -712,6 +712,9 @@ export function NewSaleForm({ me }: { me: MeResponse }) {
                 kind="customer"
                 selected={selectedCustomer}
                 onSelect={handleCustomerSelect}
+                allowQuickGeneric
+                canCreate={me.role !== 'accountant'}
+                canMarkDualRole={me.role === 'admin' || me.role === 'cashier'}
               />
               {invoiceNeedsRucError ? (
                 <Alert tone="error">

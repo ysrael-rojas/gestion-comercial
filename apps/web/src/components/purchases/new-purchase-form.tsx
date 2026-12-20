@@ -389,6 +389,8 @@ export function NewPurchaseForm({ me }: { me: MeResponse }) {
               selected={selectedSupplier}
               onSelect={handleSupplierSelect}
               label={copy.supplierLabel}
+              canCreate={canCreate}
+              canMarkDualRole={canCreate}
             />
 
             <div className="grid gap-4 sm:grid-cols-3">
