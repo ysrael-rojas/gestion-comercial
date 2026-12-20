@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { clickNavLink } from './helpers/nav';
 
 async function loginAs(page: Page, email: string, password: string) {
   await page.goto('/login');
@@ -24,9 +25,7 @@ test.describe('Slice 01 E2E: Configuración, Comprobantes, Impuestos y Auditorí
 
     await loginAs(page, 'admin@elsol.pe', 'Admin1234!');
 
-    const configButton = page.getByRole('link', { name: 'Configuración', exact: true });
-    await expect(configButton).toBeVisible();
-    await configButton.click();
+    await clickNavLink(page, 'Configuración');
     await expect(page).toHaveURL(/\/configuracion$/);
 
     // 1. Mi empresa: invalid RUC feedback then valid save
@@ -122,7 +121,7 @@ test.describe('Slice 01 E2E: Configuración, Comprobantes, Impuestos y Auditorí
   }) => {
     await loginAs(page, 'contador@elsol.pe', 'Contador1234!');
 
-    await page.getByRole('link', { name: 'Configuración', exact: true }).click();
+    await clickNavLink(page, 'Configuración');
     await expect(page).toHaveURL(/\/configuracion$/);
     await expect(page.getByText('Tienes acceso de solo lectura.', { exact: false })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Deshacer' })).toHaveCount(0);

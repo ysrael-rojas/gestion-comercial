@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { clickNavLink } from './helpers/nav';
 
 const RUC_WEIGHTS = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2] as const;
 
@@ -50,7 +51,7 @@ test.describe('Slice 03 E2E: Clientes y proveedores', () => {
     await loginAs(page, 'admin@elsol.pe', 'Admin1234!');
 
     // 1. Go to Clientes (directory only; form lives on /clientes/nuevo)
-    await page.getByRole('link', { name: 'Clientes', exact: true }).click();
+    await clickNavLink(page, 'Clientes');
     await expect(page).toHaveURL(/\/clientes$/, { timeout: 15_000 });
     await expect(page.getByLabel('Número de documento')).toHaveCount(0);
 
@@ -106,7 +107,7 @@ test.describe('Slice 03 E2E: Clientes y proveedores', () => {
     expect(overflowCustomers).toBe(false);
 
     // 2. Go to Proveedores (directory only; form lives on /proveedores/nuevo)
-    await page.getByRole('link', { name: 'Proveedores', exact: true }).click();
+    await clickNavLink(page, 'Proveedores');
     await expect(page).toHaveURL(/\/proveedores$/, { timeout: 15_000 });
     await expect(page.getByLabel('Número de documento')).toHaveCount(0);
 

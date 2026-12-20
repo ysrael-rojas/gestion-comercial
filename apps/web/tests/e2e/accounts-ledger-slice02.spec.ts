@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { clickNavLink } from './helpers/nav';
 
 async function loginAs(page: Page, email: string, password: string) {
   await page.goto('/login');
@@ -25,7 +26,7 @@ test.describe('Slice 02 E2E: Cajas, bancos y movimientos', () => {
 
     await loginAs(page, 'admin@elsol.pe', 'Admin1234!');
 
-    await page.getByRole('link', { name: 'Configuración', exact: true }).click();
+    await clickNavLink(page, 'Configuración');
     await expect(page).toHaveURL(/\/configuracion$/);
 
     await page.getByRole('link', { name: 'Cajas y bancos' }).click();
@@ -78,7 +79,7 @@ test.describe('Slice 02 E2E: Cajas, bancos y movimientos', () => {
     await expect(page.getByTestId(`account-row-${yapeName}`)).toBeVisible();
 
     // 4. Go to Movimientos and record S/ 50.00 expense in Caja principal
-    await page.getByRole('link', { name: 'Movimientos', exact: true }).click();
+    await clickNavLink(page, 'Movimientos');
     await expect(page).toHaveURL(/\/movimientos$/);
 
     await page.getByTestId('open-new-movement-button').click();
@@ -118,7 +119,7 @@ test.describe('Slice 02 E2E: Cajas, bancos y movimientos', () => {
     await loginAs(page, 'cajero@elsol.pe', 'Cajero1234!');
 
     await expect(page.getByRole('link', { name: 'Configuración' })).toHaveCount(0);
-    await page.getByRole('link', { name: 'Movimientos', exact: true }).click();
+    await clickNavLink(page, 'Movimientos');
     await expect(page).toHaveURL(/\/movimientos$/);
     await expect(
       page.getByText(
@@ -132,7 +133,7 @@ test.describe('Slice 02 E2E: Cajas, bancos y movimientos', () => {
     await page.getByRole('button', { name: 'Cerrar sesión' }).click();
     await loginAs(page, 'contador@elsol.pe', 'Contador1234!');
 
-    await page.getByRole('link', { name: 'Movimientos', exact: true }).click();
+    await clickNavLink(page, 'Movimientos');
     await expect(page).toHaveURL(/\/movimientos$/);
     await expect(
       page.getByText('Tienes acceso de solo lectura. Puedes consultar saldos y movimientos'),

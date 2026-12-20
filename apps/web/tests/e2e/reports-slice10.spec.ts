@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
+import { clickNavLink } from './helpers/nav';
 
 async function loginAs(page: Page, email: string, password: string) {
   await page.goto('/login');
@@ -19,7 +20,7 @@ test.describe('Slice 10 E2E: Reportes (tarjetas fijas, PDF, Excel, pg-boss y per
 
     // 1. Admin logs in and opens Reportes
     await loginAs(page, 'admin@elsol.pe', 'Admin1234!');
-    await page.getByRole('link', { name: 'Reportes' }).click();
+    await clickNavLink(page, 'Reportes');
     await expect(page).toHaveURL(/\/reportes$/, { timeout: 15_000 });
     await expect(page.getByRole('heading', { name: 'Reportes' })).toBeVisible();
     await expect(page.getByTestId('reports-cards-grid')).toBeVisible();
@@ -105,7 +106,7 @@ test.describe('Slice 10 E2E: Reportes (tarjetas fijas, PDF, Excel, pg-boss y per
     await page.getByRole('button', { name: 'Cerrar sesión' }).click();
     await expect(page).toHaveURL(/\/login$/, { timeout: 15_000 });
     await loginAs(page, 'contador@elsol.pe', 'Contador1234!');
-    await page.getByRole('link', { name: 'Reportes' }).click();
+    await clickNavLink(page, 'Reportes');
     await expect(page).toHaveURL(/\/reportes$/, { timeout: 15_000 });
     await expect(page.getByText(/Tienes acceso de solo lectura/i)).toBeVisible();
 
