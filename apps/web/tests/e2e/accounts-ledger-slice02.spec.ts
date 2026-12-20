@@ -32,37 +32,49 @@ test.describe('Slice 02 E2E: Cajas, bancos y movimientos', () => {
     await expect(page).toHaveURL(/\/configuracion\/cuentas$/);
 
     // 1. Create Caja principal (cash_box, PEN, opening 200.00)
-    await page.getByLabel('Tipo de cuenta').selectOption('cash_box');
-    await page.getByLabel('Nombre para identificarla').fill(cajaName);
-    await page.getByLabel('Moneda').selectOption('PEN');
-    await page.getByLabel('Saldo inicial').fill('200.00');
-    await page.getByRole('button', { name: 'Agregar cuenta' }).click();
+    await page.getByTestId('open-new-account-button').click();
+    let accountDialog = page.getByRole('dialog');
+    await expect(accountDialog).toBeVisible();
+    await accountDialog.getByLabel('Tipo de cuenta').selectOption('cash_box');
+    await accountDialog.getByLabel('Nombre para identificarla').fill(cajaName);
+    await accountDialog.getByLabel('Moneda').selectOption('PEN');
+    await accountDialog.getByLabel('Saldo inicial').fill('200.00');
+    await accountDialog.getByRole('button', { name: 'Agregar cuenta' }).click();
+    await expect(accountDialog).toBeHidden();
 
     const cajaRow = page.getByTestId(`account-row-${cajaName}`);
     await expect(cajaRow).toBeVisible();
     await expect(cajaRow.getByText('S/ 200.00').first()).toBeVisible();
 
     // 2. Test CCI validation and create BCP bank account
-    await page.getByLabel('Tipo de cuenta').selectOption('bank');
-    await page.getByLabel('Nombre para identificarla').fill(bcpName);
-    await page.getByLabel('Banco (opcional)').fill('BCP');
-    await page.getByLabel('CCI de 20 dígitos (opcional)').fill('1234');
+    await page.getByTestId('open-new-account-button').click();
+    accountDialog = page.getByRole('dialog');
+    await expect(accountDialog).toBeVisible();
+    await accountDialog.getByLabel('Tipo de cuenta').selectOption('bank');
+    await accountDialog.getByLabel('Nombre para identificarla').fill(bcpName);
+    await accountDialog.getByLabel('Banco (opcional)').fill('BCP');
+    await accountDialog.getByLabel('CCI de 20 dígitos (opcional)').fill('1234');
     await expect(
-      page.getByText('Revisa el CCI: debe tener exactamente 20 dígitos numéricos.'),
+      accountDialog.getByText('Revisa el CCI: debe tener exactamente 20 dígitos numéricos.'),
     ).toBeVisible();
 
-    await page.getByLabel('CCI de 20 dígitos (opcional)').fill('00219100123456789012');
-    await expect(page.getByText('CCI válido (20 dígitos).')).toBeVisible();
-    await page.getByRole('button', { name: 'Agregar cuenta' }).click();
+    await accountDialog.getByLabel('CCI de 20 dígitos (opcional)').fill('00219100123456789012');
+    await expect(accountDialog.getByText('CCI válido (20 dígitos).')).toBeVisible();
+    await accountDialog.getByRole('button', { name: 'Agregar cuenta' }).click();
+    await expect(accountDialog).toBeHidden();
 
     const bcpRow = page.getByTestId(`account-row-${bcpName}`);
     await expect(bcpRow).toBeVisible();
     await expect(bcpRow.getByText('00219100123456789012')).toBeVisible();
 
     // 3. Create Yape wallet
-    await page.getByLabel('Tipo de cuenta').selectOption('wallet');
-    await page.getByLabel('Nombre para identificarla').fill(yapeName);
-    await page.getByRole('button', { name: 'Agregar cuenta' }).click();
+    await page.getByTestId('open-new-account-button').click();
+    accountDialog = page.getByRole('dialog');
+    await expect(accountDialog).toBeVisible();
+    await accountDialog.getByLabel('Tipo de cuenta').selectOption('wallet');
+    await accountDialog.getByLabel('Nombre para identificarla').fill(yapeName);
+    await accountDialog.getByRole('button', { name: 'Agregar cuenta' }).click();
+    await expect(accountDialog).toBeHidden();
     await expect(page.getByTestId(`account-row-${yapeName}`)).toBeVisible();
 
     // 4. Go to Movimientos and record S/ 50.00 expense in Caja principal

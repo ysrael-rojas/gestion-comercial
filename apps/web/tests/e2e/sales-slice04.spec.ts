@@ -50,11 +50,17 @@ test.describe('Slice 04 E2E: Registrar ventas, IGV derivado, USD e históricos',
 
     // 1. Ensure active auto Boleta series & customer with RUC + customer with DNI
     await page.goto('/configuracion/comprobantes');
-    await page.getByLabel('Tipo de comprobante', { exact: true }).selectOption('03');
-    await page.getByLabel('Código de serie (4 caracteres)').fill(run.boletaSeries);
-    await page.getByLabel('¿Cómo se numerarán estos comprobantes?').selectOption('auto');
-    await page.getByLabel('Usar como serie predeterminada para este tipo de comprobante').check();
-    await page.getByRole('button', { name: 'Agregar serie' }).click();
+    await page.getByTestId('open-new-series-button').click();
+    const seriesDialog = page.getByRole('dialog');
+    await expect(seriesDialog).toBeVisible();
+    await seriesDialog.getByLabel('Tipo de comprobante', { exact: true }).selectOption('03');
+    await seriesDialog.getByLabel('Código de serie (4 caracteres)').fill(run.boletaSeries);
+    await seriesDialog.getByLabel('¿Cómo se numerarán estos comprobantes?').selectOption('auto');
+    await seriesDialog
+      .getByLabel('Usar como serie predeterminada para este tipo de comprobante')
+      .check();
+    await seriesDialog.getByRole('button', { name: 'Agregar serie' }).click();
+    await expect(seriesDialog).toBeHidden();
     await expect(page.getByText('Serie creada correctamente.')).toBeVisible();
 
     await page.goto('/clientes/nuevo');

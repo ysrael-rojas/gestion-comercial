@@ -44,12 +44,19 @@ function formatCurrencyAmount(currency: CurrencyKey, amount: string): string {
 
 interface CashBoxSetupStepProps {
   readOnly?: boolean;
+  wizardMode?: boolean;
   onChanged?: () => void;
 }
 
-export function CashBoxSetupStep({ readOnly = false, onChanged }: CashBoxSetupStepProps) {
+export function CashBoxSetupStep({
+  readOnly = false,
+  wizardMode = false,
+  onChanged,
+}: CashBoxSetupStepProps) {
   const queryClient = useQueryClient();
 
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [dialogError, setDialogError] = useState<string | null>(null);
   const [kind, setKind] = useState<AccountKindKey>('cash_box');
   const [name, setName] = useState('');
   const [bankName, setBankName] = useState('');
@@ -77,6 +84,8 @@ export function CashBoxSetupStep({ readOnly = false, onChanged }: CashBoxSetupSt
   const createMutation = useMutation({
     mutationFn: createAccountItem,
     onSuccess: async () => {
+      setDialogError(null);
+      setCreateDialogOpen(false);
       setFormMessage({ tone: 'success', text: UI_COPY.accounts.createSuccess });
       setName('');
       setBankName('');
@@ -91,10 +100,12 @@ export function CashBoxSetupStep({ readOnly = false, onChanged }: CashBoxSetupSt
       onChanged?.();
     },
     onError: (err) => {
-      setFormMessage({
-        tone: 'error',
-        text: err instanceof Error ? err.message : 'No pudimos guardar la cuenta.',
-      });
+      const message = err instanceof Error ? err.message : 'No pudimos guardar la cuenta.';
+      if (wizardMode) {
+        setFormMessage({ tone: 'error', text: message });
+      } else {
+        setDialogError(message);
+      }
     },
   });
 
@@ -127,9 +138,14 @@ export function CashBoxSetupStep({ readOnly = false, onChanged }: CashBoxSetupSt
   function handleCreateSubmit(event: React.FormEvent) {
     event.preventDefault();
     setFormMessage(null);
+    setDialogError(null);
 
     if (hasCciInput && !cciValid) {
-      setFormMessage({ tone: 'error', text: UI_COPY.accounts.cciInvalidHint });
+      if (wizardMode) {
+        setFormMessage({ tone: 'error', text: UI_COPY.accounts.cciInvalidHint });
+      } else {
+        setDialogError(UI_COPY.accounts.cciInvalidHint);
+      }
       return;
     }
 
@@ -167,9 +183,112 @@ export function CashBoxSetupStep({ readOnly = false, onChanged }: CashBoxSetupSt
 
   const items = accountsQuery.data?.items ?? [];
 
+  const createFormFields = (
+    <>
+      <div className="space-y-1.5">
+        <Label htmlFor="account-kind">{UI_COPY.accounts.kindLabel}</Label>
+        <Select
+          id="account-kind"
+          value={kind}
+          onChange={(e) => setKind(e.target.value as AccountKindKey)}
+        >
+          {ACCOUNT_KIND_ORDER.map((k) => (
+            <option key={k} value={k}>
+              {ACCOUNT_KIND_LABELS[k]}
+            </option>
+          ))}
+        </Select>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="account-name">{UI_COPY.accounts.nameLabel}</Label>
+        <Input
+          id="account-name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={UI_COPY.accounts.namePlaceholder}
+          required
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="account-currency">{UI_COPY.accounts.currencyLabel}</Label>
+        <Select
+          id="account-currency"
+          value={currency}
+          onChange={(e) => setCurrency(e.target.value as CurrencyKey)}
+        >
+          <option value="PEN">Soles (PEN)</option>
+          <option value="USD">Dólares (USD)</option>
+        </Select>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="account-opening-balance">{UI_COPY.accounts.openingBalanceLabel}</Label>
+        <Input
+          id="account-opening-balance"
+          inputMode="decimal"
+          value={openingBalance}
+          onChange={(e) => setOpeningBalance(e.target.value)}
+          required
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="account-bank-name">{UI_COPY.accounts.bankNameLabel}</Label>
+        <Input
+          id="account-bank-name"
+          value={bankName}
+          onChange={(e) => setBankName(e.target.value)}
+          placeholder={UI_COPY.accounts.bankNamePlaceholder}
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="account-number">{UI_COPY.accounts.accountNumberLabel}</Label>
+        <Input
+          id="account-number"
+          value={accountNumber}
+          onChange={(e) => setAccountNumber(e.target.value)}
+        />
+      </div>
+
+      <div className="space-y-1.5 sm:col-span-2">
+        <Label htmlFor="account-cci">{UI_COPY.accounts.cciLabel}</Label>
+        <Input
+          id="account-cci"
+          inputMode="numeric"
+          maxLength={24}
+          aria-invalid={hasCciInput && !cciValid}
+          value={cci}
+          onChange={(e) => setCci(e.target.value)}
+          placeholder={UI_COPY.accounts.cciPlaceholder}
+        />
+        {hasCciInput ? (
+          <p
+            className={`flex items-center gap-1 text-xs font-medium ${
+              cciValid ? 'text-emerald-800' : 'text-destructive'
+            }`}
+          >
+            {cciValid ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> : null}
+            <span>
+              {cciValid ? UI_COPY.accounts.cciValidHint : UI_COPY.accounts.cciInvalidHint}
+            </span>
+          </p>
+        ) : null}
+      </div>
+    </>
+  );
+
+  function openCreateDialog() {
+    setDialogError(null);
+    setFormMessage(null);
+    setCreateDialogOpen(true);
+  }
+
   return (
     <div className="space-y-6">
-      {!readOnly ? (
+      {!readOnly && wizardMode ? (
         <Card className="space-y-5">
           <CardHeader>
             <CardTitle className="text-lg">{UI_COPY.accounts.newAccountTitle}</CardTitle>
@@ -180,100 +299,7 @@ export function CashBoxSetupStep({ readOnly = false, onChanged }: CashBoxSetupSt
             {formMessage ? <Alert tone={formMessage.tone}>{formMessage.text}</Alert> : null}
 
             <form onSubmit={handleCreateSubmit} className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="account-kind">{UI_COPY.accounts.kindLabel}</Label>
-                <Select
-                  id="account-kind"
-                  value={kind}
-                  onChange={(e) => setKind(e.target.value as AccountKindKey)}
-                >
-                  {ACCOUNT_KIND_ORDER.map((k) => (
-                    <option key={k} value={k}>
-                      {ACCOUNT_KIND_LABELS[k]}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="account-name">{UI_COPY.accounts.nameLabel}</Label>
-                <Input
-                  id="account-name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder={UI_COPY.accounts.namePlaceholder}
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="account-currency">{UI_COPY.accounts.currencyLabel}</Label>
-                <Select
-                  id="account-currency"
-                  value={currency}
-                  onChange={(e) => setCurrency(e.target.value as CurrencyKey)}
-                >
-                  <option value="PEN">Soles (PEN)</option>
-                  <option value="USD">Dólares (USD)</option>
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="account-opening-balance">
-                  {UI_COPY.accounts.openingBalanceLabel}
-                </Label>
-                <Input
-                  id="account-opening-balance"
-                  inputMode="decimal"
-                  value={openingBalance}
-                  onChange={(e) => setOpeningBalance(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="account-bank-name">{UI_COPY.accounts.bankNameLabel}</Label>
-                <Input
-                  id="account-bank-name"
-                  value={bankName}
-                  onChange={(e) => setBankName(e.target.value)}
-                  placeholder={UI_COPY.accounts.bankNamePlaceholder}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="account-number">{UI_COPY.accounts.accountNumberLabel}</Label>
-                <Input
-                  id="account-number"
-                  value={accountNumber}
-                  onChange={(e) => setAccountNumber(e.target.value)}
-                />
-              </div>
-
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="account-cci">{UI_COPY.accounts.cciLabel}</Label>
-                <Input
-                  id="account-cci"
-                  inputMode="numeric"
-                  maxLength={24}
-                  aria-invalid={hasCciInput && !cciValid}
-                  value={cci}
-                  onChange={(e) => setCci(e.target.value)}
-                  placeholder={UI_COPY.accounts.cciPlaceholder}
-                />
-                {hasCciInput ? (
-                  <p
-                    className={`flex items-center gap-1 text-xs font-medium ${
-                      cciValid ? 'text-emerald-800' : 'text-destructive'
-                    }`}
-                  >
-                    {cciValid ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> : null}
-                    <span>
-                      {cciValid ? UI_COPY.accounts.cciValidHint : UI_COPY.accounts.cciInvalidHint}
-                    </span>
-                  </p>
-                ) : null}
-              </div>
+              {createFormFields}
 
               <div className="sm:col-span-2">
                 <Button
@@ -292,6 +318,60 @@ export function CashBoxSetupStep({ readOnly = false, onChanged }: CashBoxSetupSt
             </form>
           </CardContent>
         </Card>
+      ) : null}
+
+      {!wizardMode && formMessage ? (
+        <Alert tone={formMessage.tone}>{formMessage.text}</Alert>
+      ) : null}
+
+      {!readOnly && !wizardMode ? (
+        <Dialog
+          open={createDialogOpen}
+          onOpenChange={(open) => {
+            if (createMutation.isPending) return;
+            setCreateDialogOpen(open);
+            setDialogError(null);
+          }}
+        >
+          <DialogContent className="bg-card sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>{UI_COPY.accounts.newAccountTitle}</DialogTitle>
+              <DialogDescription>{UI_COPY.accounts.newAccountHint}</DialogDescription>
+            </DialogHeader>
+
+            <form onSubmit={handleCreateSubmit} className="grid gap-4 sm:grid-cols-2">
+              {dialogError ? (
+                <div className="sm:col-span-2">
+                  <Alert tone="error">{dialogError}</Alert>
+                </div>
+              ) : null}
+
+              {createFormFields}
+
+              <DialogFooter className="sm:col-span-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={createMutation.isPending}
+                  onClick={() => {
+                    setCreateDialogOpen(false);
+                    setDialogError(null);
+                  }}
+                >
+                  <span>{UI_COPY.accounts.cancelEditButton}</span>
+                </Button>
+                <Button type="submit" disabled={createMutation.isPending}>
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    {createMutation.isPending
+                      ? UI_COPY.accounts.creatingButton
+                      : UI_COPY.accounts.createButton}
+                  </span>
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
       ) : null}
 
       {actionError && !editingAccount ? <Alert tone="error">{actionError}</Alert> : null}
@@ -385,17 +465,42 @@ export function CashBoxSetupStep({ readOnly = false, onChanged }: CashBoxSetupSt
       ) : accountsQuery.error ? (
         <Alert tone="error">No pudimos cargar las cuentas de tu empresa.</Alert>
       ) : items.length === 0 ? (
-        <Card className="space-y-2 border-dashed text-center">
+        <Card className="space-y-3 border-dashed text-center">
           <h3 className="text-base font-bold text-foreground">{UI_COPY.accounts.emptyTitle}</h3>
           <p className="text-sm text-muted-foreground">{UI_COPY.accounts.emptyDescription}</p>
+          {!readOnly && !wizardMode ? (
+            <div>
+              <Button
+                type="button"
+                data-testid="open-new-account-button"
+                onClick={openCreateDialog}
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>{UI_COPY.accounts.createButton}</span>
+              </Button>
+            </div>
+          ) : null}
         </Card>
       ) : (
         <Card className="space-y-4">
-          <CardHeader>
-            <CardTitle className="text-lg">Cajas y cuentas registradas</CardTitle>
-            <CardDescription>
-              El saldo actual deriva siempre del saldo inicial y tus movimientos acumulados.
-            </CardDescription>
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <CardTitle className="text-lg">Cajas y cuentas registradas</CardTitle>
+              <CardDescription>
+                El saldo actual deriva siempre del saldo inicial y tus movimientos acumulados.
+              </CardDescription>
+            </div>
+            {!readOnly && !wizardMode ? (
+              <Button
+                type="button"
+                data-testid="open-new-account-button"
+                onClick={openCreateDialog}
+                className="w-full sm:w-auto"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>{UI_COPY.accounts.createButton}</span>
+              </Button>
+            ) : null}
           </CardHeader>
 
           <Separator />

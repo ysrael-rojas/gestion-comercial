@@ -56,6 +56,8 @@ export function VoucherSeriesSetupStep({
 }: VoucherSeriesSetupStepProps) {
   const queryClient = useQueryClient();
 
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [dialogError, setDialogError] = useState<string | null>(null);
   const [voucherType, setVoucherType] = useState<VoucherTypeKey>(wizardMode ? '03' : '01');
   const [seriesCode, setSeriesCode] = useState(wizardMode ? 'B001' : 'F001');
   const [numberingMode, setNumberingMode] = useState<NumberingModeKey>('auto');
@@ -86,6 +88,8 @@ export function VoucherSeriesSetupStep({
   const createMutation = useMutation({
     mutationFn: createVoucherSeriesItem,
     onSuccess: async (created) => {
+      setDialogError(null);
+      setCreateDialogOpen(false);
       setFormMessage({
         tone: 'success',
         text: `${UI_COPY.config.vouchers.createSuccess} (${created.series} · próximo: ${formatVoucherId(created.series, created.nextCorrelativo)})`,
@@ -99,10 +103,12 @@ export function VoucherSeriesSetupStep({
       onChanged?.();
     },
     onError: (err) => {
-      setFormMessage({
-        tone: 'error',
-        text: err instanceof Error ? err.message : 'No pudimos guardar la serie.',
-      });
+      const message = err instanceof Error ? err.message : 'No pudimos guardar la serie.';
+      if (wizardMode) {
+        setFormMessage({ tone: 'error', text: message });
+      } else {
+        setDialogError(message);
+      }
     },
   });
 
@@ -175,13 +181,16 @@ export function VoucherSeriesSetupStep({
   function handleCreateSubmit(event: React.FormEvent) {
     event.preventDefault();
     setFormMessage(null);
+    setDialogError(null);
 
     const lastUsedNumber = Number.parseInt(lastUsedInput.trim() || '0', 10);
     if (!Number.isInteger(lastUsedNumber) || lastUsedNumber < 0) {
-      setFormMessage({
-        tone: 'error',
-        text: 'El último número usado debe ser un entero mayor o igual a 0.',
-      });
+      const message = 'El último número usado debe ser un entero mayor o igual a 0.';
+      if (wizardMode) {
+        setFormMessage({ tone: 'error', text: message });
+      } else {
+        setDialogError(message);
+      }
       return;
     }
 
@@ -232,6 +241,113 @@ export function VoucherSeriesSetupStep({
   }
 
   const allSeries = seriesQuery.data?.items ?? [];
+
+  const createSeriesFields = (
+    <>
+      <div className="space-y-1.5">
+        <Label htmlFor="series-voucher-type">{UI_COPY.config.vouchers.voucherTypeLabel}</Label>
+        <Select
+          id="series-voucher-type"
+          value={voucherType}
+          onChange={(e) => handleVoucherTypeChange(e.target.value as VoucherTypeKey)}
+        >
+          {VOUCHER_TYPE_ORDER.map((typeCode) => (
+            <option key={typeCode} value={typeCode}>
+              {VOUCHER_TYPE_LABELS[typeCode]} ({typeCode})
+            </option>
+          ))}
+        </Select>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="series-code">{UI_COPY.config.vouchers.seriesLabel}</Label>
+        <Input
+          id="series-code"
+          value={seriesCode}
+          maxLength={4}
+          onChange={(e) => setSeriesCode(e.target.value.toUpperCase())}
+          placeholder={UI_COPY.config.vouchers.seriesPlaceholder}
+          required
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="series-mode">{UI_COPY.config.vouchers.numberingModeLabel}</Label>
+        <Select
+          id="series-mode"
+          value={numberingMode}
+          onChange={(e) => setNumberingMode(e.target.value as NumberingModeKey)}
+        >
+          <option value="auto">{NUMBERING_MODE_LABELS.auto}</option>
+          <option value="manual">{NUMBERING_MODE_LABELS.manual}</option>
+        </Select>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="series-last-used">{UI_COPY.config.vouchers.startingQuestionLabel}</Label>
+        <Input
+          id="series-last-used"
+          type="number"
+          min={0}
+          step={1}
+          value={lastUsedInput}
+          onChange={(e) => setLastUsedInput(e.target.value)}
+          required
+        />
+        <p className="text-xs text-muted-foreground">
+          {UI_COPY.config.vouchers.startingQuestionHint}
+        </p>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="series-valid-from">{UI_COPY.config.vouchers.validFromLabel}</Label>
+        <Input
+          id="series-valid-from"
+          type="date"
+          value={validFrom}
+          onChange={(e) => setValidFrom(e.target.value)}
+          required
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="series-external-system">
+          {UI_COPY.config.vouchers.externalSystemLabel}
+        </Label>
+        <Input
+          id="series-external-system"
+          value={externalSystem}
+          onChange={(e) => setExternalSystem(e.target.value)}
+          placeholder={UI_COPY.config.vouchers.externalSystemPlaceholder}
+        />
+      </div>
+
+      <div className="flex flex-col justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3.5 sm:col-span-2 sm:flex-row sm:items-center">
+        <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-semibold text-foreground">
+          <input
+            type="checkbox"
+            checked={isDefault}
+            onChange={(e) => setIsDefault(e.target.checked)}
+            className="h-5 w-5 rounded border-input text-primary focus:ring-2 focus:ring-ring"
+          />
+          <span>{UI_COPY.config.vouchers.isDefaultLabel}</span>
+        </label>
+
+        <div className="text-sm text-foreground">
+          <span className="font-medium text-muted-foreground">
+            {UI_COPY.config.vouchers.previewNextLabel}:{' '}
+          </span>
+          <span className="font-mono font-bold tabular-nums text-foreground">{previewVoucher}</span>
+        </div>
+      </div>
+    </>
+  );
+
+  function openCreateDialog() {
+    setDialogError(null);
+    setFormMessage(null);
+    setCreateDialogOpen(true);
+  }
 
   return (
     <div className="space-y-6">
@@ -287,7 +403,7 @@ export function VoucherSeriesSetupStep({
         </Card>
       ) : null}
 
-      {!readOnly ? (
+      {!readOnly && wizardMode ? (
         <Card className="space-y-5">
           <CardHeader>
             <CardTitle className="text-lg">{UI_COPY.config.vouchers.newSeriesTitle}</CardTitle>
@@ -298,108 +414,7 @@ export function VoucherSeriesSetupStep({
             {formMessage ? <Alert tone={formMessage.tone}>{formMessage.text}</Alert> : null}
 
             <form onSubmit={handleCreateSubmit} className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="series-voucher-type">
-                  {UI_COPY.config.vouchers.voucherTypeLabel}
-                </Label>
-                <Select
-                  id="series-voucher-type"
-                  value={voucherType}
-                  onChange={(e) => handleVoucherTypeChange(e.target.value as VoucherTypeKey)}
-                >
-                  {VOUCHER_TYPE_ORDER.map((typeCode) => (
-                    <option key={typeCode} value={typeCode}>
-                      {VOUCHER_TYPE_LABELS[typeCode]} ({typeCode})
-                    </option>
-                  ))}
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="series-code">{UI_COPY.config.vouchers.seriesLabel}</Label>
-                <Input
-                  id="series-code"
-                  value={seriesCode}
-                  maxLength={4}
-                  onChange={(e) => setSeriesCode(e.target.value.toUpperCase())}
-                  placeholder={UI_COPY.config.vouchers.seriesPlaceholder}
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="series-mode">{UI_COPY.config.vouchers.numberingModeLabel}</Label>
-                <Select
-                  id="series-mode"
-                  value={numberingMode}
-                  onChange={(e) => setNumberingMode(e.target.value as NumberingModeKey)}
-                >
-                  <option value="auto">{NUMBERING_MODE_LABELS.auto}</option>
-                  <option value="manual">{NUMBERING_MODE_LABELS.manual}</option>
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="series-last-used">
-                  {UI_COPY.config.vouchers.startingQuestionLabel}
-                </Label>
-                <Input
-                  id="series-last-used"
-                  type="number"
-                  min={0}
-                  step={1}
-                  value={lastUsedInput}
-                  onChange={(e) => setLastUsedInput(e.target.value)}
-                  required
-                />
-                <p className="text-xs text-muted-foreground">
-                  {UI_COPY.config.vouchers.startingQuestionHint}
-                </p>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="series-valid-from">{UI_COPY.config.vouchers.validFromLabel}</Label>
-                <Input
-                  id="series-valid-from"
-                  type="date"
-                  value={validFrom}
-                  onChange={(e) => setValidFrom(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="series-external-system">
-                  {UI_COPY.config.vouchers.externalSystemLabel}
-                </Label>
-                <Input
-                  id="series-external-system"
-                  value={externalSystem}
-                  onChange={(e) => setExternalSystem(e.target.value)}
-                  placeholder={UI_COPY.config.vouchers.externalSystemPlaceholder}
-                />
-              </div>
-
-              <div className="flex flex-col justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3.5 sm:col-span-2 sm:flex-row sm:items-center">
-                <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-semibold text-foreground">
-                  <input
-                    type="checkbox"
-                    checked={isDefault}
-                    onChange={(e) => setIsDefault(e.target.checked)}
-                    className="h-5 w-5 rounded border-input text-primary focus:ring-2 focus:ring-ring"
-                  />
-                  <span>{UI_COPY.config.vouchers.isDefaultLabel}</span>
-                </label>
-
-                <div className="text-sm text-foreground">
-                  <span className="font-medium text-muted-foreground">
-                    {UI_COPY.config.vouchers.previewNextLabel}:{' '}
-                  </span>
-                  <span className="font-mono font-bold tabular-nums text-foreground">
-                    {previewVoucher}
-                  </span>
-                </div>
-              </div>
+              {createSeriesFields}
 
               <div className="sm:col-span-2">
                 <Button
@@ -418,6 +433,74 @@ export function VoucherSeriesSetupStep({
             </form>
           </CardContent>
         </Card>
+      ) : null}
+
+      {!readOnly && !wizardMode ? (
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <Button
+            type="button"
+            data-testid="open-new-series-button"
+            onClick={openCreateDialog}
+            className="w-full sm:w-auto"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>{UI_COPY.config.vouchers.createButton}</span>
+          </Button>
+        </div>
+      ) : null}
+
+      {!wizardMode && formMessage ? (
+        <Alert tone={formMessage.tone}>{formMessage.text}</Alert>
+      ) : null}
+
+      {!readOnly && !wizardMode ? (
+        <Dialog
+          open={createDialogOpen}
+          onOpenChange={(open) => {
+            if (createMutation.isPending) return;
+            setCreateDialogOpen(open);
+            setDialogError(null);
+          }}
+        >
+          <DialogContent className="bg-card sm:max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>{UI_COPY.config.vouchers.newSeriesTitle}</DialogTitle>
+              <DialogDescription>{UI_COPY.config.vouchers.newSeriesHint}</DialogDescription>
+            </DialogHeader>
+
+            <form onSubmit={handleCreateSubmit} className="grid gap-4 sm:grid-cols-2">
+              {dialogError ? (
+                <div className="sm:col-span-2">
+                  <Alert tone="error">{dialogError}</Alert>
+                </div>
+              ) : null}
+
+              {createSeriesFields}
+
+              <DialogFooter className="sm:col-span-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={createMutation.isPending}
+                  onClick={() => {
+                    setCreateDialogOpen(false);
+                    setDialogError(null);
+                  }}
+                >
+                  <span>{UI_COPY.config.vouchers.cancelButton}</span>
+                </Button>
+                <Button type="submit" disabled={createMutation.isPending}>
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    {createMutation.isPending
+                      ? UI_COPY.config.vouchers.creatingButton
+                      : UI_COPY.config.vouchers.createButton}
+                  </span>
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
       ) : null}
 
       {actionError && !adjustingSeries && !closingSeries ? (
@@ -565,13 +648,21 @@ export function VoucherSeriesSetupStep({
       ) : seriesQuery.error ? (
         <Alert tone="error">No pudimos cargar las series de comprobantes.</Alert>
       ) : allSeries.length === 0 ? (
-        <Card className="space-y-2 border-dashed text-center">
+        <Card className="space-y-3 border-dashed text-center">
           <h3 className="text-base font-bold text-foreground">
             {UI_COPY.config.vouchers.emptyTitle}
           </h3>
           <p className="text-sm text-muted-foreground">
             {UI_COPY.config.vouchers.emptyDescription}
           </p>
+          {!readOnly && !wizardMode ? (
+            <div>
+              <Button type="button" onClick={openCreateDialog}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>{UI_COPY.config.vouchers.createButton}</span>
+              </Button>
+            </div>
+          ) : null}
         </Card>
       ) : (
         <div className="space-y-4">

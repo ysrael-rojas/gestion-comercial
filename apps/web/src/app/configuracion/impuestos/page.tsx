@@ -12,10 +12,14 @@ import {
   CardTitle,
   type ColumnDef,
   DataTable,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   Input,
   Label,
   Select,
-  Separator,
 } from '@gestion-comercial/ui-web';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
@@ -47,6 +51,8 @@ function TaxesAndThresholdsView({ readOnly }: { readOnly: boolean }) {
     queryFn: fetchLegalThresholds,
   });
 
+  const [rateDialogOpen, setRateDialogOpen] = useState(false);
+  const [rateDialogError, setRateDialogError] = useState<string | null>(null);
   const [newRate, setNewRate] = useState('0.1800');
   const [rateValidFrom, setRateValidFrom] = useState(() => businessDate());
   const [rateRef, setRateRef] = useState('');
@@ -55,6 +61,8 @@ function TaxesAndThresholdsView({ readOnly }: { readOnly: boolean }) {
     text: string;
   } | null>(null);
 
+  const [thresholdDialogOpen, setThresholdDialogOpen] = useState(false);
+  const [thresholdDialogError, setThresholdDialogError] = useState<string | null>(null);
   const [thresholdKind, setThresholdKind] = useState<ThresholdKind>('banking_law');
   const [thresholdAmount, setThresholdAmount] = useState('2000.00');
   const [thresholdCurrency, setThresholdCurrency] = useState<CurrencyCode>('PEN');
@@ -68,36 +76,37 @@ function TaxesAndThresholdsView({ readOnly }: { readOnly: boolean }) {
   const createRateMutation = useMutation({
     mutationFn: createTaxRateItem,
     onSuccess: async () => {
+      setRateDialogError(null);
+      setRateDialogOpen(false);
       setRateFeedback({ tone: 'success', text: 'Tasa registrada correctamente.' });
       setRateRef('');
       await queryClient.invalidateQueries({ queryKey: ['config'] });
     },
     onError: (err) => {
-      setRateFeedback({
-        tone: 'error',
-        text: err instanceof Error ? err.message : 'No pudimos registrar la tasa.',
-      });
+      setRateDialogError(err instanceof Error ? err.message : 'No pudimos registrar la tasa.');
     },
   });
 
   const createThresholdMutation = useMutation({
     mutationFn: createLegalThresholdItem,
     onSuccess: async () => {
+      setThresholdDialogError(null);
+      setThresholdDialogOpen(false);
       setThresholdFeedback({ tone: 'success', text: 'Tope legal registrado correctamente.' });
       setThresholdRef('');
       await queryClient.invalidateQueries({ queryKey: ['config'] });
     },
     onError: (err) => {
-      setThresholdFeedback({
-        tone: 'error',
-        text: err instanceof Error ? err.message : 'No pudimos registrar el tope legal.',
-      });
+      setThresholdDialogError(
+        err instanceof Error ? err.message : 'No pudimos registrar el tope legal.',
+      );
     },
   });
 
   function handleRateSubmit(event: React.FormEvent) {
     event.preventDefault();
     setRateFeedback(null);
+    setRateDialogError(null);
     createRateMutation.mutate({
       kind: 'igv',
       rate: newRate.trim(),
@@ -109,6 +118,7 @@ function TaxesAndThresholdsView({ readOnly }: { readOnly: boolean }) {
   function handleThresholdSubmit(event: React.FormEvent) {
     event.preventDefault();
     setThresholdFeedback(null);
+    setThresholdDialogError(null);
     createThresholdMutation.mutate({
       kind: thresholdKind,
       amount: thresholdAmount.trim(),
@@ -223,13 +233,30 @@ function TaxesAndThresholdsView({ readOnly }: { readOnly: boolean }) {
       </div>
 
       <Card className="space-y-4">
-        <CardHeader>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <CardTitle className="text-lg">
             <h3>{UI_COPY.config.taxes.taxRatesSectionTitle}</h3>
           </CardTitle>
+          {!readOnly ? (
+            <Button
+              type="button"
+              data-testid="open-new-tax-rate-button"
+              onClick={() => {
+                setRateDialogError(null);
+                setRateFeedback(null);
+                setRateDialogOpen(true);
+              }}
+              className="w-full sm:w-auto"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>{UI_COPY.config.taxes.newTaxRateButton}</span>
+            </Button>
+          ) : null}
         </CardHeader>
 
         <CardContent className="space-y-4">
+          {rateFeedback ? <Alert tone={rateFeedback.tone}>{rateFeedback.text}</Alert> : null}
+
           <DataTable
             tableId="config-tax-rates"
             columns={taxRateColumns}
@@ -243,14 +270,71 @@ function TaxesAndThresholdsView({ readOnly }: { readOnly: boolean }) {
             hidePaginationWhenSinglePage
             labels={UI_COPY.dataTable}
           />
+        </CardContent>
+      </Card>
 
+      <Card className="space-y-4">
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <CardTitle className="text-lg">
+            <h3>{UI_COPY.config.taxes.thresholdsSectionTitle}</h3>
+          </CardTitle>
           {!readOnly ? (
-            <>
-              <Separator />
-              <form onSubmit={handleRateSubmit} className="grid gap-3 sm:grid-cols-3">
-                {rateFeedback ? (
-                  <div className="sm:col-span-3">
-                    <Alert tone={rateFeedback.tone}>{rateFeedback.text}</Alert>
+            <Button
+              type="button"
+              data-testid="open-new-threshold-button"
+              onClick={() => {
+                setThresholdDialogError(null);
+                setThresholdFeedback(null);
+                setThresholdDialogOpen(true);
+              }}
+              className="w-full sm:w-auto"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>{UI_COPY.config.taxes.newThresholdButton}</span>
+            </Button>
+          ) : null}
+        </CardHeader>
+
+        <CardContent className="space-y-4">
+          {thresholdFeedback ? (
+            <Alert tone={thresholdFeedback.tone}>{thresholdFeedback.text}</Alert>
+          ) : null}
+
+          <DataTable
+            tableId="config-legal-thresholds"
+            columns={thresholdColumns}
+            data={thresholdsQuery.data?.items ?? []}
+            getRowId={(row) => row.id}
+            defaultPageSize={10}
+            isLoading={thresholdsQuery.isLoading}
+            isFetching={thresholdsQuery.isFetching}
+            errorMessage={thresholdsQuery.error ? 'No pudimos cargar los topes legales.' : null}
+            emptyTitle="Sin topes registrados"
+            hidePaginationWhenSinglePage
+            labels={UI_COPY.dataTable}
+          />
+        </CardContent>
+      </Card>
+
+      {!readOnly ? (
+        <>
+          <Dialog
+            open={rateDialogOpen}
+            onOpenChange={(open) => {
+              if (createRateMutation.isPending) return;
+              setRateDialogOpen(open);
+              setRateDialogError(null);
+            }}
+          >
+            <DialogContent className="bg-card sm:max-w-lg">
+              <DialogHeader>
+                <DialogTitle>{UI_COPY.config.taxes.newTaxRateTitle}</DialogTitle>
+              </DialogHeader>
+
+              <form onSubmit={handleRateSubmit} className="grid gap-4 sm:grid-cols-2">
+                {rateDialogError ? (
+                  <div className="sm:col-span-2">
+                    <Alert tone="error">{rateDialogError}</Alert>
                   </div>
                 ) : null}
                 <div className="space-y-1">
@@ -272,7 +356,7 @@ function TaxesAndThresholdsView({ readOnly }: { readOnly: boolean }) {
                     required
                   />
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-1 sm:col-span-2">
                   <Label htmlFor="tax-rate-ref">{UI_COPY.config.taxes.legalReferenceLabel}</Label>
                   <Input
                     id="tax-rate-ref"
@@ -283,47 +367,44 @@ function TaxesAndThresholdsView({ readOnly }: { readOnly: boolean }) {
                     minLength={3}
                   />
                 </div>
-                <div className="sm:col-span-3">
+                <DialogFooter className="sm:col-span-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={createRateMutation.isPending}
+                    onClick={() => {
+                      setRateDialogOpen(false);
+                      setRateDialogError(null);
+                    }}
+                  >
+                    <span>{UI_COPY.config.taxes.cancelButton}</span>
+                  </Button>
                   <Button type="submit" disabled={createRateMutation.isPending}>
                     <Plus className="h-4 w-4" aria-hidden="true" />
                     <span>{UI_COPY.config.taxes.saveRuleButton}</span>
                   </Button>
-                </div>
+                </DialogFooter>
               </form>
-            </>
-          ) : null}
-        </CardContent>
-      </Card>
+            </DialogContent>
+          </Dialog>
 
-      <Card className="space-y-4">
-        <CardHeader>
-          <CardTitle className="text-lg">
-            <h3>{UI_COPY.config.taxes.thresholdsSectionTitle}</h3>
-          </CardTitle>
-        </CardHeader>
+          <Dialog
+            open={thresholdDialogOpen}
+            onOpenChange={(open) => {
+              if (createThresholdMutation.isPending) return;
+              setThresholdDialogOpen(open);
+              setThresholdDialogError(null);
+            }}
+          >
+            <DialogContent className="bg-card sm:max-w-lg">
+              <DialogHeader>
+                <DialogTitle>{UI_COPY.config.taxes.newThresholdTitle}</DialogTitle>
+              </DialogHeader>
 
-        <CardContent className="space-y-4">
-          <DataTable
-            tableId="config-legal-thresholds"
-            columns={thresholdColumns}
-            data={thresholdsQuery.data?.items ?? []}
-            getRowId={(row) => row.id}
-            defaultPageSize={10}
-            isLoading={thresholdsQuery.isLoading}
-            isFetching={thresholdsQuery.isFetching}
-            errorMessage={thresholdsQuery.error ? 'No pudimos cargar los topes legales.' : null}
-            emptyTitle="Sin topes registrados"
-            hidePaginationWhenSinglePage
-            labels={UI_COPY.dataTable}
-          />
-
-          {!readOnly ? (
-            <>
-              <Separator />
-              <form onSubmit={handleThresholdSubmit} className="grid gap-3 sm:grid-cols-2">
-                {thresholdFeedback ? (
+              <form onSubmit={handleThresholdSubmit} className="grid gap-4 sm:grid-cols-2">
+                {thresholdDialogError ? (
                   <div className="sm:col-span-2">
-                    <Alert tone={thresholdFeedback.tone}>{thresholdFeedback.text}</Alert>
+                    <Alert tone="error">{thresholdDialogError}</Alert>
                   </div>
                 ) : null}
                 <div className="space-y-1">
@@ -381,17 +462,28 @@ function TaxesAndThresholdsView({ readOnly }: { readOnly: boolean }) {
                     minLength={3}
                   />
                 </div>
-                <div className="sm:col-span-2">
+                <DialogFooter className="sm:col-span-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={createThresholdMutation.isPending}
+                    onClick={() => {
+                      setThresholdDialogOpen(false);
+                      setThresholdDialogError(null);
+                    }}
+                  >
+                    <span>{UI_COPY.config.taxes.cancelButton}</span>
+                  </Button>
                   <Button type="submit" disabled={createThresholdMutation.isPending}>
                     <Plus className="h-4 w-4" aria-hidden="true" />
                     <span>{UI_COPY.config.taxes.saveRuleButton}</span>
                   </Button>
-                </div>
+                </DialogFooter>
               </form>
-            </>
-          ) : null}
-        </CardContent>
-      </Card>
+            </DialogContent>
+          </Dialog>
+        </>
+      ) : null}
 
       <RecentChangesPanel readOnly={readOnly} />
     </div>

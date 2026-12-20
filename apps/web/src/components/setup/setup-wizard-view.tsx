@@ -222,7 +222,7 @@ export function SetupWizardView({ me }: { me: MeResponse }) {
         {activeStepKey === 'company' ? (
           <OrganizationProfileStep onSaved={refreshStatus} />
         ) : activeStepKey === 'cashBox' ? (
-          <CashBoxSetupStep onChanged={refreshStatus} />
+          <CashBoxSetupStep wizardMode onChanged={refreshStatus} />
         ) : activeStepKey === 'voucherSeries' ? (
           <VoucherSeriesSetupStep wizardMode onChanged={refreshStatus} />
         ) : activeStepKey === 'paymentMethods' ? (
