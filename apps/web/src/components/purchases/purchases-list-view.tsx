@@ -25,9 +25,16 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ArrowRight, Plus, Search, ShoppingBag, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { fetchCounterparties, fetchPurchases, type MeResponse, type Purchase } from '../../lib/api';
+import {
+  type Counterparty,
+  fetchCounterparties,
+  fetchPurchases,
+  type MeResponse,
+  type Purchase,
+} from '../../lib/api';
 import { useDebouncedValue } from '../../lib/use-debounced-value';
 import { useUrlTableState } from '../../lib/use-url-table-state';
+import { CounterpartySelector } from '../counterparties/counterparty-selector';
 
 const PURCHASE_SORT_KEYS = ['issueDate', 'voucherNumber', 'supplier', 'total', 'status'] as const;
 type PurchaseSortKey = (typeof PURCHASE_SORT_KEYS)[number];
@@ -89,6 +96,7 @@ export function PurchasesListView({ me }: { me: MeResponse }) {
 
   const { updateParams } = tableState;
   const [searchInput, setSearchInput] = useState(urlQuery);
+  const [selectedSupplierCache, setSelectedSupplierCache] = useState<Counterparty | null>(null);
   const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
   const lastSyncedQueryRef = useRef(urlQuery);
 
@@ -157,8 +165,15 @@ export function PurchasesListView({ me }: { me: MeResponse }) {
   const totalCount = purchasesQuery.data?.totalCount ?? 0;
   const suppliers = suppliersQuery.data?.items ?? [];
 
+  const selectedSupplier = useMemo(() => {
+    if (!supplierFilter) return null;
+    if (selectedSupplierCache?.id === supplierFilter) return selectedSupplierCache;
+    return suppliers.find((sup) => sup.id === supplierFilter) ?? null;
+  }, [selectedSupplierCache, supplierFilter, suppliers]);
+
   function clearFilters() {
     setSearchInput('');
+    setSelectedSupplierCache(null);
     tableState.clearAll();
   }
 
@@ -328,20 +343,17 @@ export function PurchasesListView({ me }: { me: MeResponse }) {
 
             <div className="space-y-1.5">
               <Label htmlFor="purchases-supplier-filter">{copy.supplierFilterLabel}</Label>
-              <Select
-                id="purchases-supplier-filter"
-                value={supplierFilter}
-                onChange={(e) =>
-                  tableState.updateParams({ supplierId: e.target.value || null }, true)
-                }
-              >
-                <option value="">{copy.allSuppliersOption}</option>
-                {suppliers.map((sup) => (
-                  <option key={sup.id} value={sup.id}>
-                    {sup.legalName}
-                  </option>
-                ))}
-              </Select>
+              <CounterpartySelector
+                kind="supplier"
+                inputId="purchases-supplier-filter"
+                selected={selectedSupplier}
+                onSelect={(sup) => {
+                  setSelectedSupplierCache(sup);
+                  tableState.updateParams({ supplierId: sup?.id ?? null }, true);
+                }}
+                placeholder={copy.allSuppliersOption}
+                compact
+              />
             </div>
 
             <div className="space-y-1.5">
