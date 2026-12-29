@@ -86,7 +86,7 @@ Antes de modificar cualquier archivo, todo cambio debe clasificarse en exactamen
 1. Verificar que la rama actual sea `dev` (o sub-rama de `dev`), nunca `main`.
 2. Aplicar el cambio mínimo necesario sin refactorizar código no relacionado.
 3. Ejecutar la verificación mínima aplicable (lint / typecheck / test afectado).
-4. **Registrar obligatoriamente** el cambio en `docs/registro-cambios.md` (y en memoria persistente como Engram si aplica) indicando:
+4. **Registrar obligatoriamente** el cambio en `docs/registro-cambios.md` indicando:
    - Fecha y hora
    - **Rama / Referencia** (ej. `dev` o `feat/copy-login` — **no** intentes poner el `<hash>` del commit actual dentro del mismo commit porque al editar el archivo cambia el SHA)
    - **Qué se pidió implementar** (intención solicitada)
@@ -112,7 +112,7 @@ El flujo obligatorio es secuencial:
 4. **Esperar confirmación explícita** del usuario para iniciar la implementación.
 5. **Implementación en `dev`:** ejecutar el plan aprobado respetando la rama `dev` y las reglas de calidad del repositorio.
 6. **Verificación completa:** ejecutar lint, typecheck, tests unitarios/integración/E2E y build antes de dar por cerrada la tarea.
-7. **Cierre y trazabilidad:** preparar commit/PR en `dev`, actualizar documentación o changelog si corresponde (y Engram si aplica) y entregar un resumen final con qué cambió, qué comandos pasaron y si quedan migraciones o pasos manuales pendientes.
+7. **Cierre y trazabilidad:** preparar commit/PR en `dev`, actualizar documentación o changelog si corresponde (y la LLM Wiki del proyecto si está activa) y entregar un resumen final con qué cambió, qué comandos pasaron y si quedan migraciones o pasos manuales pendientes.
 
 ---
 

@@ -32,7 +32,7 @@ fi
 
 # Bloqueo anti-secretos en staging (en cualquier rama, salvo escape explicito)
 if [ "${SKILL_WORKFLOW_ALLOW_SECRETS:-0}" != "1" ]; then
-  staged_files=$(git diff --cached --name-only --diff-filter=ACM 2>/dev/null)
+  staged_files=$(git -c core.quotepath=false diff --cached --name-only --diff-filter=ACM 2>/dev/null)
   if [ -n "$staged_files" ]; then
     while IFS= read -r file; do
       [ -z "$file" ] && continue
@@ -53,7 +53,7 @@ $staged_files
 EOF
   fi
 
-  secret_pattern='-----BEGIN (RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9]{36}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|sk-(proj-|ant-api03-)?[A-Za-z0-9_-]{20,}|sk_live_[0-9A-Za-z]{24,}|xox[baprs]-[0-9A-Za-z-]{10,}'
+  secret_pattern='-----BEGIN (RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9]{36}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|sk-(proj-|ant-api03-)?[A-Za-z0-9_-]{20,}|sk_live_[0-9A-Za-z]{24,}|xox[baprs]-[0-9A-Za-z-]{10,}|[a-zA-Z][a-zA-Z0-9+.-]*://[^/[:space:]:@]+:[^/[:space:]@]+@|whsec_[A-Za-z0-9]{20,}|npm_[A-Za-z0-9]{20,}'
   if git diff --cached -U0 --diff-filter=ACM -- ':!.githooks/*' ':!.github/workflows/ci.yml' 2>/dev/null | grep -E '^\+[^+]' | grep -Eq -e "$secret_pattern"; then
     echo "ERROR [skill-workflow]: Posible secreto o API key detectado en las lineas agregadas del staging." >&2
     echo "Revisa con: git diff --cached" >&2
