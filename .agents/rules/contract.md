@@ -53,6 +53,10 @@ Antes de modificar cualquier archivo en un proyecto:
 2. Si estás en `main` (o `master`), cambiar a `dev` (`git switch dev`) antes de editar. Si `dev` no existe aún en un repo propio con commits, crearla desde `main` (`git switch -c dev`).
 3. **Nunca** ejecutar `git commit` directo sobre `main` ni `force-push` sobre `main`.
 
+### Autoría Git siempre humana
+- Todo commit y Pull Request se registra bajo la identidad humana configurada en Git (`user.name` / `user.email`).
+- **Prohibido** añadir trailers `Co-Authored-By` de IA, pies de generación automática o atribución de herramientas en mensajes de commit o PR.
+
 ### Checklist de promoción (`dev` → `main`)
 1. Todas las pruebas, linter, typecheck y build pasan en verde en `dev`.
 2. Backup verificado de la base de datos de producción (si hay migraciones o cambios de esquema).
@@ -69,15 +73,16 @@ Antes de modificar cualquier archivo en un proyecto:
 
 ## 4. Triage obligatorio antes de editar
 
-Antes de modificar cualquier archivo, todo cambio debe clasificarse en exactamente una de estas dos categorías:
+Antes de modificar cualquier archivo, todo pedido debe clasificarse en exactamente uno de estos cuatro carriles:
 
-| Criterio | Micro-cambio (pequeñísimo) | Cambio significativo |
-|---|---|---|
-| **Alcance** | Typos, textos/copy, etiquetas de UI, ajustes visuales menores, documentación (`README`, comentarios) o fix trivial de un test aislado en **1–2 archivos**. | Lógica de negocio, nuevas funcionalidades, endpoints/contratos, permisos/seguridad, esquema/BD, dependencias/lockfiles, `Dockerfile`, CI/CD, variables de entorno/secretos o **más de 2 archivos**. |
-| **Impacto en datos / contratos** | **Cero** impacto en esquema de BD, migraciones, API pública, cálculos críticos, autenticación ni infraestructura. | Cualquier impacto (directo o indirecto) en BD, contratos, flujos críticos, seguridad o infraestructura. |
-| **Flujo requerido** | Protocolo de Micro-cambios (Sección 5). | Protocolo de Cambios significativos (Sección 6). |
+| Carril | Alcance e impacto | Artefacto / Registro | Puertas previas |
+|---|---|---|---|
+| **Solo lectura** | Preguntas, explicaciones, revisiones, auditorías o investigación sin editar archivos. | Ninguno (`0` archivos tocados). | `0` |
+| **Micro-cambio** | Typos, textos/copy, etiquetas de UI, ajustes visuales menores, documentación (`README`, comentarios) o fix trivial de un test aislado en **1–2 archivos** con **cero** impacto en BD, contratos, API, auth, deps o CI. | `docs/registro-cambios.md` (Sección 5). | `0` (edita en `dev` y verifica) |
+| **Mediano / estándar** | **3+ archivos** o lógica acotada sin decisiones arquitectónicas irreversibles ni cambios críticos de BD/auth/contratos. | `docs/specs/YYYY-MM-DD-<slug>.md` (Spec compacto + tareas/*slices* juntos). | **1 puerta** antes de editar (Sección 6) |
+| **Grande / arquitectónico** | Software nuevo, módulo nuevo, esquema/BD, auth/permisos, contratos públicos, dependencias críticas, CI/CD o **decisiones acopladas/irreversibles**. | `docs/specs/YYYY-MM-DD-<slug>.md` + compilación final en `docs/wiki/`. | **2 puertas** (1º Spec WHAT/WHY `status: approved`; 2º desdoble en tareas/*slices*; Sección 6) |
 
-> **Regla ante la duda:** Si no es 100% evidente que se trata de un micro-cambio, **se clasifica automáticamente como cambio significativo**.
+> **Regla ante la duda:** Si no es 100% evidente que se trata de un micro-cambio, **se clasifica como cambio mediano (1 puerta) o grande (2 puertas)**. El tamaño por sí solo no activa las 2 puertas: las activan las **decisiones acopladas o irreversibles**.
 
 ---
 
@@ -95,24 +100,23 @@ Antes de modificar cualquier archivo, todo cambio debe clasificarse en exactamen
 
 ---
 
-## 6. Protocolo de Cambios significativos
+## 6. Protocolo de Cambios significativos (1 puerta o 2 puertas)
 
-> **Regla dura:** Queda **prohibido editar código o archivos de configuración operativa antes de recibir confirmación explícita del plan**.
+> **Regla dura:** Queda **prohibido editar código o archivos de configuración operativa antes de recibir confirmación explícita del plan/spec**.
+
+- **Persistencia de Specs/Planes:** guardar siempre **fuera de `docs/wiki/`**, en `docs/specs/YYYY-MM-DD-<slug>.md` (modo `repo`) o en `~/.skill-workflow/wikis/<slug>/specs/` (cuando la wiki sea `external` en repos ajenos). Usar frontmatter ligero: `status: draft | approved | in-progress | done`, `gates: 1 | 2` y `tier: 0 | 1 | 2`.
 
 El flujo obligatorio es secuencial:
 
-1. **Investigación en solo lectura:** revisar código existente, esquema, contratos, dependencias y pruebas para entender el impacto real.
+1. **Investigación en solo lectura:** revisar código existente, esquema, contratos, dependencias, pruebas y `docs/wiki/` (si está activa) para entender el impacto real.
 2. **Alineación mediante preguntas:** formular **todas** las preguntas necesarias al usuario hasta eliminar ambigüedades funcionales, técnicas, de alcance o de datos.
-3. **Entrega de plan completo:** presentar un plan escrito que incluya:
-   - Objetivo y alcance exacto (qué entra y qué queda fuera).
-   - Archivos a crear o modificar.
-   - Impacto en base de datos / migraciones y compatibilidad hacia atrás.
-   - Riesgos detectados y criterios de aceptación.
-   - Comandos de verificación que se ejecutarán al finalizar.
-4. **Esperar confirmación explícita** del usuario para iniciar la implementación.
-5. **Implementación en `dev`:** ejecutar el plan aprobado respetando la rama `dev` y las reglas de calidad del repositorio.
+3. **Spec y Plan (según puertas):**
+   - **Mediano (1 puerta):** presentar Spec compacto + plan técnico desdoblado en tareas/*slices* (objetivo, alcance, archivos, impacto BD/compatibilidad, riesgos, criterios de aceptación y verificaciones) y esperar **1 confirmación explícita**.
+   - **Grande (2 puertas):** **Puerta 1:** aprobar el Spec WHAT/WHY (`status: approved`) sin detalle de implementación; **Puerta 2:** aprobar el desdoble en tareas/*slices* y plan técnico antes de tocar código.
+4. **Elección de ejecución post-aprobación:** tras aprobar, indicar si conviene seguir en secuencia con **Orchestrator** (default) o si existen *slices* independientes paralelizables dejando listo el comando `/swarm` apuntando al spec guardado.
+5. **Implementación en `dev`:** ejecutar el plan aprobado (`status: in-progress`) respetando la rama `dev`, autoría humana y las reglas de calidad del repositorio.
 6. **Verificación completa:** ejecutar lint, typecheck, tests unitarios/integración/E2E y build antes de dar por cerrada la tarea.
-7. **Cierre y trazabilidad:** preparar commit/PR en `dev`, actualizar documentación o changelog si corresponde (y la LLM Wiki del proyecto si está activa) y entregar un resumen final con qué cambió, qué comandos pasaron y si quedan migraciones o pasos manuales pendientes.
+7. **Cierre y trazabilidad:** marcar el spec como `status: done`, preparar commit/PR en `dev` (sin ejecutar `commit`/`push` sin permiso), compilar lo duradero en `docs/wiki/` (arquitectura, ADRs, gotchas) y entregar un resumen final con qué cambió, qué comandos pasaron y si quedan migraciones o pasos manuales pendientes.
 
 ---
 

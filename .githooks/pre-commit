@@ -41,7 +41,7 @@ if [ "${SKILL_WORKFLOW_ALLOW_SECRETS:-0}" != "1" ]; then
         .env.example|.env.prod.example|.env.sample|.env.template)
           continue
           ;;
-        .env|.env.*|*.pem|*.key|id_rsa|id_ed25519|credentials.json|secrets.json)
+        .env|.env.*|*.pem|*.key|*.keystore|*.jks|*.p12|*.mobileprovision|authkey_*.p8|id_rsa|id_ed25519|credentials.json|secrets.json)
           echo "ERROR [skill-workflow]: Archivo sensible detectado en staging: $file" >&2
           echo "Quitalo con: git reset HEAD -- \"$file\"" >&2
           echo "Si es un caso justificado sin secretos reales, usa: SKILL_WORKFLOW_ALLOW_SECRETS=1 git commit ..." >&2
