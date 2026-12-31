@@ -4,6 +4,7 @@ import {
   char,
   check,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -47,7 +48,7 @@ export const sales = pgTable(
     series: char('series', { length: 4 }),
     correlativo: integer('correlativo'),
     issueDate: date('issue_date', { mode: 'string' }).notNull(),
-    counterpartyId: uuid('counterparty_id').references(() => counterparties.id),
+    counterpartyId: uuid('counterparty_id'),
     currency: char('currency', { length: 3 }).notNull().default('PEN'),
     exchangeRate: numeric('exchange_rate', { precision: 16, scale: 4 }),
     subtotal: numeric('subtotal', { precision: 16, scale: 2 }).notNull(),
@@ -81,6 +82,12 @@ export const sales = pgTable(
     updatedBy: uuid('updated_by'),
   },
   (table) => [
+    unique('sales_org_id_unique').on(table.organizationId, table.id),
+    foreignKey({
+      columns: [table.organizationId, table.counterpartyId],
+      foreignColumns: [counterparties.organizationId, counterparties.id],
+      name: 'sales_org_counterparty_fk',
+    }),
     unique('sales_org_internal_number_unique').on(table.organizationId, table.internalNumber),
     uniqueIndex('sales_org_voucher_number_unique')
       .on(table.organizationId, table.voucherType, table.series, table.correlativo)

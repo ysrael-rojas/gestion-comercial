@@ -3,6 +3,7 @@ import {
   char,
   check,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -32,9 +33,9 @@ export const paymentReceipts = pgTable(
     receiptNumber: text('receipt_number').notNull(),
     sequenceNumber: integer('sequence_number').notNull(),
     direction: paymentDirectionEnum('direction').notNull(),
-    saleId: uuid('sale_id').references(() => sales.id),
-    purchaseId: uuid('purchase_id').references(() => purchases.id),
-    counterpartyId: uuid('counterparty_id').references(() => counterparties.id),
+    saleId: uuid('sale_id'),
+    purchaseId: uuid('purchase_id'),
+    counterpartyId: uuid('counterparty_id'),
     paymentDate: date('payment_date', { mode: 'string' }).notNull(),
     currency: char('currency', { length: 3 }).notNull().default('PEN'),
     totalAmount: numeric('total_amount', { precision: 16, scale: 2 }).notNull(),
@@ -47,6 +48,22 @@ export const paymentReceipts = pgTable(
     createdBy: uuid('created_by').notNull(),
   },
   (table) => [
+    unique('payment_receipts_org_id_unique').on(table.organizationId, table.id),
+    foreignKey({
+      columns: [table.organizationId, table.saleId],
+      foreignColumns: [sales.organizationId, sales.id],
+      name: 'payment_receipts_org_sale_fk',
+    }),
+    foreignKey({
+      columns: [table.organizationId, table.purchaseId],
+      foreignColumns: [purchases.organizationId, purchases.id],
+      name: 'payment_receipts_org_purchase_fk',
+    }),
+    foreignKey({
+      columns: [table.organizationId, table.counterpartyId],
+      foreignColumns: [counterparties.organizationId, counterparties.id],
+      name: 'payment_receipts_org_counterparty_fk',
+    }),
     unique('payment_receipts_org_number_unique').on(table.organizationId, table.receiptNumber),
     unique('payment_receipts_org_seq_unique').on(table.organizationId, table.sequenceNumber),
     unique('payment_receipts_org_idempotency_unique').on(

@@ -155,6 +155,13 @@
       "when": 1798678800000,
       "tag": "0021_oleada2a_indexes_checks_append_only",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798761600000,
+      "tag": "0022_composite_tenant_fks",
+      "breakpoints": true
     }
   ]
 }

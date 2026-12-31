@@ -3,6 +3,7 @@ import {
   char,
   check,
   date,
+  foreignKey,
   index,
   numeric,
   pgTable,
@@ -28,24 +29,42 @@ export const ledgerEntries = pgTable(
     organizationId: uuid('organization_id')
       .notNull()
       .references(() => organizations.id),
-    accountId: uuid('account_id')
-      .notNull()
-      .references(() => accounts.id),
+    accountId: uuid('account_id').notNull(),
     direction: ledgerDirectionEnum('direction').notNull(),
     amount: numeric('amount', { precision: 16, scale: 2 }).notNull(),
     currency: char('currency', { length: 3 }).notNull(),
     occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull(),
     businessDate: date('business_date', { mode: 'string' }).notNull(),
     sourceType: ledgerSourceTypeEnum('source_type').notNull(),
-    sourcePaymentId: uuid('source_payment_id').references(() => payments.id),
-    sourceCashSessionId: uuid('source_cash_session_id').references(() => cashSessions.id),
-    sourceAdjustmentId: uuid('source_adjustment_id').references(() => cashAdjustments.id),
+    sourcePaymentId: uuid('source_payment_id'),
+    sourceCashSessionId: uuid('source_cash_session_id'),
+    sourceAdjustmentId: uuid('source_adjustment_id'),
     idempotencyKey: text('idempotency_key').notNull(),
     note: text('note'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     createdBy: uuid('created_by').notNull(),
   },
   (table) => [
+    foreignKey({
+      columns: [table.organizationId, table.accountId],
+      foreignColumns: [accounts.organizationId, accounts.id],
+      name: 'ledger_entries_org_account_fk',
+    }),
+    foreignKey({
+      columns: [table.organizationId, table.sourcePaymentId],
+      foreignColumns: [payments.organizationId, payments.id],
+      name: 'ledger_entries_org_source_payment_fk',
+    }),
+    foreignKey({
+      columns: [table.organizationId, table.sourceCashSessionId],
+      foreignColumns: [cashSessions.organizationId, cashSessions.id],
+      name: 'ledger_entries_org_source_cash_session_fk',
+    }),
+    foreignKey({
+      columns: [table.organizationId, table.sourceAdjustmentId],
+      foreignColumns: [cashAdjustments.organizationId, cashAdjustments.id],
+      name: 'ledger_entries_org_source_adjustment_fk',
+    }),
     unique('ledger_entries_org_idempotency_unique').on(table.organizationId, table.idempotencyKey),
     index('ledger_entries_org_account_date_idx').on(
       table.organizationId,

@@ -38,6 +38,7 @@ export const accounts = pgTable(
     createdBy: uuid('created_by').notNull(),
   },
   (table) => [
+    unique('accounts_org_id_unique').on(table.organizationId, table.id),
     unique('accounts_org_name_unique').on(table.organizationId, table.name),
     index('accounts_org_idx').on(table.organizationId),
     check('accounts_cci_format_check', sql`${table.cci} IS NULL OR ${table.cci} ~ '^[0-9]{20}$'`),

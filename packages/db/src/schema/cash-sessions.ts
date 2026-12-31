@@ -2,6 +2,7 @@ import type { DenominationCounts } from '@gestion-comercial/domain';
 import { sql } from 'drizzle-orm';
 import {
   check,
+  foreignKey,
   index,
   jsonb,
   numeric,
@@ -9,6 +10,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -24,9 +26,7 @@ export const cashSessions = pgTable(
     organizationId: uuid('organization_id')
       .notNull()
       .references(() => organizations.id),
-    accountId: uuid('account_id')
-      .notNull()
-      .references(() => accounts.id),
+    accountId: uuid('account_id').notNull(),
     status: cashSessionStatusEnum('status').notNull().default('open'),
     openedAt: timestamp('opened_at', { withTimezone: true }).notNull(),
     openedBy: uuid('opened_by').notNull(),
@@ -44,6 +44,12 @@ export const cashSessions = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }),
   },
   (table) => [
+    unique('cash_sessions_org_id_unique').on(table.organizationId, table.id),
+    foreignKey({
+      columns: [table.organizationId, table.accountId],
+      foreignColumns: [accounts.organizationId, accounts.id],
+      name: 'cash_sessions_org_account_fk',
+    }),
     uniqueIndex('cash_sessions_one_open_per_account_unique')
       .on(table.organizationId, table.accountId)
       .where(sql`${table.status} = 'open'`),

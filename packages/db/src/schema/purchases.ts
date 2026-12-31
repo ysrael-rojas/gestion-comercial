@@ -5,6 +5,7 @@ import {
   char,
   check,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -34,9 +35,7 @@ export const purchases = pgTable(
       .notNull()
       .references(() => organizations.id),
     internalNumber: bigint('internal_number', { mode: 'number' }).notNull(),
-    supplierId: uuid('supplier_id')
-      .notNull()
-      .references(() => counterparties.id),
+    supplierId: uuid('supplier_id').notNull(),
     voucherType: voucherTypeEnum('voucher_type').notNull(),
     series: char('series', { length: 4 }).notNull(),
     correlativo: integer('correlativo').notNull(),
@@ -88,6 +87,12 @@ export const purchases = pgTable(
     updatedBy: uuid('updated_by'),
   },
   (table) => [
+    unique('purchases_org_id_unique').on(table.organizationId, table.id),
+    foreignKey({
+      columns: [table.organizationId, table.supplierId],
+      foreignColumns: [counterparties.organizationId, counterparties.id],
+      name: 'purchases_org_supplier_fk',
+    }),
     unique('purchases_org_internal_number_unique').on(table.organizationId, table.internalNumber),
     unique('purchases_org_supplier_voucher_unique').on(
       table.organizationId,
