@@ -115,14 +115,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build production bundles
+        run: pnpm build
+
       - name: Initialize DB role, migrate, and seed
         run: |
           psql "$DATABASE_ADMIN_URL" -v ON_ERROR_STOP=1 -f infra/scripts/init-db.sql
           pnpm db:migrate
           pnpm db:seed
-
-      - name: Build production bundles
-        run: pnpm build
 
       - name: Install Playwright Chromium
         run: pnpm --filter @gestion-comercial/web exec playwright install --with-deps chromium
