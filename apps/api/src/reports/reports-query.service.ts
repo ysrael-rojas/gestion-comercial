@@ -39,7 +39,7 @@ import {
   calculateRmtRentAdvance,
   calculateSimplifiedIncomeStatement,
   classifyAgingBucket,
-  convertToPen,
+  convertToPenStrict,
   type DocumentStatus,
   diffCalendarDays,
   type LedgerDirection,
@@ -68,10 +68,7 @@ import {
 } from './reports-labels.js';
 
 function toPenAmount(amount: Money, currency: string, exchangeRate: string | null): Money {
-  if (currency === 'USD' && exchangeRate) {
-    return convertToPen(amount, exchangeRate);
-  }
-  return amount;
+  return convertToPenStrict(amount, currency, exchangeRate);
 }
 
 function getEffectiveMethodLabel(method: string, overrideMap: Map<string, string | null>): string {
@@ -227,6 +224,11 @@ export class ReportsQueryService {
       | 'totalOutPen'
       | 'netChangePen'
       | 'closingBalancePen'
+      | 'totalInUsd'
+      | 'totalOutUsd'
+      | 'netChangeUsd'
+      | 'closingBalanceUsd'
+      | 'hasUsdActivity'
       | 'sessions'
       | 'movements'
     >,
@@ -235,6 +237,7 @@ export class ReportsQueryService {
       .select({
         id: accounts.id,
         name: accounts.name,
+        currency: accounts.currency,
         openingBalance: accounts.openingBalance,
       })
       .from(accounts)
@@ -243,6 +246,9 @@ export class ReportsQueryService {
 
     const cashAccountIds = cashAccounts.map((a) => a.id);
     const accountNameMap = new Map(cashAccounts.map((a) => [a.id, a.name]));
+    const accountCurrencyMap = new Map<string, Currency>(
+      cashAccounts.map((a) => [a.id, a.currency.trim() === 'USD' ? 'USD' : 'PEN']),
+    );
 
     if (cashAccountIds.length === 0) {
       return {
@@ -254,6 +260,11 @@ export class ReportsQueryService {
         totalOutPen: '0.00',
         netChangePen: '0.00',
         closingBalancePen: null,
+        totalInUsd: '0.00',
+        totalOutUsd: '0.00',
+        netChangeUsd: '0.00',
+        closingBalanceUsd: null,
+        hasUsdActivity: false,
         sessions: [],
         movements: [],
       };
@@ -411,29 +422,55 @@ export class ReportsQueryService {
         : [];
     const paymentMap = new Map(paymentRows.map((p) => [p.id, p]));
 
-    let totalIn = Money.zero();
-    let totalOut = Money.zero();
+    let totalInPen = Money.zero();
+    let totalOutPen = Money.zero();
+    let totalInUsd = Money.zero();
+    let totalOutUsd = Money.zero();
     for (const entry of periodEntries) {
       const amt = Money.fromString(entry.amount);
-      if (entry.direction === 'in') {
-        totalIn = totalIn.add(amt);
+      const entryCurrency = accountCurrencyMap.get(entry.accountId) ?? 'PEN';
+      if (entryCurrency === 'USD') {
+        if (entry.direction === 'in') {
+          totalInUsd = totalInUsd.add(amt);
+        } else {
+          totalOutUsd = totalOutUsd.add(amt);
+        }
+      } else if (entry.direction === 'in') {
+        totalInPen = totalInPen.add(amt);
       } else {
-        totalOut = totalOut.add(amt);
+        totalOutPen = totalOutPen.add(amt);
       }
     }
 
-    let closingBalance = Money.zero();
-    for (const acc of cashAccounts) {
-      closingBalance = closingBalance.add(Money.fromString(acc.openingBalance));
+    const penAccounts = cashAccounts.filter((acc) => acc.currency.trim() !== 'USD');
+    const usdAccounts = cashAccounts.filter((acc) => acc.currency.trim() === 'USD');
+
+    let closingBalancePen = Money.zero();
+    for (const acc of penAccounts) {
+      closingBalancePen = closingBalancePen.add(Money.fromString(acc.openingBalance));
+    }
+    let closingBalanceUsd = Money.zero();
+    for (const acc of usdAccounts) {
+      closingBalanceUsd = closingBalanceUsd.add(Money.fromString(acc.openingBalance));
     }
     for (const entry of allCashEntriesUpToEnd) {
       const amt = Money.fromString(entry.amount);
-      closingBalance = entry.direction === 'in' ? closingBalance.add(amt) : closingBalance.sub(amt);
+      const entryCurrency = accountCurrencyMap.get(entry.accountId) ?? 'PEN';
+      if (entryCurrency === 'USD') {
+        closingBalanceUsd =
+          entry.direction === 'in' ? closingBalanceUsd.add(amt) : closingBalanceUsd.sub(amt);
+      } else {
+        closingBalancePen =
+          entry.direction === 'in' ? closingBalancePen.add(amt) : closingBalancePen.sub(amt);
+      }
     }
+
+    const hasUsdActivity = usdAccounts.length > 0 || !totalInUsd.isZero() || !totalOutUsd.isZero();
 
     const sessions = sessionRows.map((s) => ({
       id: s.id,
       accountName: accountNameMap.get(s.accountId) ?? ACCOUNT_KIND_LABELS.cash_box,
+      currency: accountCurrencyMap.get(s.accountId) ?? ('PEN' as const),
       status: s.status as 'open' | 'closed',
       openedAt: s.openedAt.toISOString(),
       openedByName: userMap.get(s.openedBy) ?? 'Equipo del negocio',
@@ -483,17 +520,20 @@ export class ReportsQueryService {
         description = LEDGER_SOURCE_LABELS[entry.sourceType as LedgerSourceType] ?? 'Movimiento';
       }
 
+      const entryCurrency = accountCurrencyMap.get(entry.accountId) ?? 'PEN';
       return {
         id: entry.id,
         occurredAt: entry.occurredAt.toISOString(),
         businessDate: entry.businessDate,
         accountName: accountNameMap.get(entry.accountId) ?? ACCOUNT_KIND_LABELS.cash_box,
+        currency: entryCurrency,
+        amount: Money.fromString(entry.amount).toFixed(),
         direction: entry.direction as LedgerDirection,
         directionLabel: LEDGER_DIRECTION_LABELS[entry.direction as LedgerDirection],
         methodLabel,
         actorName: userMap.get(entry.createdBy) ?? 'Equipo del negocio',
         description,
-        amountPen: Money.fromString(entry.amount).toFixed(),
+        amountPen: entryCurrency === 'PEN' ? Money.fromString(entry.amount).toFixed() : '0.00',
       };
     });
 
@@ -502,10 +542,15 @@ export class ReportsQueryService {
       reportType: 'cash-today',
       hasData: sessions.length > 0 || movements.length > 0,
       currency: 'PEN',
-      totalInPen: totalIn.toFixed(),
-      totalOutPen: totalOut.toFixed(),
-      netChangePen: totalIn.sub(totalOut).toFixed(),
-      closingBalancePen: closingBalance.toFixed(),
+      totalInPen: totalInPen.toFixed(),
+      totalOutPen: totalOutPen.toFixed(),
+      netChangePen: totalInPen.sub(totalOutPen).toFixed(),
+      closingBalancePen: penAccounts.length > 0 ? closingBalancePen.toFixed() : null,
+      totalInUsd: totalInUsd.toFixed(),
+      totalOutUsd: totalOutUsd.toFixed(),
+      netChangeUsd: totalInUsd.sub(totalOutUsd).toFixed(),
+      closingBalanceUsd: usdAccounts.length > 0 ? closingBalanceUsd.toFixed() : null,
+      hasUsdActivity,
       sessions,
       movements,
     };

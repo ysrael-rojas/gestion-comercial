@@ -704,4 +704,49 @@ describe('Slice 10 integration: 9 reports numeric accuracy, pg-boss async PDF/Ex
     });
     expect(accountantCreateSaleRes.status).toBe(403);
   });
+
+  it('separates PEN and USD cash boxes in cash-today report', async () => {
+    const usdBoxRes = await fetch(`${baseUrl}/api/v1/accounts`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminB}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        name: 'Caja USD Reporte',
+        kind: 'cash_box',
+        currency: 'USD',
+        openingBalance: '100.00',
+      }),
+    });
+    expect(usdBoxRes.status).toBe(201);
+
+    const penBoxRes = await fetch(`${baseUrl}/api/v1/accounts`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminB}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        name: 'Caja PEN Reporte',
+        kind: 'cash_box',
+        currency: 'PEN',
+        openingBalance: '250.00',
+      }),
+    });
+    expect(penBoxRes.status).toBe(201);
+
+    const reportRes = await fetch(`${baseUrl}/api/v1/reports/cash-today?preset=today`, {
+      headers: { Authorization: `Bearer ${tokenAdminB}` },
+    });
+    expect(reportRes.status).toBe(200);
+    const report = (await reportRes.json()) as {
+      closingBalancePen: string | null;
+      closingBalanceUsd: string | null;
+      hasUsdActivity: boolean;
+    };
+    expect(report.closingBalancePen).toBe('250.00');
+    expect(report.closingBalanceUsd).toBe('100.00');
+    expect(report.hasUsdActivity).toBe(true);
+  });
 });

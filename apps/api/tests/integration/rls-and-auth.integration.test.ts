@@ -12,6 +12,11 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createConfiguredApp } from '../../src/app.factory.js';
+import {
+  resolveBetterAuthSecret,
+  resolveTrustedOrigins,
+} from '../../src/auth/better-auth.config.js';
+import { resolveDatabaseUrl } from '../../src/db/database.module.js';
 
 describe('Slice 00 integration: PostgreSQL 18 RLS isolation & Better Auth (cookie + Bearer)', () => {
   let container: StartedPostgreSqlContainer;
@@ -164,5 +169,53 @@ describe('Slice 00 integration: PostgreSQL 18 RLS isolation & Better Auth (cooki
     };
     expect(meBearerB.organizationId).toBe(seed.orgB.id);
     expect(meBearerB.organizationId).not.toBe(seed.orgA.id);
+  });
+
+  it('blocks public sign-up and direct organization mutations and enforces fail-closed production config', async () => {
+    const signUpRes = await fetch(`${baseUrl}/api/auth/sign-up/email`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'http://localhost:3000',
+      },
+      body: JSON.stringify({
+        name: 'Intruso',
+        email: 'intruso@example.com',
+        password: 'Password1234!',
+      }),
+    });
+    expect(signUpRes.status).toBe(403);
+    expect(signUpRes.headers.get('content-type')).toContain('application/problem+json');
+
+    const createOrgRes = await fetch(`${baseUrl}/api/auth/organization/create`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'http://localhost:3000',
+      },
+      body: JSON.stringify({ name: 'Org No Autorizada', slug: 'org-no-autorizada' }),
+    });
+    expect(createOrgRes.status).toBe(403);
+
+    expect(() => resolveBetterAuthSecret({ NODE_ENV: 'production' })).toThrow(/BETTER_AUTH_SECRET/);
+    expect(() =>
+      resolveBetterAuthSecret({ NODE_ENV: 'production', BETTER_AUTH_SECRET: 'short' }),
+    ).toThrow(/BETTER_AUTH_SECRET/);
+    expect(
+      resolveBetterAuthSecret({
+        NODE_ENV: 'production',
+        BETTER_AUTH_SECRET: 'a-very-secure-production-secret-at-least-32-chars',
+      }),
+    ).toBe('a-very-secure-production-secret-at-least-32-chars');
+
+    expect(
+      resolveTrustedOrigins({
+        NODE_ENV: 'production',
+        WEB_URL: 'https://app.elsol.pe',
+        BETTER_AUTH_URL: 'https://api.elsol.pe',
+      }),
+    ).toEqual(['https://app.elsol.pe', 'https://api.elsol.pe']);
+
+    expect(() => resolveDatabaseUrl({ NODE_ENV: 'production' })).toThrow(/DATABASE_URL/);
   });
 });

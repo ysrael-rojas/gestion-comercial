@@ -28,7 +28,7 @@ import {
   type AccountKind,
   businessDate,
   type Currency,
-  convertToPen,
+  convertToPenStrict,
   formatVoucherId,
   getEffectivePaymentMethodLabel,
   type LedgerDirection,
@@ -92,10 +92,7 @@ function addDaysIsoDate(isoDate: string, days: number): string {
 }
 
 function toPenAmount(amount: Money, currency: string, exchangeRate: string | null): Money {
-  if (currency === 'USD' && exchangeRate) {
-    return convertToPen(amount, exchangeRate);
-  }
-  return amount;
+  return convertToPenStrict(amount, currency, exchangeRate);
 }
 
 function sanitizeHumanNote(raw: string | null | undefined): string {
@@ -301,9 +298,16 @@ export class DashboardService {
       const primaryCashBox = cashBoxes[0];
       let cash: DashboardCashCard;
 
+      const penCashBoxes = cashBoxes.filter((box) => box.currency === 'PEN');
+      const usdCashBoxes = cashBoxes.filter((box) => box.currency === 'USD');
+
+      const sumCashBoxes = (boxes: typeof cashBoxes): Money =>
+        boxes.reduce((acc, box) => acc.add(box.balance), Money.zero());
+
       if (openSession) {
         const openAccount =
           derivedAccounts.find((account) => account.id === openSession.accountId) ?? null;
+        const openCurrency: Currency = openAccount?.currency === 'USD' ? 'USD' : 'PEN';
         const [sessionTotals] = await tx
           .select({
             totalIn: sql<string>`COALESCE(SUM(CASE WHEN ${ledgerEntries.direction} = 'in' THEN ${ledgerEntries.amount} ELSE 0 END), 0)`,
@@ -321,6 +325,8 @@ export class DashboardService {
         const expectedAmount = Money.fromString(openSession.openingAmount)
           .add(Money.fromString(sessionTotals?.totalIn ?? '0.00'))
           .sub(Money.fromString(sessionTotals?.totalOut ?? '0.00'));
+        const otherPenBoxes = penCashBoxes.filter((box) => box.id !== openSession.accountId);
+        const otherUsdBoxes = usdCashBoxes.filter((box) => box.id !== openSession.accountId);
         cash = {
           hasCashBox: true,
           status: 'open',
@@ -328,13 +334,20 @@ export class DashboardService {
           accountName: openAccount?.name ?? ACCOUNT_KIND_LABELS.cash_box,
           sessionId: openSession.id,
           openedAt: openSession.openedAt.toISOString(),
-          amountPen: expectedAmount.toFixed(),
+          amountPen:
+            openCurrency === 'PEN'
+              ? expectedAmount.add(sumCashBoxes(otherPenBoxes)).toFixed()
+              : otherPenBoxes.length > 0
+                ? sumCashBoxes(otherPenBoxes).toFixed()
+                : null,
+          amountUsd:
+            openCurrency === 'USD'
+              ? expectedAmount.add(sumCashBoxes(otherUsdBoxes)).toFixed()
+              : otherUsdBoxes.length > 0
+                ? sumCashBoxes(otherUsdBoxes).toFixed()
+                : null,
         };
       } else if (primaryCashBox) {
-        let cashTotalPen = Money.zero();
-        for (const box of cashBoxes) {
-          cashTotalPen = cashTotalPen.add(box.balance);
-        }
         cash = {
           hasCashBox: true,
           status: 'closed',
@@ -342,7 +355,8 @@ export class DashboardService {
           accountName: primaryCashBox.name,
           sessionId: null,
           openedAt: null,
-          amountPen: cashTotalPen.toFixed(),
+          amountPen: penCashBoxes.length > 0 ? sumCashBoxes(penCashBoxes).toFixed() : null,
+          amountUsd: usdCashBoxes.length > 0 ? sumCashBoxes(usdCashBoxes).toFixed() : null,
         };
       } else {
         cash = {
@@ -353,6 +367,7 @@ export class DashboardService {
           sessionId: null,
           openedAt: null,
           amountPen: null,
+          amountUsd: null,
         };
       }
 

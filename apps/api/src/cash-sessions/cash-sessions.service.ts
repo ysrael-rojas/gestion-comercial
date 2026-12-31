@@ -169,7 +169,6 @@ export class CashSessionsService {
             ];
           case 'status':
             return [dirFn(cashSessions.status), desc(cashSessions.openedAt), desc(cashSessions.id)];
-          case 'openedAt':
           default:
             return [dirFn(cashSessions.openedAt), dirFn(cashSessions.id)];
         }

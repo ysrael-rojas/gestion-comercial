@@ -32,7 +32,6 @@ import {
   type OrganizationTx,
   type PaymentAllocationRow,
   type PaymentObligationRow,
-  type PaymentRow,
   type PurchaseRow,
   paymentAllocations,
   paymentMethodConfigs,
@@ -309,7 +308,6 @@ export class PurchasesService {
             return [dirFn(purchases.total), desc(purchases.issueDate), desc(purchases.id)];
           case 'status':
             return [dirFn(purchases.status), desc(purchases.issueDate), desc(purchases.id)];
-          case 'issueDate':
           default:
             return [dirFn(purchases.issueDate), dirFn(purchases.id)];
         }
@@ -426,7 +424,16 @@ export class PurchasesService {
     });
   }
 
-  async create(tenant: TenantContext, body: CreatePurchaseBody): Promise<CreatePurchaseResponse> {
+  async create(
+    tenant: TenantContext,
+    body: CreatePurchaseBody,
+    rawIdempotencyKey?: string,
+  ): Promise<CreatePurchaseResponse> {
+    const idempotencyKey = rawIdempotencyKey?.trim() || null;
+    if (idempotencyKey && idempotencyKey.length > 128) {
+      throw new BadRequestException('La clave Idempotency-Key no puede exceder 128 caracteres.');
+    }
+
     const today = businessDate();
     const normalizedSeries = normalizeSeriesCode(body.series);
 
@@ -435,6 +442,20 @@ export class PurchasesService {
         await tx.execute(
           sql`SELECT pg_advisory_xact_lock(hashtextextended(${tenant.organizationId}, 4004))`,
         );
+
+        if (idempotencyKey) {
+          const replay = await this.findPurchaseReplayByIdempotencyKey(
+            tx,
+            tenant,
+            idempotencyKey,
+            body,
+            normalizedSeries,
+            today,
+          );
+          if (replay) {
+            return replay;
+          }
+        }
 
         const [supplier] = await tx
           .select()
@@ -625,6 +646,7 @@ export class PurchasesService {
             installmentCount: effectiveInstallmentCount,
             isCreditFiscal: body.isCreditFiscal,
             status: 'confirmed',
+            idempotencyKey,
             notes: body.notes ?? null,
             detraccionAmount: '0.00',
             detraccionRate: null,
@@ -1325,7 +1347,7 @@ export class PurchasesService {
       const delta = obDeltaAlloc[i];
       if (!obState) continue;
 
-      if (!delta || !delta.isPositive()) {
+      if (!delta?.isPositive()) {
         if (obState.row.status !== 'settled' && obState.row.dueDate < today) {
           hasOverdueAfter = true;
         }
@@ -1704,6 +1726,84 @@ export class PurchasesService {
     }
 
     return chosen;
+  }
+
+  private async findPurchaseReplayByIdempotencyKey(
+    tx: OrganizationTx,
+    tenant: TenantContext,
+    idempotencyKey: string,
+    body: CreatePurchaseBody,
+    normalizedSeries: string,
+    today: string,
+  ): Promise<CreatePurchaseResponse | null> {
+    const [existing] = await tx
+      .select()
+      .from(purchases)
+      .where(
+        and(
+          eq(purchases.organizationId, tenant.organizationId),
+          eq(purchases.idempotencyKey, idempotencyKey),
+        ),
+      )
+      .limit(1);
+
+    if (!existing) {
+      return null;
+    }
+
+    const derived = deriveSaleAmounts({
+      amount: body.amount,
+      includesIgv: body.includesIgv,
+      igvRate: existing.igvRate,
+    });
+
+    if (
+      existing.supplierId !== body.supplierId ||
+      existing.voucherType !== body.voucherType ||
+      existing.series.trim() !== normalizedSeries ||
+      existing.correlativo !== body.correlativo ||
+      existing.currency.trim() !== body.currency ||
+      existing.total !== derived.total ||
+      existing.paymentCondition !== body.paymentCondition ||
+      existing.isCreditFiscal !== body.isCreditFiscal
+    ) {
+      throw new ConflictException(
+        'Esta clave de idempotencia ya fue usada para registrar otra compra distinta.',
+      );
+    }
+
+    const [supplier] = await tx
+      .select()
+      .from(counterparties)
+      .where(
+        and(
+          eq(counterparties.id, existing.supplierId),
+          eq(counterparties.organizationId, tenant.organizationId),
+        ),
+      )
+      .limit(1);
+
+    if (!supplier) {
+      throw new Error('Supplier missing for idempotent purchase replay');
+    }
+
+    const existingObligations = await tx
+      .select()
+      .from(paymentObligations)
+      .where(
+        and(
+          eq(paymentObligations.organizationId, tenant.organizationId),
+          eq(paymentObligations.purchaseId, existing.id),
+        ),
+      )
+      .orderBy(asc(paymentObligations.dueDate), asc(paymentObligations.id));
+
+    const hasOverdue = existingObligations.some((ob) => ob.dueDate < today);
+    return {
+      purchase: mapPurchaseRow(existing, supplier, tenant.userName, '0.00', hasOverdue),
+      obligations: existingObligations.map((ob) => mapObligationRow(ob, '0.00')),
+      warnings: [],
+    };
   }
 
   private async loadActiveThresholds(

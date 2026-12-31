@@ -400,7 +400,7 @@ describe('Slice 01 integration: Configuración (Mi empresa, Comprobantes, Impues
       thresholds.items.some((t) => t.kind === 'unidentified_boleta' && t.amount === '700.00'),
     ).toBe(true);
 
-    // Version threshold in future closes previous PEN banking_law row
+    // Version threshold in future closes previous PEN banking_law row for Org A only
     const newThresholdRes = await fetch(`${baseUrl}/api/v1/config/legal-thresholds`, {
       method: 'POST',
       headers: {
@@ -416,5 +416,69 @@ describe('Slice 01 integration: Configuración (Mi empresa, Comprobantes, Impues
       }),
     });
     expect(newThresholdRes.status).toBe(201);
+
+    // Org B must remain unaffected by Org A's legal threshold change
+    const thresholdsBRes = await fetch(`${baseUrl}/api/v1/config/legal-thresholds`, {
+      headers: { Authorization: `Bearer ${tokenAdminB}` },
+    });
+    expect(thresholdsBRes.status).toBe(200);
+    const thresholdsB = (await thresholdsBRes.json()) as {
+      items: Array<{ kind: string; amount: string; currency: string; isActive: boolean }>;
+    };
+    expect(
+      thresholdsB.items.some(
+        (t) => t.kind === 'banking_law' && t.currency === 'PEN' && t.amount === '2500.00',
+      ),
+    ).toBe(false);
+    expect(
+      thresholdsB.items.some(
+        (t) =>
+          t.kind === 'banking_law' && t.currency === 'PEN' && t.amount === '2000.00' && t.isActive,
+      ),
+    ).toBe(true);
+
+    // Reject unsafe logoUrl schemes (javascript:, data:)
+    for (const unsafeLogo of ['javascript:alert(1)', 'data:text/html,<script>alert(1)</script>']) {
+      const badLogoRes = await fetch(`${baseUrl}/api/v1/config/organization`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${tokenAdminA}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          legalName: 'Bodega El Sol S.A.C.',
+          ruc: '20100070970',
+          taxRegime: 'mype_tributario',
+          logoUrl: unsafeLogo,
+        }),
+      });
+      expect(badLogoRes.status).toBe(400);
+    }
+
+    // Verify Org A tax rate change does not affect Org B
+    const newRateRes = await fetch(`${baseUrl}/api/v1/config/tax-rates`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminA}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        kind: 'igv',
+        rate: '0.1900',
+        validFrom: '2027-01-01',
+        legalReference: 'Simulación IGV Org A 2027',
+      }),
+    });
+    expect(newRateRes.status).toBe(201);
+
+    const ratesBRes = await fetch(`${baseUrl}/api/v1/config/tax-rates`, {
+      headers: { Authorization: `Bearer ${tokenAdminB}` },
+    });
+    expect(ratesBRes.status).toBe(200);
+    const ratesB = (await ratesBRes.json()) as {
+      items: Array<{ rate: string; isActive: boolean }>;
+    };
+    expect(ratesB.items.some((r) => r.rate === '0.1900')).toBe(false);
+    expect(ratesB.items.some((r) => r.rate === '0.1800' && r.isActive)).toBe(true);
   });
 });

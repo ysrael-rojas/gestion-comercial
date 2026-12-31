@@ -166,18 +166,26 @@ async function ensureOrganizationAndMembership(
   };
 }
 
-async function ensureNationalTaxRates(
+async function ensureOrganizationTaxRates(
   db: ReturnType<typeof createDb>['db'],
+  organizationId: string,
   createdBy: string,
 ): Promise<void> {
   const existing = await db
     .select({ id: schema.taxRates.id })
     .from(schema.taxRates)
-    .where(and(eq(schema.taxRates.kind, 'igv'), eq(schema.taxRates.validFrom, '2011-03-01')))
+    .where(
+      and(
+        eq(schema.taxRates.organizationId, organizationId),
+        eq(schema.taxRates.kind, 'igv'),
+        eq(schema.taxRates.validFrom, '2011-03-01'),
+      ),
+    )
     .limit(1);
 
   if (!existing[0]) {
     await db.insert(schema.taxRates).values({
+      organizationId,
       kind: 'igv',
       rate: '0.1800',
       validFrom: '2011-03-01',
@@ -188,8 +196,9 @@ async function ensureNationalTaxRates(
   }
 }
 
-async function ensureNationalLegalThresholds(
+async function ensureOrganizationLegalThresholds(
   db: ReturnType<typeof createDb>['db'],
+  organizationId: string,
   createdBy: string,
 ): Promise<void> {
   const defaults: Array<{
@@ -248,6 +257,7 @@ async function ensureNationalLegalThresholds(
       .from(schema.legalThresholds)
       .where(
         and(
+          eq(schema.legalThresholds.organizationId, organizationId),
           eq(schema.legalThresholds.kind, item.kind),
           eq(schema.legalThresholds.currency, item.currency),
           eq(schema.legalThresholds.validFrom, item.validFrom),
@@ -257,6 +267,7 @@ async function ensureNationalLegalThresholds(
 
     if (!existing[0]) {
       await db.insert(schema.legalThresholds).values({
+        organizationId,
         kind: item.kind,
         amount: item.amount,
         currency: item.currency,
@@ -390,8 +401,10 @@ export async function seedDatabase(adminConnectionString: string): Promise<SeedR
       isSetupComplete: false,
     });
 
-    await ensureNationalTaxRates(db, adminA.id);
-    await ensureNationalLegalThresholds(db, adminA.id);
+    await ensureOrganizationTaxRates(db, orgA.id, adminA.id);
+    await ensureOrganizationTaxRates(db, orgB.id, adminB.id);
+    await ensureOrganizationLegalThresholds(db, orgA.id, adminA.id);
+    await ensureOrganizationLegalThresholds(db, orgB.id, adminB.id);
     await ensurePaymentMethodConfigs(db, orgA.id);
     await ensurePaymentMethodConfigs(db, orgB.id);
 

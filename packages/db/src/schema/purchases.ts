@@ -13,6 +13,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
@@ -57,6 +58,7 @@ export const purchases = pgTable(
     installmentCount: integer('installment_count').notNull().default(1),
     isCreditFiscal: boolean('is_credit_fiscal').notNull().default(false),
     status: documentStatusEnum('status').notNull().default('confirmed'),
+    idempotencyKey: text('idempotency_key'),
     notes: text('notes'),
 
     // Reservados para Slice 13
@@ -94,6 +96,9 @@ export const purchases = pgTable(
       table.series,
       table.correlativo,
     ),
+    uniqueIndex('purchases_org_idempotency_key_unique')
+      .on(table.organizationId, table.idempotencyKey)
+      .where(sql`${table.idempotencyKey} IS NOT NULL`),
     index('purchases_org_issue_date_idx').on(table.organizationId, table.issueDate.desc()),
     index('purchases_org_supplier_idx').on(table.organizationId, table.supplierId),
     check(

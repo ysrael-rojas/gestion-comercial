@@ -160,6 +160,7 @@ export {
 } from './sunat/voucher-types.js';
 export {
   convertToPen,
+  convertToPenStrict,
   DEFAULT_IGV_RATE,
   type DerivedSaleAmounts,
   type DeriveSaleAmountsInput,

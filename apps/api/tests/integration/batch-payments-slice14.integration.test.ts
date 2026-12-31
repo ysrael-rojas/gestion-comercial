@@ -209,6 +209,7 @@ describe('Slice 14 integration: Pago multi-comprobante (FIFO y manual), bancariz
       }),
     });
     expect(usdBankRes.status).toBe(201);
+    const usdBank = (await usdBankRes.json()) as { id: string };
 
     const seriesRes = await fetch(`${baseUrl}/api/v1/config/voucher-series`, {
       method: 'POST',
@@ -880,6 +881,48 @@ describe('Slice 14 integration: Pago multi-comprobante (FIFO y manual), bancariz
         tx.select({ id: paymentReceipts.id }).from(paymentReceipts),
       );
       expect(orgBReceipts).toHaveLength(0);
+
+      // Trigger blocks allocating a USD payment to a PEN sale obligation (currency mismatch 23514)
+      const [usdPayment] = await withOrganization(rlsDb, seed.orgA.id, async (tx) =>
+        tx
+          .insert(payments)
+          .values({
+            organizationId: seed.orgA.id,
+            direction: 'in',
+            kind: 'sale',
+            saleId: null,
+            purchaseId: null,
+            counterpartyId: customer1.id,
+            accountId: usdBank.id,
+            method: '003',
+            amount: '10.00',
+            currency: 'USD',
+            exchangeRate: '3.7500',
+            paymentDate: today,
+            status: 'settled',
+            idempotencyKey: 'slice14-cross-currency-trigger-test',
+            createdBy: seed.users.adminA.id,
+          })
+          .returning({ id: payments.id }),
+      );
+      let crossCurrencyError: unknown = null;
+      try {
+        await withOrganization(rlsDb, seed.orgA.id, async (tx) =>
+          tx.insert(paymentAllocations).values({
+            organizationId: seed.orgA.id,
+            paymentId: usdPayment?.id ?? '',
+            obligationId: customer1ObId,
+            allocatedAmount: '10.00',
+          }),
+        );
+      } catch (err) {
+        crossCurrencyError = err;
+      }
+      expect(crossCurrencyError).toBeTruthy();
+      const pgCause = (crossCurrencyError as { cause?: { code?: string; message?: string } })
+        ?.cause;
+      expect(pgCause?.code).toBe('23514');
+      expect(pgCause?.message).toMatch(/currency.*does not match/i);
     } finally {
       await rlsPool.end();
     }

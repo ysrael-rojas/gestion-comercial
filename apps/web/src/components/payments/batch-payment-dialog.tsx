@@ -40,6 +40,7 @@ import {
   type PaymentMethodConfigItem,
   type PaymentReceipt,
 } from '../../lib/api';
+import { queryKeys } from '../../lib/query-keys';
 import { PaymentMethodIcon } from './payment-method-icon';
 
 interface BatchPaymentDialogProps {
@@ -110,15 +111,16 @@ export function BatchPaymentDialog({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState(() => createIdempotencyKey());
   const userTouchedPartsRef = useRef(false);
+  const initializedSelectionRef = useRef<string | null>(null);
 
   const openObligationsQuery = useQuery({
-    queryKey: ['obligations', 'batch-candidates', kind],
+    queryKey: [...queryKeys.obligations, 'batch-candidates', kind],
     queryFn: () => fetchObligations({ kind, openOnly: 'true', limit: 100 }),
     enabled: open,
   });
 
   const methodsQuery = useQuery({
-    queryKey: ['config', 'payment-methods'],
+    queryKey: queryKeys.paymentMethodsConfig,
     queryFn: fetchPaymentMethodsConfig,
     enabled: open,
   });
@@ -197,7 +199,10 @@ export function BatchPaymentDialog({
 
   // Initialize dialog state on open
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      initializedSelectionRef.current = null;
+      return;
+    }
     userTouchedPartsRef.current = false;
     setAllocationMode('fifo');
     setPaymentDate(today);
@@ -229,9 +234,14 @@ export function BatchPaymentDialog({
     }
   }, [open, availableCurrenciesForCounterparty, selectedCurrency]);
 
-  // Sync selected obligations & default manual amounts when counterparty/currency changes
+  // Sync selected obligations & default manual amounts only when selection key changes
+  // (avoids wiping user edits on background TanStack Query refetches).
   useEffect(() => {
-    if (!open) return;
+    if (!open || !selectedCounterpartyId || counterpartyItems.length === 0) return;
+    const selectionKey = `${selectedCounterpartyId}:${selectedCurrency}`;
+    if (initializedSelectionRef.current === selectionKey) return;
+    initializedSelectionRef.current = selectionKey;
+
     const ids = counterpartyItems.map((i) => i.id);
     setSelectedIds(ids);
     const nextManual: Record<string, string> = {};
@@ -251,7 +261,7 @@ export function BatchPaymentDialog({
         referenceNumber: '',
       },
     ]);
-  }, [open, counterpartyItems]);
+  }, [open, selectedCounterpartyId, selectedCurrency, counterpartyItems]);
 
   const selectedItems = useMemo(
     () => counterpartyItems.filter((item) => selectedIds.includes(item.id)),
@@ -594,12 +604,12 @@ export function BatchPaymentDialog({
       onSuccess(res.receipt);
     },
     onError: (err) => {
-      if (err instanceof ApiError) {
-        setSubmitError(err.message);
-      } else if (err instanceof Error) {
+      if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
         setSubmitError(err.message);
       } else {
-        setSubmitError('No pudimos registrar el pago multi-comprobante.');
+        setSubmitError(
+          'El pago no se guardó. Puedes reintentar tranquilo: no se va a cobrar dos veces.',
+        );
       }
     },
   });

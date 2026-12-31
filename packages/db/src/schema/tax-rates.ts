@@ -1,5 +1,16 @@
 import { sql } from 'drizzle-orm';
-import { check, date, numeric, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  check,
+  date,
+  numeric,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { organizations } from './organizations.js';
 
 export const taxKindEnum = pgEnum('tax_kind', ['igv']);
 
@@ -7,6 +18,9 @@ export const taxRates = pgTable(
   'tax_rates',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id),
     kind: taxKindEnum('kind').notNull(),
     rate: numeric('rate', { precision: 5, scale: 4 }).notNull(),
     validFrom: date('valid_from', { mode: 'string' }).notNull(),
@@ -16,6 +30,9 @@ export const taxRates = pgTable(
     createdBy: uuid('created_by').notNull(),
   },
   (table) => [
+    uniqueIndex('tax_rates_org_kind_active_unique')
+      .on(table.organizationId, table.kind)
+      .where(sql`${table.validTo} IS NULL`),
     check(
       'tax_rates_valid_dates_check',
       sql`${table.validTo} IS NULL OR ${table.validTo} >= ${table.validFrom}`,

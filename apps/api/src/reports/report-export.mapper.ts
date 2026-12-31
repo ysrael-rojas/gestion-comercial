@@ -35,25 +35,29 @@ export function mapReportToSpreadsheet(report: ReportDataResponse): SpreadsheetW
               { key: 'fecha', header: 'Fecha', width: 14 },
               { key: 'hora', header: 'Hora Lima', width: 18 },
               { key: 'caja', header: 'Caja', width: 20 },
+              { key: 'moneda', header: 'Moneda', width: 10 },
               { key: 'tipo', header: 'Tipo', width: 12 },
               { key: 'medio', header: 'Medio', width: 18 },
               { key: 'persona', header: 'Registrado por', width: 22 },
               { key: 'detalle', header: 'Detalle', width: 34 },
-              { key: 'monto', header: 'Monto (S/)', width: 16, align: 'right', numFmt: '#,##0.00' },
+              { key: 'monto', header: 'Monto', width: 16, align: 'right', numFmt: '#,##0.00' },
             ],
             rows: report.movements.map((m) => ({
               fecha: m.businessDate,
               hora: formatLimaTimestamp(m.occurredAt),
               caja: m.accountName,
+              moneda: m.currency,
               tipo: m.directionLabel,
               medio: m.methodLabel,
               persona: m.actorName,
               detalle: m.description,
-              monto: toNumber(m.amountPen),
+              monto: toNumber(m.amount),
             })),
             totalsRow: {
-              fecha: 'Totales',
-              detalle: `Entró ${formatMoneyDisplay('PEN', report.totalInPen)} · Salió ${formatMoneyDisplay('PEN', report.totalOutPen)}`,
+              fecha: 'Totales (PEN)',
+              detalle: report.hasUsdActivity
+                ? `PEN: +${formatMoneyDisplay('PEN', report.totalInPen)} / -${formatMoneyDisplay('PEN', report.totalOutPen)} · USD: +${formatMoneyDisplay('USD', report.totalInUsd)} / -${formatMoneyDisplay('USD', report.totalOutUsd)}`
+                : `Entró ${formatMoneyDisplay('PEN', report.totalInPen)} · Salió ${formatMoneyDisplay('PEN', report.totalOutPen)}`,
               monto: toNumber(report.netChangePen),
             },
           },
@@ -660,15 +664,26 @@ export function mapReportToPdf(report: ReportDataResponse): PdfReportSpec {
         periodLabel: period,
         generatedAtLabel,
         summaryItems: [
-          { label: 'Entradas de caja', value: formatMoneyDisplay('PEN', report.totalInPen) },
-          { label: 'Salidas de caja', value: formatMoneyDisplay('PEN', report.totalOutPen) },
+          { label: 'Entradas de caja (PEN)', value: formatMoneyDisplay('PEN', report.totalInPen) },
+          { label: 'Salidas de caja (PEN)', value: formatMoneyDisplay('PEN', report.totalOutPen) },
           {
-            label: 'Saldo en caja al corte',
+            label: 'Saldo en caja al corte (PEN)',
             value:
               report.closingBalancePen !== null
                 ? formatMoneyDisplay('PEN', report.closingBalancePen)
                 : 'Sin registros',
           },
+          ...(report.hasUsdActivity
+            ? [
+                {
+                  label: 'Saldo en caja al corte (USD)',
+                  value:
+                    report.closingBalanceUsd !== null
+                      ? formatMoneyDisplay('USD', report.closingBalanceUsd)
+                      : 'Sin registros',
+                },
+              ]
+            : []),
         ],
         sections: [
           {
@@ -684,10 +699,10 @@ export function mapReportToPdf(report: ReportDataResponse): PdfReportSpec {
             rows: report.sessions.map((s) => [
               s.accountName,
               s.status === 'open' ? 'Abierta' : 'Cerrada',
-              formatMoneyDisplay('PEN', s.openingAmount),
-              formatMoneyDisplay('PEN', s.expectedAmount),
-              s.countedAmount ? formatMoneyDisplay('PEN', s.countedAmount) : '—',
-              s.differenceAmount ? formatMoneyDisplay('PEN', s.differenceAmount) : '—',
+              formatMoneyDisplay(s.currency, s.openingAmount),
+              formatMoneyDisplay(s.currency, s.expectedAmount),
+              s.countedAmount ? formatMoneyDisplay(s.currency, s.countedAmount) : '—',
+              s.differenceAmount ? formatMoneyDisplay(s.currency, s.differenceAmount) : '—',
             ]),
             emptyMessage: 'No hubo sesiones de caja abiertas o cerradas en este periodo.',
           },
@@ -707,7 +722,7 @@ export function mapReportToPdf(report: ReportDataResponse): PdfReportSpec {
               m.methodLabel,
               m.actorName,
               m.description,
-              formatMoneyDisplay('PEN', m.amountPen),
+              formatMoneyDisplay(m.currency, m.amount),
             ]),
             emptyMessage: 'No se registraron movimientos en caja durante este periodo.',
           },

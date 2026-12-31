@@ -74,9 +74,10 @@ export class PurchasesController {
   @CheckAbilities({ action: 'create', subject: 'Purchase' })
   async createPurchase(
     @Tenant() tenant: TenantContext,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
     @Body(new ZodValidationPipe(CreatePurchaseBodySchema)) body: CreatePurchaseBody,
   ): Promise<CreatePurchaseResponse> {
-    return this.purchasesService.create(tenant, body);
+    return this.purchasesService.create(tenant, body, idempotencyKey);
   }
 
   @Get(':id')

@@ -267,7 +267,6 @@ export class SalesService {
             return [dirFn(sales.total), desc(sales.issueDate), desc(sales.id)];
           case 'status':
             return [dirFn(sales.status), desc(sales.issueDate), desc(sales.id)];
-          case 'issueDate':
           default:
             return [dirFn(sales.issueDate), dirFn(sales.id)];
         }
@@ -400,11 +399,20 @@ export class SalesService {
     });
   }
 
-  async create(tenant: TenantContext, body: CreateSaleBody): Promise<CreateSaleResponse> {
+  async create(
+    tenant: TenantContext,
+    body: CreateSaleBody,
+    rawIdempotencyKey?: string,
+  ): Promise<CreateSaleResponse> {
     if (body.origin === 'external' && !tenant.ability.can('create', 'HistoricalSale')) {
       throw new ForbiddenException(
         'Tu perfil no tiene permiso para cargar comprobantes históricos.',
       );
+    }
+
+    const idempotencyKey = rawIdempotencyKey?.trim() || null;
+    if (idempotencyKey && idempotencyKey.length > 128) {
+      throw new BadRequestException('La clave Idempotency-Key no puede exceder 128 caracteres.');
     }
 
     const today = businessDate();
@@ -414,6 +422,19 @@ export class SalesService {
         await tx.execute(
           sql`SELECT pg_advisory_xact_lock(hashtextextended(${tenant.organizationId}, 4004))`,
         );
+
+        if (idempotencyKey) {
+          const replay = await this.findSaleReplayByIdempotencyKey(
+            tx,
+            tenant,
+            idempotencyKey,
+            body,
+            today,
+          );
+          if (replay) {
+            return replay;
+          }
+        }
 
         const [customer] = await tx
           .select()
@@ -426,7 +447,7 @@ export class SalesService {
           )
           .limit(1);
 
-        if (!customer || !customer.isCustomer) {
+        if (!customer?.isCustomer) {
           throw new BadRequestException({
             error: 'Cliente inválido',
             message: 'Selecciona un cliente válido registrado en tu empresa.',
@@ -777,6 +798,7 @@ export class SalesService {
             creditDueDate: effectiveCreditDueDate,
             installmentCount: effectiveInstallmentCount,
             status,
+            idempotencyKey,
             notes: body.notes ?? null,
             origin: body.origin,
             sunatStatus,
@@ -1022,6 +1044,94 @@ export class SalesService {
         paymentStatus: 'voided',
       });
     });
+  }
+
+  private async findSaleReplayByIdempotencyKey(
+    tx: OrganizationTx,
+    tenant: TenantContext,
+    idempotencyKey: string,
+    body: CreateSaleBody,
+    today: string,
+  ): Promise<CreateSaleResponse | null> {
+    const [existing] = await tx
+      .select()
+      .from(sales)
+      .where(
+        and(
+          eq(sales.organizationId, tenant.organizationId),
+          eq(sales.idempotencyKey, idempotencyKey),
+        ),
+      )
+      .limit(1);
+
+    if (!existing) {
+      return null;
+    }
+
+    const derived = deriveSaleAmounts({
+      amount: body.amount,
+      includesIgv: body.includesIgv,
+      igvRate: existing.igvRate,
+    });
+    const seriesMatches =
+      body.origin !== 'external' ||
+      ((body.series ? normalizeSeriesCode(body.series) : null) === existing.series &&
+        (body.correlativo ?? null) === existing.correlativo);
+
+    if (
+      existing.voucherType !== body.voucherType ||
+      existing.counterpartyId !== body.counterpartyId ||
+      existing.currency.trim() !== body.currency ||
+      existing.total !== derived.total ||
+      existing.paymentCondition !== body.paymentCondition ||
+      existing.origin !== body.origin ||
+      !seriesMatches
+    ) {
+      throw new ConflictException(
+        'Esta clave de idempotencia ya fue usada para registrar otra venta distinta.',
+      );
+    }
+
+    const [customer] = existing.counterpartyId
+      ? await tx
+          .select()
+          .from(counterparties)
+          .where(
+            and(
+              eq(counterparties.id, existing.counterpartyId),
+              eq(counterparties.organizationId, tenant.organizationId),
+            ),
+          )
+          .limit(1)
+      : [];
+
+    const existingObligations = await tx
+      .select()
+      .from(paymentObligations)
+      .where(
+        and(
+          eq(paymentObligations.organizationId, tenant.organizationId),
+          eq(paymentObligations.saleId, existing.id),
+        ),
+      )
+      .orderBy(asc(paymentObligations.dueDate), asc(paymentObligations.id));
+
+    const mappedObligations = existingObligations.map((ob) => mapSaleObligationRow(ob, '0.00'));
+    const saleDto = mapSaleRow(existing, customer ?? null, tenant.userName, {
+      paidAmount: '0.00',
+      paymentStatus:
+        existing.status === 'voided'
+          ? 'voided'
+          : mappedObligations.some((ob) => ob.dueDate < today)
+            ? 'overdue'
+            : 'pending',
+    });
+
+    return {
+      ...saleDto,
+      obligations: mappedObligations,
+      warnings: [],
+    };
   }
 
   private async loadActiveThresholds(

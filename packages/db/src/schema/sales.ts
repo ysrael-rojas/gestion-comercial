@@ -64,6 +64,7 @@ export const sales = pgTable(
     creditDueDate: date('credit_due_date', { mode: 'string' }),
     installmentCount: integer('installment_count').notNull().default(1),
     status: documentStatusEnum('status').notNull().default('draft'),
+    idempotencyKey: text('idempotency_key'),
     notes: text('notes'),
 
     origin: documentOriginEnum('origin').notNull().default('this_system'),
@@ -84,6 +85,9 @@ export const sales = pgTable(
     uniqueIndex('sales_org_voucher_number_unique')
       .on(table.organizationId, table.voucherType, table.series, table.correlativo)
       .where(sql`${table.correlativo} IS NOT NULL`),
+    uniqueIndex('sales_org_idempotency_key_unique')
+      .on(table.organizationId, table.idempotencyKey)
+      .where(sql`${table.idempotencyKey} IS NOT NULL`),
     index('sales_org_issue_date_idx').on(table.organizationId, table.issueDate.desc()),
     check(
       'sales_total_consistent',

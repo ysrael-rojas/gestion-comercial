@@ -443,8 +443,17 @@ export async function fetchSale(id: string): Promise<SaleDetail> {
   return unwrap(await getSale({ client, path: { id } }));
 }
 
-export async function createSaleItem(body: CreateSaleData['body']): Promise<CreateSaleResult> {
-  return unwrap(await createSale({ client, body }));
+export async function createSaleItem(
+  body: CreateSaleData['body'],
+  idempotencyKey?: string,
+): Promise<CreateSaleResult> {
+  return unwrap(
+    await createSale({
+      client,
+      headers: idempotencyKey ? { 'idempotency-key': idempotencyKey } : undefined,
+      body,
+    }),
+  );
 }
 
 export async function voidGapSaleItem(body: VoidGapSaleData['body']): Promise<Sale> {
@@ -731,10 +740,12 @@ export async function fetchPurchase(id: string): Promise<PurchaseDetail> {
 
 export async function createPurchaseItem(
   body: CreatePurchaseData['body'],
+  idempotencyKey?: string,
 ): Promise<CreatePurchaseResult> {
   return unwrap(
     await createPurchase({
       client,
+      headers: idempotencyKey ? { 'idempotency-key': idempotencyKey } : undefined,
       body,
     }),
   );

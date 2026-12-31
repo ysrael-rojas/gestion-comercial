@@ -628,6 +628,11 @@ export function buildOpenApiDocument(): Record<string, unknown> {
           summary:
             'Registrar y confirmar una venta (numeración automática atómica o carga histórica)',
           security: secured,
+          requestParams: {
+            header: z.object({
+              'idempotency-key': z.string().min(1).max(128).optional(),
+            }),
+          },
           requestBody: {
             required: true,
             content: {
@@ -1031,6 +1036,11 @@ export function buildOpenApiDocument(): Record<string, unknown> {
           summary:
             'Registrar una compra de proveedor al contado o crédito (validando unicidad por proveedor e IGV)',
           security: secured,
+          requestParams: {
+            header: z.object({
+              'idempotency-key': z.string().min(1).max(128).optional(),
+            }),
+          },
           requestBody: {
             required: true,
             content: {
@@ -1284,10 +1294,10 @@ export function buildOpenApiDocument(): Record<string, unknown> {
               description: 'Archivo PDF o Excel generado',
               content: {
                 'application/pdf': {
-                  schema: z.string(),
+                  schema: { type: 'string', format: 'binary' },
                 },
                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': {
-                  schema: z.string(),
+                  schema: { type: 'string', format: 'binary' },
                 },
               },
             },

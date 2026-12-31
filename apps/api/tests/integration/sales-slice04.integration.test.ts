@@ -297,6 +297,7 @@ describe('Slice 04 integration: Registrar ventas + concurrencia FOR UPDATE + IGV
     const { pool: adminPool, db: adminDb } = createDb(adminUrl);
     try {
       await adminDb.insert(taxRates).values({
+        organizationId: seed.orgA.id,
         kind: 'igv',
         rate: '0.1900',
         validFrom: '2003-08-01',
@@ -942,5 +943,70 @@ describe('Slice 04 integration: Registrar ventas + concurrencia FOR UPDATE + IGV
     } finally {
       await pool.end();
     }
+  });
+
+  it('supports optional Idempotency-Key replay and conflict detection on POST /sales', async () => {
+    const custRes = await fetch(`${baseUrl}/api/v1/counterparties`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminA}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        documentType: '1',
+        documentNumber: '78901234',
+        legalName: 'Cliente Idempotente Venta',
+        isCustomer: true,
+        isSupplier: false,
+      }),
+    });
+    expect(custRes.status).toBe(201);
+    const customer = (await custRes.json()) as { id: string };
+
+    const salePayload = {
+      origin: 'this_system',
+      voucherType: '03',
+      counterpartyId: customer.id,
+      currency: 'PEN',
+      amount: '59.00',
+      includesIgv: true,
+    };
+
+    const firstRes = await fetch(`${baseUrl}/api/v1/sales`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminA}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': 'sale-idem-test-1',
+      },
+      body: JSON.stringify(salePayload),
+    });
+    expect(firstRes.status).toBe(201);
+    const first = (await firstRes.json()) as { id: string; correlativo: number | null };
+
+    const replayRes = await fetch(`${baseUrl}/api/v1/sales`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminA}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': 'sale-idem-test-1',
+      },
+      body: JSON.stringify(salePayload),
+    });
+    expect(replayRes.status).toBe(201);
+    const replay = (await replayRes.json()) as { id: string; correlativo: number | null };
+    expect(replay.id).toBe(first.id);
+    expect(replay.correlativo).toBe(first.correlativo);
+
+    const conflictRes = await fetch(`${baseUrl}/api/v1/sales`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminA}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': 'sale-idem-test-1',
+      },
+      body: JSON.stringify({ ...salePayload, amount: '118.00' }),
+    });
+    expect(conflictRes.status).toBe(409);
   });
 });

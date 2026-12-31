@@ -100,7 +100,6 @@ export class CounterpartiesService {
             ];
           case 'createdAt':
             return [dirFn(counterparties.createdAt), asc(counterparties.id)];
-          case 'legalName':
           default:
             return [dirFn(sql`lower(${counterparties.legalName})`), dirFn(counterparties.id)];
         }

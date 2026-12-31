@@ -40,6 +40,7 @@ import {
   payObligationItem,
   payPurchaseItem,
 } from '../../lib/api';
+import { queryKeys } from '../../lib/query-keys';
 import { PaymentMethodIcon } from './payment-method-icon';
 
 export type RecordPaymentMode =
@@ -128,7 +129,7 @@ export function RecordPaymentDialog({
   const initializedSessionRef = useRef<string | null>(null);
 
   const methodsQuery = useQuery({
-    queryKey: ['payment-methods-config'],
+    queryKey: queryKeys.paymentMethodsConfig,
     queryFn: fetchPaymentMethodsConfig,
     enabled: open,
   });

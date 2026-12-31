@@ -41,6 +41,7 @@ import {
   type PaymentReceipt,
   reversePaymentItem,
 } from '../../lib/api';
+import { queryKeys } from '../../lib/query-keys';
 import { useDebouncedValue } from '../../lib/use-debounced-value';
 import { useUrlTableState } from '../../lib/use-url-table-state';
 import { BatchPaymentDialog } from '../payments/batch-payment-dialog';
@@ -230,13 +231,14 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
           .catch(() => {});
       }
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['obligations'] }),
-        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
-        queryClient.invalidateQueries({ queryKey: ['accounts'] }),
-        queryClient.invalidateQueries({ queryKey: ['ledger'] }),
-        queryClient.invalidateQueries({ queryKey: ['sales'] }),
-        queryClient.invalidateQueries({ queryKey: ['purchases'] }),
-        queryClient.invalidateQueries({ queryKey: ['seller', 'today'] }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.obligations }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.dashboard }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.cashSessions }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.accounts }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.ledger }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.sales }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.purchases }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.sellerToday }),
       ]);
     },
     onError: (err) => {
@@ -880,14 +882,15 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
             setActiveReceipt(receipt);
             setReceiptDialogOpen(true);
             await Promise.all([
-              queryClient.invalidateQueries({ queryKey: ['obligations'] }),
-              queryClient.invalidateQueries({ queryKey: ['payments'] }),
-              queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
-              queryClient.invalidateQueries({ queryKey: ['accounts'] }),
-              queryClient.invalidateQueries({ queryKey: ['ledger'] }),
-              queryClient.invalidateQueries({ queryKey: ['sales'] }),
-              queryClient.invalidateQueries({ queryKey: ['purchases'] }),
-              queryClient.invalidateQueries({ queryKey: ['seller', 'today'] }),
+              queryClient.invalidateQueries({ queryKey: queryKeys.obligations }),
+              queryClient.invalidateQueries({ queryKey: queryKeys.payments }),
+              queryClient.invalidateQueries({ queryKey: queryKeys.dashboard }),
+              queryClient.invalidateQueries({ queryKey: queryKeys.cashSessions }),
+              queryClient.invalidateQueries({ queryKey: queryKeys.accounts }),
+              queryClient.invalidateQueries({ queryKey: queryKeys.ledger }),
+              queryClient.invalidateQueries({ queryKey: queryKeys.sales }),
+              queryClient.invalidateQueries({ queryKey: queryKeys.purchases }),
+              queryClient.invalidateQueries({ queryKey: queryKeys.sellerToday }),
             ]);
           }}
         />
@@ -908,15 +911,15 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
           setActiveReceipt(receipt);
           setReceiptDialogOpen(true);
           await Promise.all([
-            queryClient.invalidateQueries({ queryKey: ['obligations'] }),
-            queryClient.invalidateQueries({ queryKey: ['payments'] }),
-            queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
-            queryClient.invalidateQueries({ queryKey: ['accounts'] }),
-            queryClient.invalidateQueries({ queryKey: ['ledger'] }),
-            queryClient.invalidateQueries({ queryKey: ['sales'] }),
-            queryClient.invalidateQueries({ queryKey: ['purchases'] }),
-            queryClient.invalidateQueries({ queryKey: ['seller', 'today'] }),
-            queryClient.invalidateQueries({ queryKey: ['cash-sessions'] }),
+            queryClient.invalidateQueries({ queryKey: queryKeys.obligations }),
+            queryClient.invalidateQueries({ queryKey: queryKeys.payments }),
+            queryClient.invalidateQueries({ queryKey: queryKeys.dashboard }),
+            queryClient.invalidateQueries({ queryKey: queryKeys.cashSessions }),
+            queryClient.invalidateQueries({ queryKey: queryKeys.accounts }),
+            queryClient.invalidateQueries({ queryKey: queryKeys.ledger }),
+            queryClient.invalidateQueries({ queryKey: queryKeys.sales }),
+            queryClient.invalidateQueries({ queryKey: queryKeys.purchases }),
+            queryClient.invalidateQueries({ queryKey: queryKeys.sellerToday }),
           ]);
         }}
       />

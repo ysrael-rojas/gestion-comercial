@@ -38,6 +38,7 @@ import {
   type MeResponse,
   openCashSessionItem,
 } from '../../lib/api';
+import { queryKeys } from '../../lib/query-keys';
 import { DenominationCounter } from './denomination-counter';
 
 function createIdempotencyKey(prefix: string): string {
@@ -163,9 +164,10 @@ export function CashSessionView({ me }: { me: MeResponse }) {
       setAdjustmentReason('');
       setClosingNote('');
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['cash-sessions'] }),
-        queryClient.invalidateQueries({ queryKey: ['accounts'] }),
-        queryClient.invalidateQueries({ queryKey: ['ledger'] }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.cashSessions }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.dashboard }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.accounts }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.ledger }),
       ]);
     },
     onError: async (error) => {
@@ -173,7 +175,7 @@ export function CashSessionView({ me }: { me: MeResponse }) {
         setOpenFeedback(null);
         setAlreadyOpenNotice(true);
         setOpenKey(createIdempotencyKey('cash-open'));
-        await queryClient.invalidateQueries({ queryKey: ['cash-sessions'] });
+        await queryClient.invalidateQueries({ queryKey: queryKeys.cashSessions });
         return;
       }
       if (error instanceof ApiError && (error.status === 0 || error.status >= 500)) {
@@ -212,9 +214,10 @@ export function CashSessionView({ me }: { me: MeResponse }) {
       setAdjustmentReason('');
       setClosingNote('');
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['cash-sessions'] }),
-        queryClient.invalidateQueries({ queryKey: ['accounts'] }),
-        queryClient.invalidateQueries({ queryKey: ['ledger'] }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.cashSessions }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.dashboard }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.accounts }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.ledger }),
       ]);
     },
     onError: (error) => {

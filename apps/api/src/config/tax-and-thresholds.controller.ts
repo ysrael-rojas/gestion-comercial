@@ -10,6 +10,7 @@ import {
   type TaxRateListResponse,
 } from '@gestion-comercial/contract';
 import { legalThresholds, taxRates, withOrganization } from '@gestion-comercial/db';
+import { Money, parseIgvRate } from '@gestion-comercial/domain';
 import {
   BadRequestException,
   Body,
@@ -36,15 +37,18 @@ export class TaxAndThresholdsController {
 
   @Get('tax-rates')
   @CheckAbilities({ action: 'read', subject: 'TaxRate' })
-  async listTaxRates(): Promise<TaxRateListResponse> {
-    const rows = await this.database.db
-      .select()
-      .from(taxRates)
-      .orderBy(asc(taxRates.kind), desc(taxRates.validFrom));
+  async listTaxRates(@Tenant() tenant: TenantContext): Promise<TaxRateListResponse> {
+    return withOrganization(this.database.db, tenant.organizationId, async (tx) => {
+      const rows = await tx
+        .select()
+        .from(taxRates)
+        .where(eq(taxRates.organizationId, tenant.organizationId))
+        .orderBy(asc(taxRates.kind), desc(taxRates.validFrom));
 
-    return {
-      items: rows.map(mapTaxRate),
-    };
+      return {
+        items: rows.map(mapTaxRate),
+      };
+    });
   }
 
   @Post('tax-rates')
@@ -53,8 +57,10 @@ export class TaxAndThresholdsController {
     @Tenant() tenant: TenantContext,
     @Body(new ZodValidationPipe(CreateTaxRateBodySchema)) body: CreateTaxRateBody,
   ): Promise<TaxRate> {
-    const numericRate = Number.parseFloat(body.rate);
-    if (!Number.isFinite(numericRate) || numericRate < 0 || numericRate >= 1) {
+    let normalizedRate: string;
+    try {
+      normalizedRate = parseIgvRate(body.rate).toFixed(4);
+    } catch {
       throw new BadRequestException('La tasa debe estar entre 0.0000 y 0.9999.');
     }
 
@@ -62,7 +68,13 @@ export class TaxAndThresholdsController {
       const [active] = await tx
         .select()
         .from(taxRates)
-        .where(and(eq(taxRates.kind, body.kind), isNull(taxRates.validTo)))
+        .where(
+          and(
+            eq(taxRates.organizationId, tenant.organizationId),
+            eq(taxRates.kind, body.kind),
+            isNull(taxRates.validTo),
+          ),
+        )
         .orderBy(desc(taxRates.validFrom))
         .limit(1);
 
@@ -76,16 +88,20 @@ export class TaxAndThresholdsController {
         await tx
           .update(taxRates)
           .set({
+            // biome-ignore lint/complexity/useMathMinMax: compares ISO YYYY-MM-DD date strings lexicographically, Math.max would return NaN
             validTo: closeDate < active.validFrom ? active.validFrom : closeDate,
           })
-          .where(eq(taxRates.id, active.id));
+          .where(
+            and(eq(taxRates.id, active.id), eq(taxRates.organizationId, tenant.organizationId)),
+          );
       }
 
       const [created] = await tx
         .insert(taxRates)
         .values({
+          organizationId: tenant.organizationId,
           kind: body.kind,
-          rate: numericRate.toFixed(4),
+          rate: normalizedRate,
           validFrom: body.validFrom,
           validTo: null,
           legalReference: body.legalReference.trim(),
@@ -121,19 +137,22 @@ export class TaxAndThresholdsController {
 
   @Get('legal-thresholds')
   @CheckAbilities({ action: 'read', subject: 'LegalThreshold' })
-  async listLegalThresholds(): Promise<LegalThresholdListResponse> {
-    const rows = await this.database.db
-      .select()
-      .from(legalThresholds)
-      .orderBy(
-        asc(legalThresholds.kind),
-        asc(legalThresholds.currency),
-        desc(legalThresholds.validFrom),
-      );
+  async listLegalThresholds(@Tenant() tenant: TenantContext): Promise<LegalThresholdListResponse> {
+    return withOrganization(this.database.db, tenant.organizationId, async (tx) => {
+      const rows = await tx
+        .select()
+        .from(legalThresholds)
+        .where(eq(legalThresholds.organizationId, tenant.organizationId))
+        .orderBy(
+          asc(legalThresholds.kind),
+          asc(legalThresholds.currency),
+          desc(legalThresholds.validFrom),
+        );
 
-    return {
-      items: rows.map(mapLegalThreshold),
-    };
+      return {
+        items: rows.map(mapLegalThreshold),
+      };
+    });
   }
 
   @Post('legal-thresholds')
@@ -142,7 +161,16 @@ export class TaxAndThresholdsController {
     @Tenant() tenant: TenantContext,
     @Body(new ZodValidationPipe(CreateLegalThresholdBodySchema)) body: CreateLegalThresholdBody,
   ): Promise<LegalThreshold> {
-    const normalizedAmount = Number.parseFloat(body.amount).toFixed(2);
+    let normalizedAmount: string;
+    try {
+      const parsedAmount = Money.fromString(body.amount);
+      if (!parsedAmount.isPositive()) {
+        throw new RangeError('Amount must be positive');
+      }
+      normalizedAmount = parsedAmount.toFixed();
+    } catch {
+      throw new BadRequestException('El monto del umbral legal debe ser mayor a 0.');
+    }
 
     return withOrganization(this.database.db, tenant.organizationId, async (tx) => {
       const [active] = await tx
@@ -150,6 +178,7 @@ export class TaxAndThresholdsController {
         .from(legalThresholds)
         .where(
           and(
+            eq(legalThresholds.organizationId, tenant.organizationId),
             eq(legalThresholds.kind, body.kind),
             eq(legalThresholds.currency, body.currency),
             isNull(legalThresholds.validTo),
@@ -168,14 +197,21 @@ export class TaxAndThresholdsController {
         await tx
           .update(legalThresholds)
           .set({
+            // biome-ignore lint/complexity/useMathMinMax: compares ISO YYYY-MM-DD date strings lexicographically, Math.max would return NaN
             validTo: closeDate < active.validFrom ? active.validFrom : closeDate,
           })
-          .where(eq(legalThresholds.id, active.id));
+          .where(
+            and(
+              eq(legalThresholds.id, active.id),
+              eq(legalThresholds.organizationId, tenant.organizationId),
+            ),
+          );
       }
 
       const [created] = await tx
         .insert(legalThresholds)
         .values({
+          organizationId: tenant.organizationId,
           kind: body.kind,
           amount: normalizedAmount,
           currency: body.currency,

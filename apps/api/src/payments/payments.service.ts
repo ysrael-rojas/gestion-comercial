@@ -33,7 +33,6 @@ import {
   withOrganization,
 } from '@gestion-comercial/db';
 import {
-  type AccountKind,
   businessDate,
   type CounterpartyDocumentType,
   type Currency,
@@ -535,7 +534,7 @@ export class PaymentsService {
         for (let i = 0; i < obStates.length; i += 1) {
           const obState = obStates[i];
           const delta = obDeltaAlloc[i];
-          if (!obState || !delta || !delta.isPositive()) continue;
+          if (!obState || !delta?.isPositive()) continue;
 
           const newObSettled = obState.priorSettled.add(delta);
           const nextStatus = newObSettled.gte(Money.fromString(obState.row.expectedAmount))

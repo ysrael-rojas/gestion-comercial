@@ -10,7 +10,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  type ColumnDef,
   DataTable,
 } from '@gestion-comercial/ui-web';
 import { useQuery } from '@tanstack/react-query';
@@ -113,7 +112,7 @@ function ReportBody({ report }: { report: ReportData }) {
               value={formatMoney('PEN', report.totalOutPen)}
             />
             <SummaryMetricCard
-              label="Saldo en caja al corte"
+              label="Saldo en caja al corte (PEN)"
               value={
                 report.closingBalancePen !== null
                   ? formatMoney('PEN', report.closingBalancePen)
@@ -121,6 +120,27 @@ function ReportBody({ report }: { report: ReportData }) {
               }
             />
           </div>
+          {report.hasUsdActivity ? (
+            <div className="grid gap-4 sm:grid-cols-3">
+              <SummaryMetricCard
+                label="Entradas de caja (USD)"
+                value={formatMoney('USD', report.totalInUsd)}
+                tone="positive"
+              />
+              <SummaryMetricCard
+                label="Salidas de caja (USD)"
+                value={formatMoney('USD', report.totalOutUsd)}
+              />
+              <SummaryMetricCard
+                label="Saldo en caja al corte (USD)"
+                value={
+                  report.closingBalanceUsd !== null
+                    ? formatMoney('USD', report.closingBalanceUsd)
+                    : 'Sin registros'
+                }
+              />
+            </div>
+          ) : null}
 
           {!report.hasData ? (
             <ReportEmptyBanner />
@@ -136,125 +156,125 @@ function ReportBody({ report }: { report: ReportData }) {
                       No hubo sesiones de caja abiertas o cerradas en estas fechas.
                     </p>
                   ) : (
-                    <>
-                      <DataTable
-                        tableId="report-cash-today-sessions"
-                        columns={[
-                          {
-                            id: 'accountName',
-                            accessorKey: 'accountName',
-                            meta: { label: 'Caja', hideable: false, cellClassName: 'font-medium' },
-                            header: 'Caja',
+                    <DataTable
+                      tableId="report-cash-today-sessions"
+                      columns={[
+                        {
+                          id: 'accountName',
+                          accessorKey: 'accountName',
+                          meta: { label: 'Caja', hideable: false, cellClassName: 'font-medium' },
+                          header: 'Caja',
+                        },
+                        {
+                          id: 'status',
+                          accessorKey: 'status',
+                          meta: { label: 'Estado' },
+                          header: 'Estado',
+                          cell: ({ row }) => (
+                            <Badge variant={row.original.status === 'open' ? 'info' : 'neutral'}>
+                              {row.original.status === 'open' ? 'Abierta' : 'Cerrada'}
+                            </Badge>
+                          ),
+                        },
+                        {
+                          id: 'openingAmount',
+                          accessorFn: (row) => parseSortableMoney(row.openingAmount),
+                          meta: {
+                            label: 'Apertura',
+                            align: 'right',
+                            cellClassName: 'font-mono tabular-nums',
                           },
-                          {
-                            id: 'status',
-                            accessorKey: 'status',
-                            meta: { label: 'Estado' },
-                            header: 'Estado',
-                            cell: ({ row }) => (
-                              <Badge variant={row.original.status === 'open' ? 'info' : 'neutral'}>
-                                {row.original.status === 'open' ? 'Abierta' : 'Cerrada'}
-                              </Badge>
-                            ),
+                          header: 'Apertura',
+                          cell: ({ row }) =>
+                            formatMoney(row.original.currency, row.original.openingAmount),
+                        },
+                        {
+                          id: 'expectedAmount',
+                          accessorFn: (row) => parseSortableMoney(row.expectedAmount),
+                          meta: {
+                            label: 'La caja debería tener',
+                            align: 'right',
+                            cellClassName: 'font-mono tabular-nums',
                           },
-                          {
-                            id: 'openingAmount',
-                            accessorFn: (row) => parseSortableMoney(row.openingAmount),
-                            meta: {
-                              label: 'Apertura',
-                              align: 'right',
-                              cellClassName: 'font-mono tabular-nums',
-                            },
-                            header: 'Apertura',
-                            cell: ({ row }) => formatMoney('PEN', row.original.openingAmount),
+                          header: 'La caja debería tener',
+                          cell: ({ row }) =>
+                            formatMoney(row.original.currency, row.original.expectedAmount),
+                        },
+                        {
+                          id: 'countedAmount',
+                          accessorFn: (row) => parseSortableMoney(row.countedAmount),
+                          meta: {
+                            label: 'Conté',
+                            align: 'right',
+                            cellClassName: 'font-mono tabular-nums',
                           },
-                          {
-                            id: 'expectedAmount',
-                            accessorFn: (row) => parseSortableMoney(row.expectedAmount),
-                            meta: {
-                              label: 'La caja debería tener',
-                              align: 'right',
-                              cellClassName: 'font-mono tabular-nums',
-                            },
-                            header: 'La caja debería tener',
-                            cell: ({ row }) => formatMoney('PEN', row.original.expectedAmount),
+                          header: 'Conté',
+                          cell: ({ row }) =>
+                            row.original.countedAmount
+                              ? formatMoney(row.original.currency, row.original.countedAmount)
+                              : '—',
+                        },
+                        {
+                          id: 'differenceAmount',
+                          accessorFn: (row) => parseSortableMoney(row.differenceAmount),
+                          meta: {
+                            label: 'Diferencia',
+                            align: 'right',
+                            cellClassName: 'font-mono tabular-nums',
                           },
-                          {
-                            id: 'countedAmount',
-                            accessorFn: (row) => parseSortableMoney(row.countedAmount),
-                            meta: {
-                              label: 'Conté',
-                              align: 'right',
-                              cellClassName: 'font-mono tabular-nums',
-                            },
-                            header: 'Conté',
-                            cell: ({ row }) =>
-                              row.original.countedAmount
-                                ? formatMoney('PEN', row.original.countedAmount)
-                                : '—',
-                          },
-                          {
-                            id: 'differenceAmount',
-                            accessorFn: (row) => parseSortableMoney(row.differenceAmount),
-                            meta: {
-                              label: 'Diferencia',
-                              align: 'right',
-                              cellClassName: 'font-mono tabular-nums',
-                            },
-                            header: 'Diferencia',
-                            cell: ({ row }) =>
-                              row.original.differenceAmount
-                                ? formatMoney('PEN', row.original.differenceAmount)
-                                : '—',
-                          },
-                        ]}
-                        data={report.sessions}
-                        getRowId={(s) => s.id}
-                        defaultPageSize={10}
-                        emptyTitle="Sin sesiones registradas"
-                        labels={UI_COPY.dataTable}
-                        renderMobileCard={(s) => (
-                          <div className="space-y-2">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-semibold text-foreground">{s.accountName}</span>
-                              <Badge variant={s.status === 'open' ? 'info' : 'neutral'}>
-                                {s.status === 'open' ? 'Abierta' : 'Cerrada'}
-                              </Badge>
-                            </div>
-                            <div className="grid grid-cols-2 gap-2 text-xs">
-                              <div>
-                                <span className="text-muted-foreground">Apertura: </span>
-                                <span className="font-mono font-semibold tabular-nums">
-                                  {formatMoney('PEN', s.openingAmount)}
-                                </span>
-                              </div>
-                              <div>
-                                <span className="text-muted-foreground">Debería tener: </span>
-                                <span className="font-mono font-semibold tabular-nums">
-                                  {formatMoney('PEN', s.expectedAmount)}
-                                </span>
-                              </div>
-                              {s.countedAmount ? (
-                                <div>
-                                  <span className="text-muted-foreground">Conté: </span>
-                                  <span className="font-mono font-semibold tabular-nums">
-                                    {formatMoney('PEN', s.countedAmount)}
-                                  </span>
-                                </div>
-                              ) : null}
-                              {s.differenceAmount ? (
-                                <div>
-                                  <span className="text-muted-foreground">Diferencia: </span>
-                                  <span className="font-mono font-semibold tabular-nums">
-                                    {formatMoney('PEN', s.differenceAmount)}
-                                  </span>
-                                </div>
-                              ) : null}
-                            </div>
+                          header: 'Diferencia',
+                          cell: ({ row }) =>
+                            row.original.differenceAmount
+                              ? formatMoney(row.original.currency, row.original.differenceAmount)
+                              : '—',
+                        },
+                      ]}
+                      data={report.sessions}
+                      getRowId={(s) => s.id}
+                      defaultPageSize={10}
+                      emptyTitle="Sin sesiones registradas"
+                      labels={UI_COPY.dataTable}
+                      renderMobileCard={(s) => (
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-foreground">{s.accountName}</span>
+                            <Badge variant={s.status === 'open' ? 'info' : 'neutral'}>
+                              {s.status === 'open' ? 'Abierta' : 'Cerrada'}
+                            </Badge>
                           </div>
-                        )}
-                      />
-                    </>
+                          <div className="grid grid-cols-2 gap-2 text-xs">
+                            <div>
+                              <span className="text-muted-foreground">Apertura: </span>
+                              <span className="font-mono font-semibold tabular-nums">
+                                {formatMoney(s.currency, s.openingAmount)}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-muted-foreground">Debería tener: </span>
+                              <span className="font-mono font-semibold tabular-nums">
+                                {formatMoney(s.currency, s.expectedAmount)}
+                              </span>
+                            </div>
+                            {s.countedAmount ? (
+                              <div>
+                                <span className="text-muted-foreground">Conté: </span>
+                                <span className="font-mono font-semibold tabular-nums">
+                                  {formatMoney(s.currency, s.countedAmount)}
+                                </span>
+                              </div>
+                            ) : null}
+                            {s.differenceAmount ? (
+                              <div>
+                                <span className="text-muted-foreground">Diferencia: </span>
+                                <span className="font-mono font-semibold tabular-nums">
+                                  {formatMoney(s.currency, s.differenceAmount)}
+                                </span>
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+                      )}
+                    />
                   )}
                 </CardContent>
               </Card>
@@ -269,79 +289,78 @@ function ReportBody({ report }: { report: ReportData }) {
                       Sin movimientos en caja durante este periodo.
                     </p>
                   ) : (
-                    <>
-                      <DataTable
-                        tableId="report-cash-today-movements"
-                        columns={[
-                          {
-                            id: 'businessDate',
-                            accessorKey: 'businessDate',
-                            meta: {
-                              label: 'Fecha',
-                              cellClassName: 'font-mono text-xs tabular-nums',
-                            },
-                            header: 'Fecha',
+                    <DataTable
+                      tableId="report-cash-today-movements"
+                      columns={[
+                        {
+                          id: 'businessDate',
+                          accessorKey: 'businessDate',
+                          meta: {
+                            label: 'Fecha',
+                            cellClassName: 'font-mono text-xs tabular-nums',
                           },
-                          {
-                            id: 'directionLabel',
-                            accessorKey: 'directionLabel',
-                            meta: { label: 'Tipo' },
-                            header: 'Tipo',
+                          header: 'Fecha',
+                        },
+                        {
+                          id: 'directionLabel',
+                          accessorKey: 'directionLabel',
+                          meta: { label: 'Tipo' },
+                          header: 'Tipo',
+                        },
+                        {
+                          id: 'methodLabel',
+                          accessorKey: 'methodLabel',
+                          meta: { label: 'Medio' },
+                          header: 'Medio',
+                        },
+                        {
+                          id: 'actorName',
+                          accessorKey: 'actorName',
+                          meta: { label: 'Registrado por' },
+                          header: 'Registrado por',
+                        },
+                        {
+                          id: 'description',
+                          accessorKey: 'description',
+                          meta: { label: 'Detalle', hideable: false },
+                          header: 'Detalle',
+                        },
+                        {
+                          id: 'amount',
+                          accessorFn: (row) => parseSortableMoney(row.amount),
+                          meta: {
+                            label: 'Monto',
+                            align: 'right',
+                            hideable: false,
+                            cellClassName: 'font-mono font-semibold tabular-nums',
                           },
-                          {
-                            id: 'methodLabel',
-                            accessorKey: 'methodLabel',
-                            meta: { label: 'Medio' },
-                            header: 'Medio',
-                          },
-                          {
-                            id: 'actorName',
-                            accessorKey: 'actorName',
-                            meta: { label: 'Registrado por' },
-                            header: 'Registrado por',
-                          },
-                          {
-                            id: 'description',
-                            accessorKey: 'description',
-                            meta: { label: 'Detalle', hideable: false },
-                            header: 'Detalle',
-                          },
-                          {
-                            id: 'amountPen',
-                            accessorFn: (row) => parseSortableMoney(row.amountPen),
-                            meta: {
-                              label: 'Monto',
-                              align: 'right',
-                              hideable: false,
-                              cellClassName: 'font-mono font-semibold tabular-nums',
-                            },
-                            header: 'Monto',
-                            cell: ({ row }) => formatMoney('PEN', row.original.amountPen),
-                          },
-                        ]}
-                        data={report.movements}
-                        getRowId={(m) => m.id}
-                        defaultPageSize={25}
-                        emptyTitle="Sin movimientos en caja"
-                        labels={UI_COPY.dataTable}
-                        renderMobileCard={(m) => (
-                          <div className="space-y-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-sm font-semibold text-foreground">
-                                {m.description}
-                              </span>
-                              <span className="font-mono text-sm font-bold tabular-nums">
-                                {m.direction === 'out' ? '-' : '+'}
-                                {formatMoney('PEN', m.amountPen)}
-                              </span>
-                            </div>
-                            <p className="text-xs text-muted-foreground">
-                              {m.businessDate} · {m.actorName} · {m.methodLabel}
-                            </p>
+                          header: 'Monto',
+                          cell: ({ row }) =>
+                            formatMoney(row.original.currency, row.original.amount),
+                        },
+                      ]}
+                      data={report.movements}
+                      getRowId={(m) => m.id}
+                      defaultPageSize={25}
+                      emptyTitle="Sin movimientos en caja"
+                      labels={UI_COPY.dataTable}
+                      renderMobileCard={(m) => (
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-semibold text-foreground">
+                              {m.description}
+                            </span>
+                            <span className="font-mono text-sm font-bold tabular-nums">
+                              {m.direction === 'out' ? '-' : '+'}
+                              {formatMoney(m.currency, m.amount)}
+                            </span>
                           </div>
-                        )}
-                      />
-                    </>
+                          <p className="text-xs text-muted-foreground">
+                            {m.businessDate} · {m.actorName} · {m.methodLabel}
+                          </p>
+                        </div>
+                      )}
+                    />
                   )}
                 </CardContent>
               </Card>

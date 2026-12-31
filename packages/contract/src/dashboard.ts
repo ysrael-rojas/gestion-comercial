@@ -13,6 +13,7 @@ export const DashboardCashCardSchema = z.object({
   sessionId: z.string().uuid().nullable(),
   openedAt: z.string().nullable(),
   amountPen: MoneyStringSchema.nullable(),
+  amountUsd: MoneyStringSchema.nullable(),
 });
 
 export const DashboardBankItemSchema = z.object({

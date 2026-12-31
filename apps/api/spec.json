@@ -9654,6 +9654,17 @@
             "bearerAuth": []
           }
         ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -22131,6 +22142,17 @@
             "bearerAuth": []
           }
         ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -26642,6 +26664,17 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "amountUsd": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -26651,7 +26684,8 @@
                         "accountName",
                         "sessionId",
                         "openedAt",
-                        "amountPen"
+                        "amountPen",
+                        "amountUsd"
                       ],
                       "additionalProperties": false
                     },
@@ -30615,6 +30649,32 @@
                             }
                           ]
                         },
+                        "totalInUsd": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "totalOutUsd": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "netChangeUsd": {
+                          "type": "string",
+                          "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                        },
+                        "closingBalanceUsd": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "hasUsdActivity": {
+                          "type": "boolean"
+                        },
                         "sessions": {
                           "type": "array",
                           "items": {
@@ -30627,6 +30687,13 @@
                               },
                               "accountName": {
                                 "type": "string"
+                              },
+                              "currency": {
+                                "type": "string",
+                                "enum": [
+                                  "PEN",
+                                  "USD"
+                                ]
                               },
                               "status": {
                                 "type": "string",
@@ -30693,6 +30760,7 @@
                             "required": [
                               "id",
                               "accountName",
+                              "currency",
                               "status",
                               "openedAt",
                               "openedByName",
@@ -30727,6 +30795,17 @@
                               "accountName": {
                                 "type": "string"
                               },
+                              "currency": {
+                                "type": "string",
+                                "enum": [
+                                  "PEN",
+                                  "USD"
+                                ]
+                              },
+                              "amount": {
+                                "type": "string",
+                                "pattern": "^-?\\d+(\\.\\d{1,2})?$"
+                              },
                               "direction": {
                                 "type": "string",
                                 "enum": [
@@ -30756,6 +30835,8 @@
                               "occurredAt",
                               "businessDate",
                               "accountName",
+                              "currency",
+                              "amount",
                               "direction",
                               "directionLabel",
                               "methodLabel",
@@ -30784,6 +30865,11 @@
                         "totalOutPen",
                         "netChangePen",
                         "closingBalancePen",
+                        "totalInUsd",
+                        "totalOutUsd",
+                        "netChangeUsd",
+                        "closingBalanceUsd",
+                        "hasUsdActivity",
                         "sessions",
                         "movements"
                       ],
@@ -33659,12 +33745,14 @@
             "content": {
               "application/pdf": {
                 "schema": {
-                  "type": "string"
+                  "type": "string",
+                  "format": "binary"
                 }
               },
               "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
                 "schema": {
-                  "type": "string"
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }

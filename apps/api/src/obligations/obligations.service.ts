@@ -36,7 +36,7 @@ import {
   type CounterpartyDocumentType,
   type Currency,
   calculateCashChange,
-  convertToPen,
+  convertToPenStrict,
   distributePartsAcrossAllocations,
   evaluateBankingLaw,
   formatVoucherId,
@@ -101,10 +101,7 @@ function diffIsoDays(olderIso: string, newerIso: string): number {
 }
 
 function toPen(amount: Money, currency: Currency, exchangeRate: string | null): Money {
-  if (currency === 'USD' && exchangeRate) {
-    return convertToPen(amount, exchangeRate);
-  }
-  return amount;
+  return convertToPenStrict(amount, currency, exchangeRate);
 }
 
 function isPgTriggerException(error: unknown): boolean {
@@ -248,7 +245,6 @@ export class ObligationsService {
           case 'status':
             cmp = a.status.localeCompare(b.status);
             break;
-          case 'dueDate':
           default:
             cmp = a.dueDate.localeCompare(b.dueDate);
             break;

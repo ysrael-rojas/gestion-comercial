@@ -19,7 +19,7 @@
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
   --border: #cbd5e1;
-  --input: #94a3b8;
+  --input: #64748b;
   --ring: #1d4ed8;
   --radius: 0.625rem;
 }
@@ -52,9 +52,13 @@
   *,
   *::before,
   *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: accessibility override must win over component animations */
     animation-duration: 0.01ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: accessibility override must win over component animations */
     animation-iteration-count: 1 !important;
+    /* biome-ignore lint/complexity/noImportantStyles: accessibility override must win over component transitions */
     transition-duration: 0.01ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: accessibility override must win over smooth scrolling */
     scroll-behavior: auto !important;
   }
 }

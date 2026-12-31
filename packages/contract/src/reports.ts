@@ -89,6 +89,7 @@ const BaseReportHeaderSchema = z.object({
 export const CashTodaySessionSummarySchema = z.object({
   id: z.string().uuid(),
   accountName: z.string(),
+  currency: CurrencySchema,
   status: z.enum(['open', 'closed']),
   openedAt: z.string(),
   openedByName: z.string(),
@@ -106,6 +107,8 @@ export const CashTodayMovementRowSchema = z.object({
   occurredAt: z.string(),
   businessDate: IsoDateSchema,
   accountName: z.string(),
+  currency: CurrencySchema,
+  amount: MoneyStringSchema,
   direction: LedgerDirectionSchema,
   directionLabel: z.string(),
   methodLabel: z.string(),
@@ -121,6 +124,11 @@ export const CashTodayReportSchema = BaseReportHeaderSchema.extend({
   totalOutPen: MoneyStringSchema,
   netChangePen: MoneyStringSchema,
   closingBalancePen: MoneyStringSchema.nullable(),
+  totalInUsd: MoneyStringSchema,
+  totalOutUsd: MoneyStringSchema,
+  netChangeUsd: MoneyStringSchema,
+  closingBalanceUsd: MoneyStringSchema.nullable(),
+  hasUsdActivity: z.boolean(),
   sessions: z.array(CashTodaySessionSummarySchema),
   movements: z.array(CashTodayMovementRowSchema),
 });

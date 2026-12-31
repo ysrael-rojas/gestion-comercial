@@ -97,6 +97,11 @@ export function NewSaleForm({ me }: { me: MeResponse }) {
   const [creditDueDate, setCreditDueDate] = useState('');
   const [installmentCount, setInstallmentCount] = useState(1);
   const [installmentRows, setInstallmentRows] = useState<InstallmentScheduleItem[]>([]);
+  const [idempotencyKey, setIdempotencyKey] = useState(() =>
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? `sale-${crypto.randomUUID()}`
+      : `sale-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+  );
   const [formError, setFormError] = useState<string | null>(null);
   const [gapMessage, setGapMessage] = useState<string | null>(null);
 
@@ -234,8 +239,14 @@ export function NewSaleForm({ me }: { me: MeResponse }) {
   const gapWarning = numberCheck?.warnings.find((w) => w.code === 'gap');
 
   const createMutation = useMutation({
-    mutationFn: createSaleItem,
+    mutationFn: (body: Parameters<typeof createSaleItem>[0]) =>
+      createSaleItem(body, idempotencyKey),
     onSuccess: (created) => {
+      setIdempotencyKey(
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? `sale-${crypto.randomUUID()}`
+          : `sale-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      );
       queryClient.invalidateQueries({ queryKey: ['sales'] });
       queryClient.invalidateQueries({ queryKey: ['obligations'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });

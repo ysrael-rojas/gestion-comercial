@@ -6,6 +6,7 @@ import {
   MONEY_ROUNDING_HALF_UP,
   Money,
 } from '../src/money.js';
+import { convertToPenStrict } from '../src/tax/igv.js';
 
 describe('Money', () => {
   it('avoids native IEEE-754 float drift for 0.1 + 0.2', () => {
@@ -38,5 +39,26 @@ describe('Money', () => {
 
   it('rejects division by zero', () => {
     expect(() => Money.fromString('10.00').div('0')).toThrow();
+  });
+});
+
+describe('convertToPenStrict', () => {
+  it('returns PEN amount unchanged even without exchange rate', () => {
+    const amount = Money.fromString('125.50');
+    expect(convertToPenStrict(amount, 'PEN', null).toFixed()).toBe('125.50');
+    expect(convertToPenStrict(amount, ' PEN ', undefined).toFixed()).toBe('125.50');
+  });
+
+  it('converts USD to PEN when a valid exchange rate is provided', () => {
+    expect(convertToPenStrict('100.00', 'USD', '3.7500').toFixed()).toBe('375.00');
+  });
+
+  it('throws instead of falling back 1:1 when USD lacks exchange rate', () => {
+    expect(() => convertToPenStrict('100.00', 'USD', null)).toThrow(/tipo de cambio/i);
+    expect(() => convertToPenStrict('100.00', 'USD', '   ')).toThrow(/tipo de cambio/i);
+  });
+
+  it('throws for unsupported currencies', () => {
+    expect(() => convertToPenStrict('100.00', 'EUR', '4.1000')).toThrow(/Moneda no soportada/i);
   });
 });

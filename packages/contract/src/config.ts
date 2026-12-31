@@ -21,6 +21,32 @@ export const IsoDateSchema = z
   .trim()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Ingresa una fecha válida (AAAA-MM-DD).');
 
+function isSafeLogoUrl(value: string): boolean {
+  if (value === '') {
+    return true;
+  }
+  if (value.startsWith('/') && !value.startsWith('//')) {
+    return true;
+  }
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol === 'https:') {
+      return true;
+    }
+    const runtimeEnv = (globalThis as { process?: { env?: { NODE_ENV?: string } } }).process?.env
+      ?.NODE_ENV;
+    return parsed.protocol === 'http:' && runtimeEnv !== 'production';
+  } catch {
+    return false;
+  }
+}
+
+export const SafeLogoUrlSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .refine(isSafeLogoUrl, 'La URL del logo debe usar https:// o ser una ruta relativa segura.');
+
 export const OrganizationConfigResponseSchema = z.object({
   id: z.string().uuid(),
   legalName: z.string(),
@@ -61,7 +87,7 @@ export const UpdateOrganizationConfigBodySchema = z.object({
     .union([z.string().trim().email('Ingresa un correo válido.'), z.literal('')])
     .nullable()
     .optional(),
-  logoUrl: z.string().trim().max(500).nullable().optional(),
+  logoUrl: SafeLogoUrlSchema.nullable().optional(),
   defaultVoucherType: VoucherTypeSchema.optional(),
   reason: z.string().trim().max(300).optional(),
 });

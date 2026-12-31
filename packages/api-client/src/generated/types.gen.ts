@@ -2444,6 +2444,9 @@ export type CreateSaleData = {
         sunatStatus?: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
         notes?: string | null;
     };
+    headers?: {
+        'idempotency-key'?: string;
+    };
     path?: never;
     query?: never;
     url: '/api/v1/sales';
@@ -5126,6 +5129,9 @@ export type CreatePurchaseData = {
             amount: string;
         }>;
     };
+    headers?: {
+        'idempotency-key'?: string;
+    };
     path?: never;
     query?: never;
     url: '/api/v1/purchases';
@@ -6011,6 +6017,7 @@ export type GetDashboardTodayResponses = {
             sessionId: string | null;
             openedAt: string | null;
             amountPen: string | null;
+            amountUsd: string | null;
         };
         banks: {
             hasAccounts: boolean;
@@ -6824,9 +6831,15 @@ export type GetReportResponses = {
         totalOutPen: string;
         netChangePen: string;
         closingBalancePen: string | null;
+        totalInUsd: string;
+        totalOutUsd: string;
+        netChangeUsd: string;
+        closingBalanceUsd: string | null;
+        hasUsdActivity: boolean;
         sessions: Array<{
             id: string;
             accountName: string;
+            currency: 'PEN' | 'USD';
             status: 'open' | 'closed';
             openedAt: string;
             openedByName: string;
@@ -6843,6 +6856,8 @@ export type GetReportResponses = {
             occurredAt: string;
             businessDate: string;
             accountName: string;
+            currency: 'PEN' | 'USD';
+            amount: string;
             direction: 'in' | 'out';
             directionLabel: string;
             methodLabel: string;

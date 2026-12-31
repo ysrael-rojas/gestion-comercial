@@ -755,6 +755,7 @@ describe('Slice 07 integration: Compras + series libres por proveedor + duplicad
     const { pool: adminPool, db: adminDb } = createDb(adminUrl);
     try {
       await adminDb.insert(taxRates).values({
+        organizationId: seed.orgA.id,
         kind: 'igv',
         rate: '0.1000',
         validFrom: '2010-01-01',
@@ -791,5 +792,51 @@ describe('Slice 07 integration: Compras + series libres por proveedor + duplicad
     expect(histJson.purchase.subtotal).toBe('100.00');
     expect(histJson.purchase.igvAmount).toBe('10.00');
     expect(histJson.purchase.total).toBe('110.00');
+
+    // Optional Idempotency-Key replay and 409 conflict detection on POST /purchases
+    const idemPurchasePayload = {
+      supplierId: supplierA.id,
+      voucherType: '01',
+      series: 'F099',
+      correlativo: 77,
+      amount: '118.00',
+      includesIgv: true,
+      isCreditFiscal: true,
+    };
+    const purFirstRes = await fetch(`${baseUrl}/api/v1/purchases`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminA}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': 'purchase-idem-test-1',
+      },
+      body: JSON.stringify(idemPurchasePayload),
+    });
+    expect(purFirstRes.status).toBe(201);
+    const purFirst = (await purFirstRes.json()) as { purchase: { id: string } };
+
+    const purReplayRes = await fetch(`${baseUrl}/api/v1/purchases`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminA}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': 'purchase-idem-test-1',
+      },
+      body: JSON.stringify(idemPurchasePayload),
+    });
+    expect(purReplayRes.status).toBe(201);
+    const purReplay = (await purReplayRes.json()) as { purchase: { id: string } };
+    expect(purReplay.purchase.id).toBe(purFirst.purchase.id);
+
+    const purConflictRes = await fetch(`${baseUrl}/api/v1/purchases`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminA}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': 'purchase-idem-test-1',
+      },
+      body: JSON.stringify({ ...idemPurchasePayload, amount: '236.00' }),
+    });
+    expect(purConflictRes.status).toBe(409);
   });
 });

@@ -573,4 +573,46 @@ describe('Slice 08 integration: Resumen del día (5 tarjetas, null vs 0.00, feed
     const isolatedFeed = (await isolatedFeedRes.json()) as { items: unknown[] };
     expect(isolatedFeed.items).toHaveLength(0);
   });
+
+  it('separates PEN and USD cash boxes in dashboard summary without mixing currencies', async () => {
+    const usdBoxRes = await fetch(`${baseUrl}/api/v1/accounts`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminB}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        name: 'Caja Chica USD',
+        kind: 'cash_box',
+        currency: 'USD',
+        openingBalance: '150.00',
+      }),
+    });
+    expect(usdBoxRes.status).toBe(201);
+
+    const penBoxRes = await fetch(`${baseUrl}/api/v1/accounts`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminB}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        name: 'Caja Chica PEN',
+        kind: 'cash_box',
+        currency: 'PEN',
+        openingBalance: '400.00',
+      }),
+    });
+    expect(penBoxRes.status).toBe(201);
+
+    const summaryRes = await fetch(`${baseUrl}/api/v1/dashboard/today`, {
+      headers: { Authorization: `Bearer ${tokenAdminB}` },
+    });
+    expect(summaryRes.status).toBe(200);
+    const summary = (await summaryRes.json()) as {
+      cash: { amountPen: string | null; amountUsd: string | null };
+    };
+    expect(summary.cash.amountPen).toBe('400.00');
+    expect(summary.cash.amountUsd).toBe('150.00');
+  });
 });
