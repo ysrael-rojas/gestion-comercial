@@ -141,6 +141,27 @@
       "when": 1797373059082,
       "tag": "0019_slice14_batch_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798675200000,
+      "tag": "0020_oleada1_hardening_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798678800000,
+      "tag": "0021_oleada2a_indexes_checks_append_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798761600000,
+      "tag": "0022_composite_tenant_fks",
+      "breakpoints": true
     }
   ]
 }

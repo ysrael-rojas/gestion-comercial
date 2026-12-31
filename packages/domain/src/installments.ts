@@ -1,9 +1,9 @@
 import { Decimal } from 'decimal.js';
+import { addDaysIsoDate, parseValidIsoDateUtc } from './date-utils.js';
 import { Money } from './money.js';
 
 export const MIN_INSTALLMENT_COUNT = 1;
 export const MAX_INSTALLMENT_COUNT = 60;
-const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 export interface InstallmentScheduleItem {
   installmentNumber: number;
@@ -29,27 +29,14 @@ function parseMoney(value: Money | string): Money {
   return typeof value === 'string' ? Money.fromString(value) : value;
 }
 
-function parseUtcIsoDateMs(isoDate: string): number {
-  if (!ISO_DATE_REGEX.test(isoDate)) {
-    throw new RangeError(`Fecha inválida (se esperaba YYYY-MM-DD): "${isoDate}"`);
-  }
-  const [yearPart, monthPart, dayPart] = isoDate.split('-').map((segment) => Number(segment));
-  return Date.UTC(yearPart ?? 2026, (monthPart ?? 1) - 1, dayPart ?? 1);
-}
-
 function diffUtcDays(startIso: string, endIso: string): number {
-  const startMs = parseUtcIsoDateMs(startIso);
-  const endMs = parseUtcIsoDateMs(endIso);
+  const startMs = parseValidIsoDateUtc(startIso);
+  const endMs = parseValidIsoDateUtc(endIso);
   return Math.round((endMs - startMs) / 86_400_000);
 }
 
 function addDaysUtcIso(isoDate: string, days: number): string {
-  if (!ISO_DATE_REGEX.test(isoDate)) {
-    throw new RangeError(`Fecha inválida (se esperaba YYYY-MM-DD): "${isoDate}"`);
-  }
-  const [yearPart, monthPart, dayPart] = isoDate.split('-').map((segment) => Number(segment));
-  const date = new Date(Date.UTC(yearPart ?? 2026, (monthPart ?? 1) - 1, (dayPart ?? 1) + days));
-  return date.toISOString().slice(0, 10);
+  return addDaysIsoDate(isoDate, days);
 }
 
 /**
@@ -164,7 +151,12 @@ export function assertInstallmentsSumEqualsTotal(
 
   for (let i = 0; i < installments.length; i += 1) {
     const item = installments[i];
-    if (!item || !ISO_DATE_REGEX.test(item.dueDate)) {
+    if (!item) {
+      throw new RangeError(`La cuota #${i + 1} tiene una fecha de vencimiento inválida.`);
+    }
+    try {
+      parseValidIsoDateUtc(item.dueDate);
+    } catch {
       throw new RangeError(`La cuota #${i + 1} tiene una fecha de vencimiento inválida.`);
     }
     const itemMoney = Money.fromString(item.amount);

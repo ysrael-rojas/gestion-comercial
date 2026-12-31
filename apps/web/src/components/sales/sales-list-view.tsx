@@ -27,23 +27,12 @@ import { ArrowRight, Plus, ReceiptText, Search, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fetchSales, type MeResponse, type Sale } from '../../lib/api';
+import { formatMoney as formatMoneyDisplay } from '../../lib/format';
 import { useDebouncedValue } from '../../lib/use-debounced-value';
 import { useUrlTableState } from '../../lib/use-url-table-state';
 
 const SALE_SORT_KEYS = ['issueDate', 'voucherNumber', 'counterparty', 'total', 'status'] as const;
 type SaleSortKey = (typeof SALE_SORT_KEYS)[number];
-
-function formatMoneyDisplay(amount: string, currency: 'PEN' | 'USD'): string {
-  const prefix = currency === 'USD' ? 'US$' : 'S/';
-  const parsed = Number.parseFloat(amount);
-  if (!Number.isFinite(parsed)) {
-    return `${prefix} ${amount}`;
-  }
-  return `${prefix} ${parsed.toLocaleString('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
 
 function statusBadgeVariant(status: Sale['status']): 'success' | 'destructive' | 'neutral' {
   if (status === 'confirmed') return 'success';

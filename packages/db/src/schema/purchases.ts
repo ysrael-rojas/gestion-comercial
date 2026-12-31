@@ -5,6 +5,7 @@ import {
   char,
   check,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -13,6 +14,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
@@ -33,9 +35,7 @@ export const purchases = pgTable(
       .notNull()
       .references(() => organizations.id),
     internalNumber: bigint('internal_number', { mode: 'number' }).notNull(),
-    supplierId: uuid('supplier_id')
-      .notNull()
-      .references(() => counterparties.id),
+    supplierId: uuid('supplier_id').notNull(),
     voucherType: voucherTypeEnum('voucher_type').notNull(),
     series: char('series', { length: 4 }).notNull(),
     correlativo: integer('correlativo').notNull(),
@@ -57,6 +57,7 @@ export const purchases = pgTable(
     installmentCount: integer('installment_count').notNull().default(1),
     isCreditFiscal: boolean('is_credit_fiscal').notNull().default(false),
     status: documentStatusEnum('status').notNull().default('confirmed'),
+    idempotencyKey: text('idempotency_key'),
     notes: text('notes'),
 
     // Reservados para Slice 13
@@ -86,6 +87,12 @@ export const purchases = pgTable(
     updatedBy: uuid('updated_by'),
   },
   (table) => [
+    unique('purchases_org_id_unique').on(table.organizationId, table.id),
+    foreignKey({
+      columns: [table.organizationId, table.supplierId],
+      foreignColumns: [counterparties.organizationId, counterparties.id],
+      name: 'purchases_org_supplier_fk',
+    }),
     unique('purchases_org_internal_number_unique').on(table.organizationId, table.internalNumber),
     unique('purchases_org_supplier_voucher_unique').on(
       table.organizationId,
@@ -94,8 +101,20 @@ export const purchases = pgTable(
       table.series,
       table.correlativo,
     ),
+    uniqueIndex('purchases_org_idempotency_key_unique')
+      .on(table.organizationId, table.idempotencyKey)
+      .where(sql`${table.idempotencyKey} IS NOT NULL`),
     index('purchases_org_issue_date_idx').on(table.organizationId, table.issueDate.desc()),
     index('purchases_org_supplier_idx').on(table.organizationId, table.supplierId),
+    index('purchases_org_status_issue_date_idx').on(
+      table.organizationId,
+      table.status,
+      table.issueDate.desc(),
+    ),
+    check(
+      'purchases_discount_rates_check',
+      sql`${table.discountAmount} <= ${table.subtotal} AND ${table.igvRate} >= 0 AND ${table.igvRate} < 1 AND (${table.detraccionRate} IS NULL OR (${table.detraccionRate} >= 0 AND ${table.detraccionRate} < 1)) AND ${table.detraccionAmount} <= ${table.total}`,
+    ),
     check(
       'purchases_total_consistent',
       sql`${table.subtotal} - ${table.discountAmount} + ${table.igvAmount} + ${table.otherTaxesAmount} = ${table.total}`,

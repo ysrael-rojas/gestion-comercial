@@ -90,6 +90,7 @@ export {
   OrganizationConfigResponseSchema,
   type RevertAuditLogBody,
   RevertAuditLogBodySchema,
+  SafeLogoUrlSchema,
   TaxKindSchema,
   type TaxRate,
   type TaxRateListResponse,
@@ -149,7 +150,14 @@ export {
   type ListDashboardMovementsResponse,
   ListDashboardMovementsResponseSchema,
 } from './dashboard.js';
-export { type HealthResponse, HealthResponseSchema } from './health.js';
+export {
+  type HealthLiveResponse,
+  HealthLiveResponseSchema,
+  type HealthReadyResponse,
+  HealthReadyResponseSchema,
+  type HealthResponse,
+  HealthResponseSchema,
+} from './health.js';
 export { AppRoleSchema, type MeResponse, MeResponseSchema } from './me.js';
 export {
   type BatchAllocationMode,
@@ -306,6 +314,7 @@ export {
   IgvMonthlyReportSchema,
   type IncomeStatementReport,
   IncomeStatementReportSchema,
+  MAX_CUSTOM_REPORT_RANGE_DAYS,
   type PayablesAgingReport,
   PayablesAgingReportSchema,
   type PurchasesPeriodReport,

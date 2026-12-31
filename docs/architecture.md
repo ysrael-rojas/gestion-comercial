@@ -127,7 +127,7 @@ El vendedor cobra desde el dispositivo que tenga a mano: celular, tablet o la PC
 | Tablet del mostrador, pantalla al sol     | Contraste 4.5:1 en texto normal y 3:1 en controles. Nada comunicado solo por color. Los metadatos chicos y pálidos —justo donde iría la hora del movimiento— son lo primero que se pierde al sol |
 | Ancho variable                            | Ninguna tabla de movimientos se corta ni oculta columnas necesarias para decidir. En celular, la fila se apila; el importe y el estado siempre visibles                                          |
 
-Y una consecuencia de alcance que hay que decidir conscientemente: **un navegador no da offline confiable.** Una PWA puede encolar operaciones con un service worker, pero el funcionamiento real sin señal —cobrar en la calle, con el local sin internet— es territorio de la app nativa de la Slice 12. Mientras tanto, el comportamiento correcto es el que ya está en la tabla de estados: decir la verdad sobre qué se guardó y qué no, y garantizar con la clave de idempotencia que reintentar no duplique el cobro.
+Y una consecuencia de alcance que hay que decidir conscientemente: **un navegador no da offline confiable.** Una PWA puede encolar operaciones con un service worker, pero el funcionamiento real sin señal —cobrar en la calle, con el local sin internet— es territorio de la app nativa de la Slice 15. Mientras tanto, el comportamiento correcto es el que ya está en la tabla de estados: decir la verdad sobre qué se guardó y qué no, y garantizar con la clave de idempotencia que reintentar no duplique el cobro.
 
 ### Glosario: lo que dice el código vs. lo que ve el usuario
 
@@ -158,7 +158,7 @@ Tabla obligatoria. Los términos de la derecha son los únicos permitidos en la 
 | `total`                                     | **Total**                                           |
 | `is_credit_fiscal`                          | Solo en compras, desde la Slice 7                   |
 | `sunat_status`                              | Visible solo al cargar históricos, desde la Slice 4 |
-| `cpe_hash`, `cdr_url`, `xml_url`            | Invisibles hasta la Slice 13                        |
+| `cpe_hash`, `cdr_url`, `xml_url`            | Invisibles hasta la Slice 16                        |
 | `idempotency_key`                           | Invisible, siempre                                  |
 | `internal_number`                           | Invisible, siempre                                  |
 
@@ -181,7 +181,7 @@ subtotal       = valor_de_venta
 Y guarda los tres, con el `CHECK` de consistencia intacto. La base nunca pierde rigor; el usuario nunca hace aritmética tributaria.
 
 - Casilla **«¿Incluye IGV?»** marcada por defecto. Desmarcarla significa que el total ingresado ya es el valor de venta.
-- Enlace discreto **`Ver desglose`** que despliega los tres valores en solo lectura. El vendedor nunca lo abre; el contador lo va a agradecer en Slice 13.
+- Enlace discreto **`Ver desglose`** que despliega los tres valores en solo lectura. El vendedor nunca lo abre; el contador lo va a agradecer en Slice 16.
 - En operaciones en USD se pide el total en dólares y el tipo de cambio, y se muestra el equivalente en soles en vivo, porque el negocio piensa en soles.
 
 ### Prevención en vez de mensajes de error
@@ -430,7 +430,7 @@ Paso 5  Quién entra       → crear el usuario del vendedor con su perfil
 ✓ Listo. [ Ir a cobrar ]
 ```
 
-El Paso 3 es el que evita el problema más caro del traspaso. Si la empresa viene de otro sistema, la respuesta es «vienen numerados» y el modo queda en `manual`; si arranca de cero, es «los numero yo» y queda en `auto` desde el 1. Preguntarlo explícitamente cuesta una pantalla y evita que alguien descubra en Slice 13 que su numeración choca con la del sistema anterior.
+El Paso 3 es el que evita el problema más caro del traspaso. Si la empresa viene de otro sistema, la respuesta es «vienen numerados» y el modo queda en `manual`; si arranca de cero, es «los numero yo» y queda en `auto` desde el 1. Preguntarlo explícitamente cuesta una pantalla y evita que alguien descubra en Slice 16 que su numeración choca con la del sistema anterior.
 
 Mientras `organizations.is_setup_complete` sea `false`, la aplicación muestra el asistente en vez del panel. Cada paso es editable después desde su página correspondiente, así que el asistente no crea un camino paralelo de datos.
 
@@ -444,7 +444,7 @@ El plan anterior era por capas horizontales (dominio → base → API → contra
 
 Ahora la unidad de entrega es la **slice vertical**: una capacidad que el usuario puede ver y usar, atravesando todas las capas de una vez. Cada slice termina con una demo ejecutable, tests verdes y un commit propio. Ninguna slice es «solo la base de datos» ni «solo el backend».
 
-> **Modalidad acordada:** ejecución **100% local con calidad _production-ready_** en cada slice (pruebas unitarias, integración con Postgres real en Testcontainers, E2E móvil/escritorio en Playwright, lint, typecheck, `turbo build` y build Docker de producción local). Al completar las Slices 0–11 (Fase Web), se ejecuta la etapa de salida a producción en servidor real antes de iniciar la App Móvil (Slice 12).
+> **Modalidad acordada:** ejecución **100% local con calidad _production-ready_** en cada slice (pruebas unitarias, integración con Postgres real en Testcontainers, E2E móvil/escritorio en Playwright, lint, typecheck, `turbo build` y build Docker de producción local). Al completar las Slices 0–11 (Fase Web), se ejecuta la etapa de salida a producción en servidor real antes de iniciar la App Móvil (Slice 15).
 
 ### Reglas del plan
 
@@ -501,7 +501,7 @@ La consecuencia práctica es que el primer código que existe es código que el 
 
 ### Dos decisiones que siguen vigentes del plan viejo
 
-- **La web es responsive y PWA-first.** Confirmado que el vendedor cobra desde cualquier dispositivo, la Slice 5 tiene que funcionar en el navegador del teléfono, de la tablet y de la PC. La Slice 12 (nativa) agrega lo que un navegador no da: lector de QR de Yape/Plin y de DNI, funcionamiento real sin señal, notificaciones.
+- **La web es responsive y PWA-first.** Confirmado que el vendedor cobra desde cualquier dispositivo, la Slice 5 tiene que funcionar en el navegador del teléfono, de la tablet y de la PC. La Slice 15 (nativa) agrega lo que un navegador no da: lector de QR de Yape/Plin y de DNI, funcionamiento real sin señal, notificaciones.
 - **Una caja, un local.** `cash_sessions` queda como está diseñado y el Resumen del día no agrupa por ubicación. El esquema ya tolera un segundo local sin migración.
 
 ---
@@ -686,7 +686,7 @@ Sobre Postgres: existe `19.0`, pero es un major recién salido. Para datos de pl
 |                    | `@vitest/coverage-v8`        | **5.1.2**       | Misma línea que vitest, siempre                                                             |
 |                    | `@testcontainers/postgresql` | **12.2.2**      | —                                                                                           |
 | E2E web            | `@playwright/test`           | **1.65.1**      | —                                                                                           |
-| E2E móvil          | Maestro                      | _sin verificar_ | No se distribuye por npm. Confirmar la versión estable en sus releases antes de la Slice 12 |
+| E2E móvil          | Maestro                      | _sin verificar_ | No se distribuye por npm. Confirmar la versión estable en sus releases antes de la Slice 15 |
 | Mocks              | `msw`                        | **3.0.8**       | MSW 3                                                                                       |
 | Lint / format      | `@biomejs/biome`             | **2.6.9**       | Opción primaria                                                                             |
 | Alternativa lint   | `eslint`                     | **10.16.0**     | **ESLint 10**, no 9 como decía el plan                                                      |
@@ -754,7 +754,7 @@ Tres paquetes que funcionan pero merecen vigilancia:
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `exceljs@4.4.0`              | Bajo mantenimiento hace años; su tag `beta` es `0.4.8`, o sea que no hay línea de desarrollo activa                                         | Usarlo igual: es estable y hace lo que se necesita. Pero encapsular la generación de Excel detrás de una función propia en `apps/api`, para poder cambiar de librería sin tocar los reportes |
 | `@hey-api/openapi-ts@0.99.0` | Pre-1.0 y a punto de cambiar de major                                                                                                       | Pinear la versión exacta (sin `^`) y tratar cada upgrade como una tarea con verificación del cliente generado                                                                                |
-| `nativewind@4.2.7`           | Su peer dice `tailwindcss >3.3.0`, que Tailwind 4.3.5 satisface formalmente, pero la línea 4 se diseñó para Tailwind 3. Existe `5.0.0-rc.2` | La decisión es en la Slice 12, no ahora. Verificar ahí la combinación real con Expo SDK 58 + Tailwind 4, y evaluar NativeWind 5 si ya salió de RC                                            |
+| `nativewind@4.2.7`           | Su peer dice `tailwindcss >3.3.0`, que Tailwind 4.3.5 satisface formalmente, pero la línea 4 se diseñó para Tailwind 3. Existe `5.0.0-rc.2` | La decisión es en la Slice 15, no ahora. Verificar ahí la combinación real con Expo SDK 58 + Tailwind 4, y evaluar NativeWind 5 si ya salió de RC                                            |
 
 ### Versiones que no hay que usar aunque estén publicadas
 
@@ -770,7 +770,7 @@ Lista explícita, porque un agente de codificación tiende a instalar lo más nu
 | `next`                       | 16.5.0-rc.1 / canary       | —                                                   |
 | `react-native`               | 0.89.0-rc.4                | —                                                   |
 | `expo`                       | 59.0.0-canary              | —                                                   |
-| `nativewind`                 | 5.0.0-rc.2                 | Revisar en la Slice 12                              |
+| `nativewind`                 | 5.0.0-rc.2                 | Revisar en la Slice 15                              |
 | `prettier`                   | 4.0.0-alpha.13             | —                                                   |
 | `date-fns`                   | 5.0.0-alpha.0              | —                                                   |
 | `vitest`                     | 5.2.0-beta.1               | —                                                   |
@@ -792,7 +792,7 @@ gestion-comercial/
 ├── apps/
 │   ├── api/            # NestJS. Único proceso que toca Postgres.
 │   ├── web/            # Next.js 16 App Router. Cliente puro del API.
-│   └── mobile/         # Expo + expo-router. Slice 12.
+│   └── mobile/         # Expo + expo-router. Slice 15.
 ├── packages/
 │   ├── domain/         # TS puro. Cero dependencias de framework.
 │   ├── db/             # Esquema Drizzle + migraciones + seed.
@@ -915,7 +915,7 @@ organizations
 
 `tax_regime` es un enum (`nrus` | `rer` | `mype_tributario` | `general`) aunque hoy esté resuelto en `mype_tributario`: una MYPE que crece cambia de régimen, y eso no debería exigir una migración. El `CHECK` del RUC valida solo la **forma** —prefijo y 11 dígitos—; el dígito verificador mod-11 vive en `packages/domain`, porque un regex no lo expresa. Las dos capas, no una.
 
-`establishment_code` queda reservado en `'0000'` (establecimiento principal). Con un solo local no se usa, pero SUNAT lo exige en el CPE y agregarlo en Slice 13 obligaría a backfill.
+`establishment_code` queda reservado en `'0000'` (establecimiento principal). Con un solo local no se usa, pero SUNAT lo exige en el CPE y agregarlo en Slice 16 obligaría a backfill.
 
 `is_setup_complete` es la que habilita o bloquea la aplicación: mientras sea `false`, el sistema muestra el asistente en vez del panel. Es la pieza que hace que el asistente sea una condición de funcionamiento y no una decoración.
 
@@ -1275,7 +1275,7 @@ Los dos `CHECK` nuevos cierran dos inconsistencias que antes eran posibles:
 - Un comprobante con estado SUNAT distinto de `not_applicable` **tiene** que tener serie y correlativo. No se puede afirmar que SUNAT aceptó un documento sin número.
 - Un comprobante que no está anulado **tiene** que tener contraparte. El nulo queda reservado para los anulados de relleno.
 
-**`origin` es el seguro contra la doble emisión.** En Slice 13, cuando este sistema empiece a enviar CPE a SUNAT, el job de emisión debe filtrar por `origin = 'this_system' AND sunat_status = 'not_applicable'`. Los comprobantes del sistema anterior ya están declarados; volver a mandarlos sería un desastre de cumplimiento. Son dos condiciones redundantes a propósito: cualquiera de las dos sola basta para excluirlos, y las dos juntas hacen que un dato mal cargado no provoque un reenvío.
+**`origin` es el seguro contra la doble emisión.** En Slice 16, cuando este sistema empiece a enviar CPE a SUNAT, el job de emisión debe filtrar por `origin = 'this_system' AND sunat_status = 'not_applicable'`. Los comprobantes del sistema anterior ya están declarados; volver a mandarlos sería un desastre de cumplimiento. Son dos condiciones redundantes a propósito: cualquiera de las dos sola basta para excluirlos, y las dos juntas hacen que un dato mal cargado no provoque un reenvío.
 
 #### Compras (cabecera)
 
@@ -1293,7 +1293,7 @@ purchases
   correlativo           integer not null          -- NOT NULL aquí
   is_credit_fiscal      boolean not null default false
   igv_rate              numeric(5,4) not null default 0.1800   -- snapshot, igual que en sales
-  -- Slice 13
+  -- Slice 16
   detraccion_amount     numeric(16,2) not null default 0
   detraccion_rate       numeric(5,4) null
   detraccion_bank_account text null               -- cuenta Banco de la Nación
@@ -1305,7 +1305,7 @@ purchases
   UNIQUE (organization_id, supplier_id, voucher_type, series, correlativo)
 ```
 
-`is_credit_fiscal` marca si el IGV de esa compra es usable como crédito fiscal. Depende de que sea factura con RUC de un emisor habido; con cabecera sola se declara manualmente y se valida en Slice 13 contra SUNAT.
+`is_credit_fiscal` marca si el IGV de esa compra es usable como crédito fiscal. Depende de que sea factura con RUC de un emisor habido; con cabecera sola se declara manualmente y se valida en Slice 16 contra SUNAT.
 
 **Entrada libre, validación fuerte.** La serie y el correlativo del proveedor no se restringen contra ninguna lista configurada, pero:
 
@@ -1490,9 +1490,9 @@ Confirmado. Es lo que hace que el resto del documento funcione tal como está es
 | IGV                   | 18% (16% IGV + 2% IPM)                                                           | La decisión 13 aplica: se tipea el total y se deriva |
 | Comprobantes          | Boletas y facturas                                                               | Los dos `voucher_type` activos desde el día 1        |
 | Crédito fiscal        | El IGV de las compras sí se usa                                                  | `purchases.is_credit_fiscal` tiene sentido real      |
-| Renta                 | Escalonada: tasa reducida sobre las primeras UIT y la general sobre el excedente | Reporte anual, Slice 13                              |
+| Renta                 | Escalonada: tasa reducida sobre las primeras UIT y la general sobre el excedente | Reporte anual, Slice 16                              |
 | Pago a cuenta mensual | Porcentaje sobre ingresos brutos, si no se supera el tope vigente                | Reporte mensual simple                               |
-| Libros                | Dependen de si los ingresos superan el tope de UIT vigente                       | Se resuelve junto con la Slice 13                    |
+| Libros                | Dependen de si los ingresos superan el tope de UIT vigente                       | Se resuelve junto con la Slice 16                    |
 
 Los topes del RMT se expresan en **UIT**, y la UIT cambia cada año. Por eso van en `legal_thresholds` con su vigencia y su norma, no hardcodeados en el código ni en la vista.
 
@@ -1576,7 +1576,7 @@ Los que una MYPE pide, en orden de probabilidad:
 | Pago a cuenta de Renta               | Ingresos brutos del mes × 1% (RMT, si los ingresos del ejercicio anterior no superan el tope vigente) | Pantalla + PDF   |
 | Estado de resultados simplificado    | Ventas − compras − gastos                                                                             | Pantalla + PDF   |
 
-Los cinco primeros son alcanzables con cabecera sola. El Registro de Ventas (14.1) y el de Compras (8.1) **no**: exigen detalle por ítem y van en la Slice 13.
+Los cinco primeros son alcanzables con cabecera sola. El Registro de Ventas (14.1) y el de Compras (8.1) **no**: exigen detalle por ítem y van en la Slice 16.
 
 Exportación con `@react-pdf/renderer` (PDF generado en el servidor) y `exceljs`. Los reportes pesados se encolan con pg-boss en vez de bloquear el request.
 
@@ -1599,14 +1599,14 @@ Exportación con `@react-pdf/renderer` (PDF generado en el servidor) y `exceljs`
 | Panel con mosaicos decorativos                          | La tarea queda fuera de la pantalla y ningún número responde una pregunta                                        | Una tarjeta entra solo si el administrador puede actuar sobre ese número                                                                      |
 | Vendedor sin poder recuperarse de un error técnico      | Cobros perdidos o duplicados por miedo a reintentar                                                              | Prevención antes del envío + mensajes que digan si reintentar es seguro                                                                       |
 | Mostrar un saldo viejo como actual                      | Decisiones de caja tomadas sobre datos falsos                                                                    | Toda cifra con su hora de corte visible                                                                                                       |
-| Perder un cobro por falta de señal en el navegador      | Venta no registrada, caja descuadrada al cierre                                                                  | La PWA encola lo que puede; la clave de idempotencia garantiza que reintentar no duplica; el offline real llega con la app nativa en Slice 12 |
+| Perder un cobro por falta de señal en el navegador      | Venta no registrada, caja descuadrada al cierre                                                                  | La PWA encola lo que puede; la clave de idempotencia garantiza que reintentar no duplica; el offline real llega con la app nativa en Slice 15 |
 | Diseñar solo para celular o solo para escritorio        | El flujo queda inutilizable en el otro dispositivo, y el vendedor usa cualquiera                                 | Ver la sección «Cualquier dispositivo»: Playwright corre en viewport de celular y de escritorio desde la Slice 0, la primera con interfaz     |
 | Tasa de IGV guardada como valor mutable                 | Cuando la ley cambia, todos los comprobantes históricos recalculan mal y nadie se entera hasta una fiscalización | `tax_rates` con vigencia + `igv_rate` copiado en cada comprobante                                                                             |
 | Correlativo editado a la ligera                         | Hueco o duplicado en la secuencia que consume SUNAT, incorregible                                                | `voucher_series` como única autoridad, motivo obligatorio, auditado y solo Administrador                                                      |
 | Dos usuarios confirmando a la vez                       | Mismo correlativo asignado dos veces                                                                             | `SELECT ... FOR UPDATE` sobre `voucher_series` en la misma transacción, nunca `max() + 1`                                                     |
 | Configuración convertida en cajón de sastre             | El administrador no encuentra nada y deja de usar el módulo                                                      | Seis páginas cerradas; lo que no encaja se discute, no se agrega                                                                              |
 | Cambio de configuración sin rastro                      | El sistema se comporta raro y nadie sabe qué lo causó                                                            | `config_audit_log` append-only + «Cambios recientes» + botón `Deshacer`                                                                       |
-| Reemitir a SUNAT un comprobante ya declarado            | Duplicado ante SUNAT, contingencia tributaria real                                                               | Doble filtro en Slice 13: `origin = 'this_system' AND sunat_status = 'not_applicable'`                                                        |
+| Reemitir a SUNAT un comprobante ya declarado            | Duplicado ante SUNAT, contingencia tributaria real                                                               | Doble filtro en Slice 16: `origin = 'this_system' AND sunat_status = 'not_applicable'`                                                        |
 | `UNIQUE` de compras sin `supplier_id`                   | Rechaza una factura legítima de un segundo proveedor que usa la misma serie y número                             | Unicidad compuesta con el proveedor; el duplicado real se detecta igual                                                                       |
 | Traspaso de numeración mal calculado                    | Los primeros comprobantes nuevos chocan con los ya declarados por el sistema anterior                            | El administrador ingresa el último número usado en Configuración y el sistema muestra el próximo como `last_used_correlativo + 1`             |
 | Aviso de hueco sin salida                               | El administrador acumula avisos que no puede limpiar y termina ignorándolos todos                                | Opción `[Marcar como anulado]` que ocupa el correlativo con un comprobante en cero                                                            |
@@ -1620,21 +1620,21 @@ Con fecha de resolución, no abiertas indefinidamente:
 
 | Decisión                                                                           | Se resuelve en                                         | Qué hace falta para decidirla                                                                                                                                                |
 | ---------------------------------------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Proveedor OSE vs. SOL API para emisión CPE                                         | Slice 13                                               | Volumen mensual de comprobantes y presupuesto                                                                                                                                |
+| Proveedor OSE vs. SOL API para emisión CPE                                         | Slice 16                                               | Volumen mensual de comprobantes y presupuesto                                                                                                                                |
 | Subir de TypeScript 6 a 7                                                          | Cuando `@nestjs/swagger` declare `^7.0.0` en sus peers | Re-verificar con `npm view @nestjs/swagger peerDependencies`. Gana el compilador nativo y su velocidad                                                                       |
 | Subir de Drizzle 0.45 a 1.0                                                        | Cuando 1.0 salga de RC y sea `latest`                  | Revisar el changelog por breaking changes en migraciones antes de tocar una base con datos                                                                                   |
-| NativeWind 4 → 5                                                                   | Slice 12                                               | Que 5.0.0 salga de RC y se verifique contra Expo SDK 58 + Tailwind 4                                                                                                         |
-| Lógica de detracciones, percepciones y retenciones                                 | Slice 13                                               | Estar en RMT no exime: hay que confirmar si los bienes o servicios que se venden están dentro del ámbito de aplicación                                                       |
-| Modelo del detalle de ítems y catálogo de productos                                | Slice 13                                               | Definir si hay inventario o solo descripción libre                                                                                                                           |
-| Libros electrónicos SLE-PLE                                                        | Slice 13                                               | Depende del detalle de ítems                                                                                                                                                 |
+| NativeWind 4 → 5                                                                   | Slice 15                                               | Que 5.0.0 salga de RC y se verifique contra Expo SDK 58 + Tailwind 4                                                                                                         |
+| Lógica de detracciones, percepciones y retenciones                                 | Slice 16                                               | Estar en RMT no exime: hay que confirmar si los bienes o servicios que se venden están dentro del ámbito de aplicación                                                       |
+| Modelo del detalle de ítems y catálogo de productos                                | Slice 16                                               | Definir si hay inventario o solo descripción libre                                                                                                                           |
+| Libros electrónicos SLE-PLE                                                        | Slice 16                                               | Depende del detalle de ítems                                                                                                                                                 |
 | `account_balances` como cache derivada                                             | Cuando el `SUM` del ledger mida lento                  | Medición real, no suposición                                                                                                                                                 |
 | Multi-empresa visible en la UI                                                     | Cuando haya una segunda empresa                        | La base ya está lista; falta la UI                                                                                                                                           |
 | Conciliación bancaria automática                                                   | Después de la Slice 10                                 | Disponibilidad de extractos por banco                                                                                                                                        |
-| App nativa (Slice 12) vs. quedarse con la PWA                                      | Al terminar la Slice 11                                | **Confirmado que el vendedor usa cualquier dispositivo**, así que la decisión depende solo de si necesita lector de QR, offline real o notificaciones. La PWA cubre el resto |
-| Lectura de QR de Yape/Plin y de DNI por cámara                                     | Slice 12                                               | Requiere app nativa; en el navegador no es confiable                                                                                                                         |
+| App nativa (Slice 15) vs. quedarse con la PWA                                      | Al terminar la Slice 11                                | **Confirmado que el vendedor usa cualquier dispositivo**, así que la decisión depende solo de si necesita lector de QR, offline real o notificaciones. La PWA cubre el resto |
+| Lectura de QR de Yape/Plin y de DNI por cámara                                     | Slice 15                                               | Requiere app nativa; en el navegador no es confiable                                                                                                                         |
 | Datos de demostración para la primera carga                                        | Slice 11                                               | Decidir si el administrador aprende con datos de ejemplo etiquetados como tales, o directo con datos reales                                                                  |
 | Impresión de boletas en ticketera térmica                                          | Después de la Slice 5                                  | Marca y modelo del hardware del local                                                                                                                                        |
-| Reportes de Renta anual y libros según tope de UIT                                 | Slice 13                                               | Los topes se expresan en UIT y cambian cada año                                                                                                                              |
+| Reportes de Renta anual y libros según tope de UIT                                 | Slice 16                                               | Los topes se expresan en UIT y cambian cada año                                                                                                                              |
 | ~~Unificar `organizations` con la tabla del plugin `organization` de Better Auth~~ | **Resuelto**                                           | Se mantienen separadas: `organizations.auth_organization_id` referencia 1:1. Mantiene prístina la tabla que genera la CLI                                                    |
 | Segunda caja o segundo local                                                       | Cuando exista                                          | El esquema ya lo soporta; solo el Resumen del día pasa a llevar un selector de caja                                                                                          |
 | Importador CSV o Excel de historial                                                | Si el volumen crece                                    | Confirmado que son decenas y se cargan a mano. Se revisa si aparece una segunda empresa con años de historia                                                                 |
@@ -1651,11 +1651,11 @@ Con fecha de resolución, no abiertas indefinidamente:
 - [ ] Confirmado el umbral vigente de bancarización (Ley 28194 / Ley 31169)
 - [ ] Confirmado el monto vigente bajo el cual una boleta no exige identificar al comprador
 - [ ] Definidos los roles reales de la MYPE y quién aprueba un ajuste de caja
-- [x] Confirmado el **dispositivo principal del vendedor**: cualquiera (celular, tablet o PC). Define toda la web como responsive y PWA-first, y mantiene vigente la Slice 12
+- [x] Confirmado el **dispositivo principal del vendedor**: cualquiera (celular, tablet o PC). Define toda la web como responsive y PWA-first, y mantiene vigente la Slice 15
 - [x] Confirmado cuántas cajas y puntos de venta hay: **una caja, un local**. `cash_sessions` queda como está y el Resumen del día no agrega por ubicación
 - [ ] Recorridos los tres flujos (cobrar, cerrar caja, ver resumen) **en papel con el administrador y el vendedor reales** antes de codificar pantallas
 - [ ] Confirmadas las palabras que ellos ya usan para caja, fiado y cierre — el glosario se ajusta a su habla, no al revés
-- [ ] Confirmado si el vendedor cobra alguna vez **sin señal de internet** — decide si la Slice 12 es necesaria o alcanzaba con la PWA
+- [ ] Confirmado si el vendedor cobra alguna vez **sin señal de internet** — decide si la Slice 15 es necesaria o alcanzaba con la PWA
 - [ ] Confirmado si el local tiene ticketera térmica y qué marca y modelo — decide cómo se imprime la boleta
 - [x] Confirmado el **régimen tributario**: MYPE Tributario. IGV 18%, boletas y facturas, IGV de compras usable como crédito fiscal
 - [x] Confirmado el **setup inicial**: asistente guiado de 5 pasos, armado entre las Slices 1, 2, 5 y 11, no seed manual
@@ -1676,7 +1676,7 @@ Documento en revisión por el usuario. No se escribe código hasta que termine.
 
 **Ya no queda ningún dato que bloquee el arranque.** Las series y el último correlativo los ingresa el administrador en la Slice 1; no son un prerrequisito que haya que conseguir antes de codificar. Del checklist solo sigue pendiente el **valor de la UIT vigente**, que afecta únicamente al reporte de pago a cuenta de Renta (Slice 10) y no bloquea nada anterior.
 
-El siguiente paso concreto es ejecutar las slices en `docs/slices/NN-*.md` en orden vertical secuencial (`00` → `11`) hasta completar la Fase Web y luego pasar a producción antes de la Slice 12 (App Móvil).
+El siguiente paso concreto es ejecutar las slices en `docs/slices/NN-*.md` en orden vertical secuencial (`00` → `11`) hasta completar la Fase Web y luego pasar a producción antes de la Slice 15 (App Móvil).
 
 | Camino                             | Qué produce                                                                                   | Qué hace falta antes                                                                  |
 | ---------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |

@@ -103,8 +103,7 @@ test.describe('Slice 08 E2E: Resumen del día por perfil (Admin, Contador, Vende
     // Seller creates and collects a S/ 50.00 sale via Yape so Resumen de movimientos gets a human actor row
     await page.goto('/ventas/nueva');
     await page.getByLabel('Total', { exact: true }).fill('50.00');
-    await page.getByPlaceholder('Buscar cliente por nombre, RUC o DNI').fill('Sin identificar');
-    await page.getByRole('button', { name: /Sin identificar/i }).click();
+    await page.getByTestId('quick-generic-customer-btn').click();
     await page.getByTestId('sale-submit-button').click();
     await expect(page).toHaveURL(/\/ventas\/[0-9a-f-]+\?created=1$/, { timeout: 15_000 });
     await page.getByRole('button', { name: 'Registrar pago' }).click();

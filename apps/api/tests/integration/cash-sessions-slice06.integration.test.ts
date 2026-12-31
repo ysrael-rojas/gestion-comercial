@@ -1,20 +1,16 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   cashAdjustments,
   cashSessions,
   createDb,
   ledgerEntries,
-  type SeedResult,
-  seedDatabase,
   withOrganization,
 } from '@gestion-comercial/db';
+import { type SeedResult, seedDatabase } from '@gestion-comercial/db/seed';
 import type { INestApplication } from '@nestjs/common';
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { and, eq } from 'drizzle-orm';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createConfiguredApp } from '../../src/app.factory.js';
+import { createIsolatedTestDb, type IsolatedTestDb } from './helpers/shared-pg.js';
 
 async function signInBearer(baseUrl: string, email: string, password: string): Promise<string> {
   const res = await fetch(`${baseUrl}/api/auth/sign-in/email`, {
@@ -58,7 +54,7 @@ async function expectPgError(fn: () => Promise<unknown>, pattern: RegExp) {
 }
 
 describe('Slice 06 integration: Sesiones de caja, conteo PEN, cierre atómico, ajustes CASL, inmutabilidad y RLS', () => {
-  let container: StartedPostgreSqlContainer;
+  let testDb: IsolatedTestDb;
   let adminUrl: string;
   let appUserUrl: string;
   let seed: SeedResult;
@@ -71,28 +67,9 @@ describe('Slice 06 integration: Sesiones de caja, conteo PEN, cierre atómico, a
   let tokenAdminB: string;
 
   beforeAll(async () => {
-    container = await new PostgreSqlContainer('postgres:18')
-      .withDatabase('gestion_comercial')
-      .withUsername('postgres')
-      .withPassword('postgres_test_password')
-      .start();
-
-    adminUrl = container.getConnectionUri();
-    const host = container.getHost();
-    const port = container.getMappedPort(5432);
-    appUserUrl = `postgresql://app_user:app_dev_password@${host}:${port}/gestion_comercial`;
-
-    const initSqlPath = resolve(import.meta.dirname, '../../../../infra/scripts/init-db.sql');
-    const initSql = readFileSync(initSqlPath, 'utf8');
-
-    const { pool: adminPool, db: adminDb } = createDb(adminUrl);
-    try {
-      await adminPool.query(initSql);
-      const migrationsFolder = resolve(import.meta.dirname, '../../../../packages/db/drizzle');
-      await migrate(adminDb, { migrationsFolder });
-    } finally {
-      await adminPool.end();
-    }
+    testDb = await createIsolatedTestDb('cash-sessions-slice06');
+    adminUrl = testDb.adminUrl;
+    appUserUrl = testDb.appUserUrl;
 
     seed = await seedDatabase(adminUrl);
 
@@ -119,7 +96,7 @@ describe('Slice 06 integration: Sesiones de caja, conteo PEN, cierre atómico, a
 
   afterAll(async () => {
     await app?.close();
-    await container?.stop();
+    await testDb?.cleanup();
   });
 
   it('enforces single open session per cash_box, server denomination sum, CASL approvals, atomic ledger writes, triggers and 2-org RLS', async () => {

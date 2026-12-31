@@ -5,8 +5,6 @@ import {
   businessDate,
   calculateCashChange,
   evaluateBankingLaw,
-  getCompatibleAccountKinds,
-  type LegalThresholdRuleInput,
   Money,
   type PaymentMethod,
   previewFifoAllocations,
@@ -22,25 +20,24 @@ import {
   DialogTitle,
   Input,
   Label,
-  Select,
 } from '@gestion-comercial/ui-web';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { Plus, Trash2 } from 'lucide-react';
-import Link from 'next/link';
+import { useMutation } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  type AccountWithBalance,
   ApiError,
   createPaymentItem,
-  fetchAccounts,
-  fetchPaymentMethodsConfig,
   type MeResponse,
-  type PaymentMethodConfigItem,
   type PaymentReceipt,
   payObligationItem,
   payPurchaseItem,
 } from '../../lib/api';
-import { PaymentMethodIcon } from './payment-method-icon';
+import { formatMoney } from '../../lib/format';
+import { createIdempotencyKey } from '../../lib/idempotency';
+import { PaymentPartsEditor } from './payment-parts-editor';
+import {
+  type DraftPaymentPart,
+  usePaymentMethodsAndAccounts,
+} from './use-payment-methods-and-accounts';
 
 export type RecordPaymentMode =
   | 'sale'
@@ -70,33 +67,6 @@ interface RecordPaymentDialogProps {
   onSuccess: (receipt: PaymentReceipt) => void;
 }
 
-interface DraftPart {
-  key: string;
-  method: PaymentMethod;
-  amount: string;
-  accountId: string;
-  referenceNumber: string;
-}
-
-function createKey(prefix: string): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return `${prefix}-${crypto.randomUUID()}`;
-  }
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
-function formatMoneyDisplay(amount: string, currency: 'PEN' | 'USD'): string {
-  const prefix = currency === 'USD' ? 'US$' : 'S/';
-  const parsed = Number.parseFloat(amount);
-  if (!Number.isFinite(parsed)) {
-    return `${prefix} ${amount}`;
-  }
-  return `${prefix} ${parsed.toLocaleString('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
-
 export function RecordPaymentDialog({
   open,
   onOpenChange,
@@ -115,47 +85,40 @@ export function RecordPaymentDialog({
   const obligationsCopy = UI_COPY.obligations;
   const purchasesCopy = UI_COPY.purchases;
   const isOutgoing = mode === 'purchase' || mode === 'obligation_payable';
-  const canReadAccounts = me.role !== 'seller';
   const today = businessDate();
 
   const [paymentDate, setPaymentDate] = useState(today);
-  const [parts, setParts] = useState<DraftPart[]>([]);
+  const [parts, setParts] = useState<DraftPaymentPart[]>([]);
   const [cashTendered, setCashTendered] = useState('');
   const [note, setNote] = useState('');
-  const [idempotencyKey, setIdempotencyKey] = useState(() => createKey('pay'));
+  const [idempotencyKey, setIdempotencyKey] = useState(() => createIdempotencyKey('pay'));
   const [submitError, setSubmitError] = useState<string | null>(null);
   const userTouchedRef = useRef(false);
   const initializedSessionRef = useRef<string | null>(null);
 
-  const methodsQuery = useQuery({
-    queryKey: ['payment-methods-config'],
-    queryFn: fetchPaymentMethodsConfig,
-    enabled: open,
+  const {
+    canReadAccounts,
+    methodsQuery,
+    enabledMethods,
+    compatibleAccountsForMethod,
+    isMethodAvailable,
+  } = usePaymentMethodsAndAccounts({
+    open,
+    currency,
+    isOutgoing,
+    me,
+    requiresBankingMethod: false,
   });
-
-  const accountsQuery = useQuery({
-    queryKey: ['accounts'],
-    queryFn: () => fetchAccounts(),
-    enabled: open && canReadAccounts,
-  });
-
-  const activeCurrencyAccounts = useMemo(() => {
-    const list = accountsQuery.data?.items ?? [];
-    return list.filter((acc) => {
-      if (acc.currency !== currency || !acc.isActive) return false;
-      if (isOutgoing && me.role === 'cashier' && acc.kind !== 'cash_box') return false;
-      return true;
-    });
-  }, [accountsQuery.data?.items, currency, isOutgoing, me.role]);
 
   const bankingCheck = useMemo(() => {
-    const thresholds: LegalThresholdRuleInput[] = [];
-    const bankingPen = methodsQuery.data?.thresholds.bankingLawPen;
-    const bankingUsd = methodsQuery.data?.thresholds.bankingLawUsd;
-    for (const rule of [bankingPen, bankingUsd]) {
+    const thresholds = [];
+    for (const rule of [
+      methodsQuery.data?.thresholds.bankingLawPen,
+      methodsQuery.data?.thresholds.bankingLawUsd,
+    ]) {
       if (rule) {
         thresholds.push({
-          kind: 'banking_law',
+          kind: 'banking_law' as const,
           amount: rule.amount,
           currency: rule.currency,
           validFrom: rule.validFrom,
@@ -179,28 +142,15 @@ export function RecordPaymentDialog({
     issueDate,
   ]);
 
-  const enabledMethods = useMemo(
-    () => (methodsQuery.data?.items ?? []).filter((m) => m.isEnabled && m.method !== '013'),
-    [methodsQuery.data?.items],
+  const effectiveIsMethodAvailable = useMemo(
+    () => (item: (typeof enabledMethods)[number]) => {
+      if (bankingCheck.requiresBankingMethod && !item.isBankingLawCompliant) {
+        return false;
+      }
+      return isMethodAvailable(item);
+    },
+    [bankingCheck.requiresBankingMethod, isMethodAvailable],
   );
-
-  function compatibleAccountsForMethod(method: PaymentMethod): AccountWithBalance[] {
-    const allowed = getCompatibleAccountKinds(method);
-    return activeCurrencyAccounts.filter((acc) => allowed.includes(acc.kind));
-  }
-
-  function isMethodAvailable(item: PaymentMethodConfigItem): boolean {
-    if (bankingCheck.requiresBankingMethod && !item.isBankingLawCompliant) {
-      return false;
-    }
-    if (canReadAccounts) {
-      return compatibleAccountsForMethod(item.method).length > 0;
-    }
-    if (isOutgoing && me.role === 'cashier' && !item.isCash) {
-      return false;
-    }
-    return item.hasCompatibleAccount;
-  }
 
   useEffect(() => {
     if (!open) {
@@ -216,7 +166,7 @@ export function RecordPaymentDialog({
     setPaymentDate(today < issueDate ? issueDate : today);
     setParts([
       {
-        key: createKey('part'),
+        key: createIdempotencyKey('part'),
         method: '008',
         amount: Money.fromString(maxAmount).toFixed(),
         accountId: '',
@@ -225,30 +175,21 @@ export function RecordPaymentDialog({
     ]);
     setCashTendered('');
     setNote('');
-    setIdempotencyKey(createKey('pay'));
+    setIdempotencyKey(createIdempotencyKey('pay'));
     setSubmitError(null);
   }, [open, documentId, maxAmount, issueDate, today]);
 
   useEffect(() => {
     if (!open || userTouchedRef.current || enabledMethods.length === 0) return;
 
-    const getCompat = (method: PaymentMethod) => {
-      const allowed = getCompatibleAccountKinds(method);
-      return activeCurrencyAccounts.filter((acc) => allowed.includes(acc.kind));
-    };
-    const isAvail = (item: PaymentMethodConfigItem) => {
-      if (bankingCheck.requiresBankingMethod && !item.isBankingLawCompliant) return false;
-      if (canReadAccounts) return getCompat(item.method).length > 0;
-      if (isOutgoing && me.role === 'cashier' && !item.isCash) return false;
-      return item.hasCompatibleAccount;
-    };
-
     setParts((prev) => {
       if (prev.length !== 1 || !prev[0]) return prev;
       const current = prev[0];
       const currentMethodItem = enabledMethods.find((m) => m.method === current.method);
-      const currentMethodValid = Boolean(currentMethodItem && isAvail(currentMethodItem));
-      const currentCompat = getCompat(current.method);
+      const currentMethodValid = Boolean(
+        currentMethodItem && effectiveIsMethodAvailable(currentMethodItem),
+      );
+      const currentCompat = compatibleAccountsForMethod(current.method);
       const needsAccount =
         canReadAccounts &&
         (!current.accountId || !currentCompat.some((acc) => acc.id === current.accountId));
@@ -257,11 +198,11 @@ export function RecordPaymentDialog({
 
       const nextMethodItem =
         (currentMethodValid ? currentMethodItem : undefined) ??
-        enabledMethods.find((m) => isAvail(m)) ??
+        enabledMethods.find((m) => effectiveIsMethodAvailable(m)) ??
         enabledMethods[0];
       if (!nextMethodItem) return prev;
 
-      const nextCompat = getCompat(nextMethodItem.method);
+      const nextCompat = compatibleAccountsForMethod(nextMethodItem.method);
       const nextAccountId =
         nextCompat.find((acc) => acc.id === current.accountId)?.id ?? nextCompat[0]?.id ?? '';
 
@@ -274,11 +215,9 @@ export function RecordPaymentDialog({
   }, [
     open,
     enabledMethods,
-    activeCurrencyAccounts,
-    bankingCheck.requiresBankingMethod,
     canReadAccounts,
-    isOutgoing,
-    me.role,
+    compatibleAccountsForMethod,
+    effectiveIsMethodAvailable,
   ]);
 
   const partsSum = useMemo(() => {
@@ -391,13 +330,7 @@ export function RecordPaymentDialog({
     const compat = compatibleAccountsForMethod(nextMethod);
     setParts((prev) =>
       prev.map((row, i) =>
-        i === idx
-          ? {
-              ...row,
-              method: nextMethod,
-              accountId: compat[0]?.id ?? '',
-            }
-          : row,
+        i === idx ? { ...row, method: nextMethod, accountId: compat[0]?.id ?? '' } : row,
       ),
     );
     setSubmitError(null);
@@ -407,12 +340,13 @@ export function RecordPaymentDialog({
     userTouchedRef.current = true;
     const remainingNum = Money.fromString(maxAmount).sub(Money.fromString(partsSum));
     const defaultAmount = remainingNum.isPositive() ? remainingNum.toFixed() : '0.00';
-    const firstValid = enabledMethods.find((m) => isMethodAvailable(m)) ?? enabledMethods[0];
+    const firstValid =
+      enabledMethods.find((m) => effectiveIsMethodAvailable(m)) ?? enabledMethods[0];
     const methodCode: PaymentMethod = firstValid?.method ?? '008';
     setParts((prev) => [
       ...prev,
       {
-        key: createKey('part'),
+        key: createIdempotencyKey('part'),
         method: methodCode,
         amount: defaultAmount,
         accountId: compatibleAccountsForMethod(methodCode)[0]?.id ?? '',
@@ -447,7 +381,7 @@ export function RecordPaymentDialog({
 
     if (total.gt(Money.fromString(maxAmount))) {
       setSubmitError(
-        `El total (${formatMoneyDisplay(total.toFixed(), currency)}) supera el saldo pendiente (${formatMoneyDisplay(maxAmount, currency)}).`,
+        `El total (${formatMoney(total.toFixed(), currency)}) supera el saldo pendiente (${formatMoney(maxAmount, currency)}).`,
       );
       return;
     }
@@ -482,7 +416,7 @@ export function RecordPaymentDialog({
           <DialogDescription>
             {documentLabel} · Pendiente:{' '}
             <strong className="font-mono text-foreground tabular-nums">
-              {formatMoneyDisplay(maxAmount, currency)}
+              {formatMoney(maxAmount, currency)}
             </strong>
           </DialogDescription>
         </DialogHeader>
@@ -518,284 +452,58 @@ export function RecordPaymentDialog({
             />
           </div>
 
-          {parts.length === 1 && parts[0] ? (
-            <div className="space-y-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="part-amount-0">Importe ({currency})</Label>
-                <Input
-                  id="part-amount-0"
-                  data-testid="pay-purchase-amount-input"
-                  inputMode="decimal"
-                  value={parts[0].amount}
-                  onChange={(e) => {
-                    userTouchedRef.current = true;
-                    setParts((prev) =>
-                      prev.map((row, i) => (i === 0 ? { ...row, amount: e.target.value } : row)),
-                    );
-                  }}
-                  className="font-mono text-lg font-bold tabular-nums"
-                  required
-                />
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <Label>
-                    {isOutgoing ? purchasesCopy.paymentMethodLabel : UI_COPY.collect.methodQuestion}
-                  </Label>
-                  {parts.length < 5 ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      data-testid="add-payment-part-btn"
-                      onClick={handleAddPart}
-                    >
-                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{copy.addPartButton}</span>
-                    </Button>
-                  ) : null}
-                </div>
-
-                {enabledMethods.every((m) => !isMethodAvailable(m)) ? (
-                  <Alert tone="warning" className="space-y-2">
-                    <p>{purchasesCopy.noCompatibleAccountHint}</p>
-                    {me.role === 'admin' ? (
-                      <Link
-                        href="/configuracion/cuentas"
-                        className="inline-flex min-h-11 items-center rounded-lg border border-amber-800/40 bg-white px-3 py-1.5 text-sm font-semibold text-amber-950 hover:bg-amber-100"
-                      >
-                        {UI_COPY.collect.goToAccountsButton}
-                      </Link>
-                    ) : null}
-                  </Alert>
-                ) : null}
-
-                <div className="grid grid-cols-2 gap-2">
-                  {enabledMethods.map((item) => {
-                    const available = isMethodAvailable(item);
-                    const selected = parts[0]?.method === item.method;
-                    return (
-                      <button
-                        key={item.method}
-                        type="button"
-                        data-testid={
-                          mode === 'purchase'
-                            ? `pay-purchase-method-${item.method}`
-                            : `detail-collect-method-${item.method}`
-                        }
-                        disabled={!available}
-                        onClick={() => updatePartMethod(0, item.method)}
-                        className={`flex min-h-11 items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm font-semibold transition-colors ${
-                          !available
-                            ? 'cursor-not-allowed border-border bg-muted text-muted-foreground opacity-60'
-                            : selected
-                              ? 'cursor-pointer border-primary bg-primary text-primary-foreground'
-                              : 'cursor-pointer border-border bg-card text-foreground hover:bg-muted'
-                        }`}
-                      >
-                        <PaymentMethodIcon method={item.method} className="h-4 w-4 shrink-0" />
-                        <span className="truncate">{item.effectiveLabel}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {canReadAccounts && compatibleAccountsForMethod(parts[0].method).length > 0 ? (
-                <div className="space-y-1.5">
-                  <Label htmlFor={mode === 'purchase' ? 'pay-purchase-account' : 'part-account-0'}>
-                    {isOutgoing ? purchasesCopy.accountLabel : 'Cuenta destino'}
-                  </Label>
-                  <Select
-                    id={mode === 'purchase' ? 'pay-purchase-account' : 'part-account-0'}
-                    data-testid={mode === 'purchase' ? 'pay-purchase-account' : 'part-account-0'}
-                    value={parts[0].accountId}
-                    onChange={(e) => {
-                      userTouchedRef.current = true;
-                      setParts((prev) =>
-                        prev.map((row, i) =>
-                          i === 0 ? { ...row, accountId: e.target.value } : row,
-                        ),
-                      );
-                    }}
-                  >
-                    {compatibleAccountsForMethod(parts[0].method).map((acc) => (
-                      <option key={acc.id} value={acc.id}>
-                        {acc.name} ({formatMoneyDisplay(acc.balance, currency)})
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-              ) : null}
-
-              {enabledMethods.find((m) => m.method === parts[0]?.method)?.requiresReference ? (
-                <div className="space-y-1.5">
-                  <Label
-                    htmlFor={
-                      mode === 'purchase'
-                        ? 'pay-purchase-ref'
-                        : mode === 'sale'
-                          ? 'detail-collect-ref'
-                          : 'part-ref-0'
-                    }
-                  >
-                    {purchasesCopy.referenceLabel}
-                  </Label>
-                  <Input
-                    id={
-                      mode === 'purchase'
-                        ? 'pay-purchase-ref'
-                        : mode === 'sale'
-                          ? 'detail-collect-ref'
-                          : 'part-ref-0'
-                    }
-                    value={parts[0].referenceNumber}
-                    onChange={(e) =>
-                      setParts((prev) =>
-                        prev.map((row, i) =>
-                          i === 0 ? { ...row, referenceNumber: e.target.value } : row,
-                        ),
-                      )
-                    }
-                    placeholder={purchasesCopy.referencePlaceholder}
-                    required
-                  />
-                </div>
-              ) : null}
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-bold text-foreground">
-                  {obligationsCopy.dialogPartsTitle}
-                </p>
-                {parts.length < 5 ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    data-testid="add-payment-part-btn"
-                    onClick={handleAddPart}
-                  >
-                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{copy.addPartButton}</span>
-                  </Button>
-                ) : null}
-              </div>
-
-              {parts.map((part, idx) => {
-                const availMethods = enabledMethods.filter((m) => isMethodAvailable(m));
-                const cfg = enabledMethods.find((m) => m.method === part.method);
-                const compat = compatibleAccountsForMethod(part.method);
-                return (
-                  <div
-                    key={part.key}
-                    data-testid={`payment-part-row-${idx}`}
-                    className="space-y-2.5 rounded-xl border border-border bg-muted/40 p-3"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-muted-foreground uppercase">
-                        Medio #{idx + 1}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          userTouchedRef.current = true;
-                          setParts((prev) => prev.filter((_, i) => i !== idx));
-                        }}
-                        className="inline-flex min-h-9 items-center gap-1 rounded px-2 text-xs font-semibold text-destructive hover:bg-destructive/10"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{copy.removePartButton}</span>
-                      </button>
-                    </div>
-
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="space-y-1">
-                        <Label htmlFor={`part-method-${idx}`}>Forma de pago</Label>
-                        <Select
-                          id={`part-method-${idx}`}
-                          value={part.method}
-                          onChange={(e) => updatePartMethod(idx, e.target.value as PaymentMethod)}
-                        >
-                          {availMethods.map((m) => (
-                            <option key={m.method} value={m.method}>
-                              {m.effectiveLabel}
-                            </option>
-                          ))}
-                        </Select>
-                      </div>
-
-                      <div className="space-y-1">
-                        <Label htmlFor={`part-amount-${idx}`}>Importe ({currency})</Label>
-                        <Input
-                          id={`part-amount-${idx}`}
-                          inputMode="decimal"
-                          value={part.amount}
-                          onChange={(e) => {
-                            userTouchedRef.current = true;
-                            setParts((prev) =>
-                              prev.map((row, i) =>
-                                i === idx ? { ...row, amount: e.target.value } : row,
-                              ),
-                            );
-                          }}
-                          className="text-right font-mono tabular-nums"
-                          required
-                        />
-                      </div>
-                    </div>
-
-                    {canReadAccounts && compat.length > 0 ? (
-                      <div className="space-y-1">
-                        <Label htmlFor={`part-account-${idx}`}>
-                          {isOutgoing ? purchasesCopy.accountLabel : 'Cuenta destino'}
-                        </Label>
-                        <Select
-                          id={`part-account-${idx}`}
-                          value={part.accountId}
-                          onChange={(e) => {
-                            userTouchedRef.current = true;
-                            setParts((prev) =>
-                              prev.map((row, i) =>
-                                i === idx ? { ...row, accountId: e.target.value } : row,
-                              ),
-                            );
-                          }}
-                        >
-                          {compat.map((acc) => (
-                            <option key={acc.id} value={acc.id}>
-                              {acc.name}
-                            </option>
-                          ))}
-                        </Select>
-                      </div>
-                    ) : null}
-
-                    {cfg?.requiresReference ? (
-                      <div className="space-y-1">
-                        <Label htmlFor={`part-ref-${idx}`}>{purchasesCopy.referenceLabel}</Label>
-                        <Input
-                          id={`part-ref-${idx}`}
-                          value={part.referenceNumber}
-                          onChange={(e) =>
-                            setParts((prev) =>
-                              prev.map((row, i) =>
-                                i === idx ? { ...row, referenceNumber: e.target.value } : row,
-                              ),
-                            )
-                          }
-                          placeholder={purchasesCopy.referencePlaceholder}
-                          required
-                        />
-                      </div>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          <PaymentPartsEditor
+            idPrefix="part"
+            currency={currency}
+            isOutgoing={isOutgoing}
+            me={me}
+            canReadAccounts={canReadAccounts}
+            enabledMethods={enabledMethods}
+            parts={parts}
+            bankingLawRequiresBank={bankingCheck.requiresBankingMethod}
+            bankingLawThresholdAmount={bankingCheck.thresholdAmount}
+            compatibleAccountsForMethod={compatibleAccountsForMethod}
+            isMethodAvailable={effectiveIsMethodAvailable}
+            onAddPart={handleAddPart}
+            onRemovePart={(idx) => {
+              userTouchedRef.current = true;
+              setParts((prev) => prev.filter((_, i) => i !== idx));
+            }}
+            onMethodChange={updatePartMethod}
+            onAmountChange={(idx, value) => {
+              userTouchedRef.current = true;
+              setParts((prev) =>
+                prev.map((row, i) => (i === idx ? { ...row, amount: value } : row)),
+              );
+            }}
+            onAccountChange={(idx, accountId) => {
+              userTouchedRef.current = true;
+              setParts((prev) => prev.map((row, i) => (i === idx ? { ...row, accountId } : row)));
+            }}
+            onReferenceChange={(idx, value) => {
+              setParts((prev) =>
+                prev.map((row, i) => (i === idx ? { ...row, referenceNumber: value } : row)),
+              );
+            }}
+            addButtonTestId="add-payment-part-btn"
+            singleAmountInputId="part-amount-0"
+            singleAmountTestId="pay-purchase-amount-input"
+            singleMethodTestId={(method) =>
+              mode === 'purchase'
+                ? `pay-purchase-method-${method}`
+                : `detail-collect-method-${method}`
+            }
+            singleAccountInputId={mode === 'purchase' ? 'pay-purchase-account' : 'part-account-0'}
+            singleAccountTestId={mode === 'purchase' ? 'pay-purchase-account' : 'part-account-0'}
+            singleRefInputId={
+              mode === 'purchase'
+                ? 'pay-purchase-ref'
+                : mode === 'sale'
+                  ? 'detail-collect-ref'
+                  : 'part-ref-0'
+            }
+            partRowTestIdPrefix="payment-part-row"
+          />
 
           {cashPartSum.isPositive() ? (
             <div className="grid gap-3 rounded-lg border border-border bg-muted/30 p-3 sm:grid-cols-2 sm:items-end">
@@ -822,8 +530,8 @@ export function RecordPaymentDialog({
                   {cashChangeState.error
                     ? cashChangeState.error
                     : cashChangeState.change
-                      ? formatMoneyDisplay(cashChangeState.change, currency)
-                      : formatMoneyDisplay('0.00', currency)}
+                      ? formatMoney(cashChangeState.change, currency)
+                      : formatMoney('0.00', currency)}
                 </strong>
               </div>
             </div>
@@ -842,7 +550,7 @@ export function RecordPaymentDialog({
                       Cuota {item.installmentNumber} (vence {item.dueDate})
                     </span>
                     <span className="font-mono font-semibold tabular-nums">
-                      {formatMoneyDisplay(item.allocatedAmount, currency)}
+                      {formatMoney(item.allocatedAmount, currency)}
                     </span>
                   </li>
                 ))}
@@ -863,7 +571,7 @@ export function RecordPaymentDialog({
           <div className="flex items-center justify-between rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
             <span className="font-semibold text-muted-foreground">{copy.sumLabel}</span>
             <span className="font-mono text-base font-bold text-foreground tabular-nums">
-              {formatMoneyDisplay(partsSum, currency)}
+              {formatMoney(partsSum, currency)}
             </span>
           </div>
 
@@ -873,6 +581,7 @@ export function RecordPaymentDialog({
               variant="outline"
               onClick={() => onOpenChange(false)}
               disabled={mutation.isPending}
+              className="min-h-11"
             >
               Cancelar
             </Button>
@@ -882,6 +591,7 @@ export function RecordPaymentDialog({
                 mode === 'purchase' ? 'confirm-pay-purchase-button' : 'detail-collect-submit'
               }
               disabled={mutation.isPending || parts.length === 0}
+              className="min-h-11"
             >
               {mutation.isPending ? copy.submittingButton : submitLabel}
             </Button>

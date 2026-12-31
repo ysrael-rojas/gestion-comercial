@@ -1,17 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import {
-  configAuditLog,
-  createDb,
-  type SeedResult,
-  seedDatabase,
-  withOrganization,
-} from '@gestion-comercial/db';
+import { configAuditLog, createDb, withOrganization } from '@gestion-comercial/db';
+import { type SeedResult, seedDatabase } from '@gestion-comercial/db/seed';
 import type { INestApplication } from '@nestjs/common';
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createConfiguredApp } from '../../src/app.factory.js';
+import { createIsolatedTestDb, type IsolatedTestDb } from './helpers/shared-pg.js';
 
 async function signInBearer(baseUrl: string, email: string, password: string): Promise<string> {
   const res = await fetch(`${baseUrl}/api/auth/sign-in/email`, {
@@ -29,7 +21,7 @@ async function signInBearer(baseUrl: string, email: string, password: string): P
 }
 
 describe('Slice 01 integration: Configuración (Mi empresa, Comprobantes, Impuestos, Auditoría)', () => {
-  let container: StartedPostgreSqlContainer;
+  let testDb: IsolatedTestDb;
   let adminUrl: string;
   let appUserUrl: string;
   let seed: SeedResult;
@@ -41,28 +33,9 @@ describe('Slice 01 integration: Configuración (Mi empresa, Comprobantes, Impues
   let tokenSellerA: string;
 
   beforeAll(async () => {
-    container = await new PostgreSqlContainer('postgres:18')
-      .withDatabase('gestion_comercial')
-      .withUsername('postgres')
-      .withPassword('postgres_test_password')
-      .start();
-
-    adminUrl = container.getConnectionUri();
-    const host = container.getHost();
-    const port = container.getMappedPort(5432);
-    appUserUrl = `postgresql://app_user:app_dev_password@${host}:${port}/gestion_comercial`;
-
-    const initSqlPath = resolve(import.meta.dirname, '../../../../infra/scripts/init-db.sql');
-    const initSql = readFileSync(initSqlPath, 'utf8');
-
-    const { pool: adminPool, db: adminDb } = createDb(adminUrl);
-    try {
-      await adminPool.query(initSql);
-      const migrationsFolder = resolve(import.meta.dirname, '../../../../packages/db/drizzle');
-      await migrate(adminDb, { migrationsFolder });
-    } finally {
-      await adminPool.end();
-    }
+    testDb = await createIsolatedTestDb('config-slice01');
+    adminUrl = testDb.adminUrl;
+    appUserUrl = testDb.appUserUrl;
 
     seed = await seedDatabase(adminUrl);
 
@@ -88,7 +61,7 @@ describe('Slice 01 integration: Configuración (Mi empresa, Comprobantes, Impues
 
   afterAll(async () => {
     await app?.close();
-    await container?.stop();
+    await testDb?.cleanup();
   });
 
   it('enforces CASL permissions for Admin, Accountant (read-only), and Seller (blocked)', async () => {
@@ -400,7 +373,7 @@ describe('Slice 01 integration: Configuración (Mi empresa, Comprobantes, Impues
       thresholds.items.some((t) => t.kind === 'unidentified_boleta' && t.amount === '700.00'),
     ).toBe(true);
 
-    // Version threshold in future closes previous PEN banking_law row
+    // Version threshold in future closes previous PEN banking_law row for Org A only
     const newThresholdRes = await fetch(`${baseUrl}/api/v1/config/legal-thresholds`, {
       method: 'POST',
       headers: {
@@ -416,5 +389,69 @@ describe('Slice 01 integration: Configuración (Mi empresa, Comprobantes, Impues
       }),
     });
     expect(newThresholdRes.status).toBe(201);
+
+    // Org B must remain unaffected by Org A's legal threshold change
+    const thresholdsBRes = await fetch(`${baseUrl}/api/v1/config/legal-thresholds`, {
+      headers: { Authorization: `Bearer ${tokenAdminB}` },
+    });
+    expect(thresholdsBRes.status).toBe(200);
+    const thresholdsB = (await thresholdsBRes.json()) as {
+      items: Array<{ kind: string; amount: string; currency: string; isActive: boolean }>;
+    };
+    expect(
+      thresholdsB.items.some(
+        (t) => t.kind === 'banking_law' && t.currency === 'PEN' && t.amount === '2500.00',
+      ),
+    ).toBe(false);
+    expect(
+      thresholdsB.items.some(
+        (t) =>
+          t.kind === 'banking_law' && t.currency === 'PEN' && t.amount === '2000.00' && t.isActive,
+      ),
+    ).toBe(true);
+
+    // Reject unsafe logoUrl schemes (javascript:, data:)
+    for (const unsafeLogo of ['javascript:alert(1)', 'data:text/html,<script>alert(1)</script>']) {
+      const badLogoRes = await fetch(`${baseUrl}/api/v1/config/organization`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${tokenAdminA}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          legalName: 'Bodega El Sol S.A.C.',
+          ruc: '20100070970',
+          taxRegime: 'mype_tributario',
+          logoUrl: unsafeLogo,
+        }),
+      });
+      expect(badLogoRes.status).toBe(400);
+    }
+
+    // Verify Org A tax rate change does not affect Org B
+    const newRateRes = await fetch(`${baseUrl}/api/v1/config/tax-rates`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminA}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        kind: 'igv',
+        rate: '0.1900',
+        validFrom: '2027-01-01',
+        legalReference: 'Simulación IGV Org A 2027',
+      }),
+    });
+    expect(newRateRes.status).toBe(201);
+
+    const ratesBRes = await fetch(`${baseUrl}/api/v1/config/tax-rates`, {
+      headers: { Authorization: `Bearer ${tokenAdminB}` },
+    });
+    expect(ratesBRes.status).toBe(200);
+    const ratesB = (await ratesBRes.json()) as {
+      items: Array<{ rate: string; isActive: boolean }>;
+    };
+    expect(ratesB.items.some((r) => r.rate === '0.1900')).toBe(false);
+    expect(ratesB.items.some((r) => r.rate === '0.1800' && r.isActive)).toBe(true);
   });
 });

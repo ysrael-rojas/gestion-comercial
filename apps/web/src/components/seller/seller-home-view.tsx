@@ -6,28 +6,10 @@ import { useQuery } from '@tanstack/react-query';
 import { Banknote, Clock, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { fetchSellerToday, type MeResponse, type SellerTodaySaleItem } from '../../lib/api';
+import { formatMoney as formatAmountDisplay, formatLimaTime } from '../../lib/format';
 
 function formatLimaTimeHHMM(isoTimestamp: string): string {
-  const date = new Date(isoTimestamp);
-  if (Number.isNaN(date.getTime())) return '--:--';
-  return new Intl.DateTimeFormat('es-PE', {
-    timeZone: 'America/Lima',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(date);
-}
-
-function formatAmountDisplay(amount: string, currency: 'PEN' | 'USD' = 'PEN'): string {
-  const prefix = currency === 'USD' ? 'US$' : 'S/';
-  const parsed = Number.parseFloat(amount);
-  if (!Number.isFinite(parsed)) {
-    return `${prefix} ${amount}`;
-  }
-  return `${prefix} ${parsed.toLocaleString('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+  return formatLimaTime(isoTimestamp) || '--:--';
 }
 
 function paymentStatusVariant(

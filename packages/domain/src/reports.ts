@@ -1,5 +1,6 @@
 import { Decimal } from 'decimal.js';
 import { businessDate } from './business-date.js';
+import { parseIsoDateParts, parseValidIsoDateUtc } from './date-utils.js';
 import { MONEY_ROUNDING_HALF_UP, Money } from './money.js';
 import { type LegalThresholdRuleInput, resolveActiveLegalThreshold } from './rules/banking-law.js';
 
@@ -52,31 +53,10 @@ export const RMT_REDUCED_RATE_UIT_LIMIT = 300;
 export const RMT_REDUCED_RATE = '0.0100';
 export const RMT_EXCEEDED_RATE = '0.0150';
 
-const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const MS_PER_DAY = 86_400_000;
 
-function parseIsoDateParts(isoDate: string): { year: number; month: number; day: number } {
-  if (!ISO_DATE_REGEX.test(isoDate)) {
-    throw new RangeError(`Invalid ISO date: "${isoDate}"`);
-  }
-  const [yearRaw, monthRaw, dayRaw] = isoDate.split('-');
-  const year = Number(yearRaw);
-  const month = Number(monthRaw);
-  const day = Number(dayRaw);
-  const check = new Date(Date.UTC(year, month - 1, day));
-  if (
-    check.getUTCFullYear() !== year ||
-    check.getUTCMonth() + 1 !== month ||
-    check.getUTCDate() !== day
-  ) {
-    throw new RangeError(`Non-existent calendar date: "${isoDate}"`);
-  }
-  return { year, month, day };
-}
-
 function toUtcMidnightMs(isoDate: string): number {
-  const { year, month, day } = parseIsoDateParts(isoDate);
-  return Date.UTC(year, month - 1, day);
+  return parseValidIsoDateUtc(isoDate);
 }
 
 function formatUtcIsoDate(ms: number): string {
@@ -372,11 +352,14 @@ export function calculateRmtRentAdvance(input: CalculateRmtRentAdvanceInput): Rm
 
   const thresholdPen = uitValue.mul(uitLimit, MONEY_ROUNDING_HALF_UP);
   const exceedsLimit = annualIncome.gt(thresholdPen);
-  const appliedRateDec = new Decimal(
-    exceedsLimit
-      ? (input.exceededRate ?? RMT_EXCEEDED_RATE)
-      : (input.reducedRate ?? RMT_REDUCED_RATE),
-  ).toDecimalPlaces(4, Decimal.ROUND_HALF_UP);
+  const rawRate = exceedsLimit
+    ? (input.exceededRate ?? RMT_EXCEEDED_RATE)
+    : (input.reducedRate ?? RMT_REDUCED_RATE);
+  const parsedRate = new Decimal(rawRate);
+  if (!parsedRate.isFinite() || parsedRate.lt(0) || parsedRate.gte(1)) {
+    throw new RangeError(`RMT rent advance rate must be >= 0 and < 1: "${rawRate}"`);
+  }
+  const appliedRateDec = parsedRate.toDecimalPlaces(4, Decimal.ROUND_HALF_UP);
 
   const taxableBase = periodIncome.isPositive() ? periodIncome : Money.zero();
   const advancePayment = taxableBase.mul(appliedRateDec, MONEY_ROUNDING_HALF_UP);

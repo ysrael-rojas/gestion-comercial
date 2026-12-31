@@ -29,8 +29,8 @@ test.describe('Slice 00 walking skeleton auth flow', () => {
 
     await expect(page).toHaveURL(/\/resumen$/);
     await expect(page.getByRole('heading', { name: 'Resumen del día' })).toBeVisible();
-    await expect(page.getByText('Bodega El Sol')).toBeVisible();
-    await expect(page.getByText('Administrador')).toBeVisible();
+    await expect(page.getByRole('main').getByText('Bodega El Sol')).toBeVisible();
+    await expect(page.getByRole('main').getByText('Administrador')).toBeVisible();
     await expect(page.getByTestId('dashboard-as-of')).toBeVisible();
 
     const hasHorizontalOverflow = await page.evaluate(

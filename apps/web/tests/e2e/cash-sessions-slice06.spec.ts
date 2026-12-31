@@ -136,8 +136,7 @@ test.describe('Slice 06 E2E: Abrir, continuar, contar billetes y monedas, difere
     for (let i = 0; i < 2; i += 1) {
       await page.goto('/ventas/nueva');
       await page.getByLabel('Total', { exact: true }).fill('650');
-      await page.getByPlaceholder('Buscar cliente por nombre, RUC o DNI').fill('Sin identificar');
-      await page.getByRole('button', { name: /Sin identificar/i }).click();
+      await page.getByTestId('quick-generic-customer-btn').click();
       await page.getByTestId('sale-submit-button').click();
       await expect(page).toHaveURL(/\/ventas\/[0-9a-f-]+\?created=1$/, { timeout: 15_000 });
       await page.getByRole('button', { name: 'Registrar pago' }).click();

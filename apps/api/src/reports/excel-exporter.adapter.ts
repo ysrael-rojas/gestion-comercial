@@ -31,6 +31,15 @@ export interface SpreadsheetExporter {
 
 export const SPREADSHEET_EXPORTER = Symbol('SPREADSHEET_EXPORTER');
 
+const FORMULA_PREFIX_PATTERN = /^[=+\-@\t\r]/;
+
+export function neutralizeSpreadsheetFormula(value: SpreadsheetCellValue): SpreadsheetCellValue {
+  if (typeof value === 'string' && FORMULA_PREFIX_PATTERN.test(value)) {
+    return `'${value}`;
+  }
+  return value;
+}
+
 function sanitizeSheetName(raw: string): string {
   const cleaned = raw.replace(/[\\/*?:[\]]/g, ' ').trim();
   return (cleaned || 'Reporte').slice(0, 31);
@@ -47,14 +56,14 @@ export class ExcelJsSpreadsheetExporter implements SpreadsheetExporter {
       const sheet = workbook.addWorksheet(sanitizeSheetName(sheetSpec.name));
       const columnCount = Math.max(sheetSpec.columns.length, 1);
 
-      const titleRow = sheet.addRow([sheetSpec.title]);
+      const titleRow = sheet.addRow([neutralizeSpreadsheetFormula(sheetSpec.title)]);
       titleRow.font = { bold: true, size: 13, color: { argb: 'FF0F172A' } };
       if (columnCount > 1) {
         sheet.mergeCells(1, 1, 1, columnCount);
       }
 
       if (sheetSpec.subtitle) {
-        const subtitleRow = sheet.addRow([sheetSpec.subtitle]);
+        const subtitleRow = sheet.addRow([neutralizeSpreadsheetFormula(sheetSpec.subtitle)]);
         subtitleRow.font = { size: 10, color: { argb: 'FF475569' } };
         if (columnCount > 1) {
           sheet.mergeCells(2, 1, 2, columnCount);
@@ -79,7 +88,9 @@ export class ExcelJsSpreadsheetExporter implements SpreadsheetExporter {
       });
 
       for (const rowData of sheetSpec.rows) {
-        const values = sheetSpec.columns.map((col) => rowData[col.key] ?? '');
+        const values = sheetSpec.columns.map((col) =>
+          neutralizeSpreadsheetFormula(rowData[col.key] ?? ''),
+        );
         const row = sheet.addRow(values);
         sheetSpec.columns.forEach((col, idx) => {
           const cell = row.getCell(idx + 1);
@@ -93,7 +104,9 @@ export class ExcelJsSpreadsheetExporter implements SpreadsheetExporter {
       }
 
       if (sheetSpec.totalsRow) {
-        const totalValues = sheetSpec.columns.map((col) => sheetSpec.totalsRow?.[col.key] ?? '');
+        const totalValues = sheetSpec.columns.map((col) =>
+          neutralizeSpreadsheetFormula(sheetSpec.totalsRow?.[col.key] ?? ''),
+        );
         const totalRow = sheet.addRow(totalValues);
         totalRow.font = { bold: true, size: 10, color: { argb: 'FF0F172A' } };
         totalRow.fill = {

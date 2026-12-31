@@ -21,6 +21,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   Inject,
   Param,
@@ -69,9 +70,10 @@ export class SalesController {
   @CheckAbilities({ action: 'create', subject: 'Sale' })
   async createSale(
     @Tenant() tenant: TenantContext,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
     @Body(new ZodValidationPipe(CreateSaleBodySchema)) body: CreateSaleBody,
   ): Promise<CreateSaleResponse> {
-    return this.salesService.create(tenant, body);
+    return this.salesService.create(tenant, body, idempotencyKey);
   }
 
   @Post('void-gap')

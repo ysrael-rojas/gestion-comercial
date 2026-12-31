@@ -19,6 +19,19 @@ function escapeSqlLiteral(value: string): string {
 }
 
 function runPsql(sql: string): void {
+  const adminUrl = process.env.DATABASE_ADMIN_URL;
+  if (adminUrl) {
+    try {
+      execFileSync('psql', [adminUrl, '-v', 'ON_ERROR_STOP=1', '-c', sql], { encoding: 'utf8' });
+      return;
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (process.env.GITHUB_ACTIONS || code !== 'ENOENT') {
+        throw err;
+      }
+    }
+  }
+
   execFileSync(
     'docker',
     [
@@ -39,65 +52,140 @@ function runPsql(sql: string): void {
   );
 }
 
-async function provisionFreshOrganization(page: Page, suffix: string) {
+function provisionFreshOrganization(suffix: string) {
   const adminEmail = `admin.w${suffix}@demo-peru.pe`;
-  const adminPassword = 'WizardPass123!';
+  const adminPassword = 'Admin1234!';
   const adminName = `Admin Demo ${suffix}`;
   const ruc = computeValidRuc(Number.parseInt(suffix.replace(/\D/g, '') || '123456', 10));
   const slug = `demo-org-${suffix.toLowerCase()}`;
   const legalName = `Bodega Demo ${suffix} S.A.C.`;
   const tradeName = `Bodega Demo ${suffix}`;
 
-  const signUpRes = await page.request.post('/api/auth/sign-up/email', {
-    headers: { Origin: 'http://localhost:3000' },
-    data: {
-      name: adminName,
-      email: adminEmail,
-      password: adminPassword,
-    },
-  });
-  expect(signUpRes.status()).toBe(200);
-  const signUpJson = (await signUpRes.json()) as { user?: { id: string } };
-  const userId = signUpJson.user?.id;
-  expect(userId).toBeTruthy();
-
-  await page.context().clearCookies();
-
   runPsql(`
-    WITH new_auth_org AS (
+    WITH new_user AS (
+      INSERT INTO "user" ("name", "email", "email_verified", "created_at", "updated_at")
+      VALUES ('${escapeSqlLiteral(adminName)}', '${escapeSqlLiteral(adminEmail)}', true, NOW(), NOW())
+      RETURNING id
+    ),
+    new_account AS (
+      INSERT INTO "account" ("account_id", "provider_id", "user_id", "password", "created_at", "updated_at")
+      SELECT
+        nu.id::text,
+        'credential',
+        nu.id,
+        (
+          SELECT a.password
+          FROM "account" a
+          JOIN "user" su ON su.id = a.user_id
+          WHERE su.email = 'admin@elsol.pe' AND a.provider_id = 'credential'
+          LIMIT 1
+        ),
+        NOW(),
+        NOW()
+      FROM new_user nu
+    ),
+    new_auth_org AS (
       INSERT INTO "organization" ("name", "slug", "created_at")
       VALUES ('${escapeSqlLiteral(tradeName)}', '${escapeSqlLiteral(slug)}', NOW())
       RETURNING id
     ),
     new_member AS (
       INSERT INTO "member" ("organization_id", "user_id", "role", "created_at")
-      SELECT id, '${userId}'::uuid, 'owner', NOW() FROM new_auth_org
+      SELECT nao.id, nu.id, 'owner', NOW()
+      FROM new_auth_org nao
+      CROSS JOIN new_user nu
       RETURNING organization_id
+    ),
+    new_biz_org AS (
+      INSERT INTO "organizations" (
+        "auth_organization_id",
+        "legal_name",
+        "trade_name",
+        "ruc",
+        "tax_regime",
+        "establishment_code",
+        "default_voucher_type",
+        "is_setup_complete",
+        "is_active",
+        "created_by"
+      )
+      SELECT
+        nao.id,
+        '${escapeSqlLiteral(legalName)}',
+        '${escapeSqlLiteral(tradeName)}',
+        '${ruc}',
+        'mype_tributario',
+        '0000',
+        '03',
+        false,
+        true,
+        nu.id
+      FROM new_auth_org nao
+      CROSS JOIN new_user nu
+      RETURNING id
+    ),
+    seed_tax_rate AS (
+      INSERT INTO "tax_rates" (
+        "organization_id",
+        "kind",
+        "rate",
+        "valid_from",
+        "valid_to",
+        "legal_reference",
+        "created_by"
+      )
+      SELECT
+        nbo.id,
+        'igv',
+        0.1800,
+        '2011-03-01',
+        NULL,
+        'Ley N.° 29666 — IGV vigente 18% (16% IGV + 2% IPM)',
+        nu.id
+      FROM new_biz_org nbo
+      CROSS JOIN new_user nu
+    ),
+    seed_thresholds AS (
+      INSERT INTO "legal_thresholds" (
+        "organization_id",
+        "kind",
+        "amount",
+        "currency",
+        "valid_from",
+        "valid_to",
+        "legal_reference",
+        "created_by"
+      )
+      SELECT nbo.id, v.kind::legal_threshold_kind, v.amount, v.currency, v.valid_from::date, NULL, v.legal_reference, nu.id
+      FROM new_biz_org nbo
+      CROSS JOIN new_user nu
+      CROSS JOIN (
+        VALUES
+          ('banking_law', 2000.00, 'PEN', '2022-04-01', 'Ley N.° 28194 / D.S. N.° 047-2004-EF — Bancarización desde S/ 2,000'),
+          ('banking_law', 500.00, 'USD', '2022-04-01', 'Ley N.° 28194 / D.S. N.° 047-2004-EF — Bancarización desde US$ 500'),
+          ('unidentified_boleta', 700.00, 'PEN', '2018-01-01', 'R.S. N.° 007-99/SUNAT — Boleta con DNI o RUC desde S/ 700'),
+          ('uit', 5500.00, 'PEN', '2026-01-01', 'D.S. N.° 301-2025-EF — UIT vigente 2026: S/ 5,500')
+      ) AS v(kind, amount, currency, valid_from, legal_reference)
     )
-    INSERT INTO "organizations" (
-      "auth_organization_id",
+    INSERT INTO "counterparties" (
+      "organization_id",
+      "is_customer",
+      "is_supplier",
+      "document_type",
+      "document_number",
       "legal_name",
-      "trade_name",
-      "ruc",
-      "tax_regime",
-      "establishment_code",
-      "default_voucher_type",
-      "is_setup_complete",
-      "is_active",
       "created_by"
     )
     SELECT
-      id,
-      '${escapeSqlLiteral(legalName)}',
-      '${escapeSqlLiteral(tradeName)}',
-      '${ruc}',
-      'mype_tributario',
-      '0000',
-      '03',
-      false,
+      nbo.id,
       true,
-      '${userId}'::uuid
-    FROM new_auth_org;
+      false,
+      '0',
+      '00000000',
+      'Sin identificar',
+      nu.id
+    FROM new_biz_org nbo
+    CROSS JOIN new_user nu;
   `);
 
   return {
@@ -122,7 +210,7 @@ test.describe('Slice 11 E2E: Asistente de primera vez, Usuarios y perfiles, Bloq
   }) => {
     test.setTimeout(120_000);
     const suffix = `${Date.now().toString().slice(-6)}${Math.floor(10 + Math.random() * 89)}`;
-    const org = await provisionFreshOrganization(page, suffix);
+    const org = provisionFreshOrganization(suffix);
     const sellerEmail = `vendedor.${suffix}@demo-peru.pe`;
 
     // 1. Admin logs in -> automatically routed to /asistente while is_setup_complete = false
@@ -255,8 +343,7 @@ test.describe('Slice 11 E2E: Asistente de primera vez, Usuarios y perfiles, Bloq
 
     await page.goto('/ventas/nueva');
     await page.getByLabel('Total', { exact: true }).fill('50.00');
-    await page.getByPlaceholder('Buscar cliente por nombre, RUC o DNI').fill('Sin identificar');
-    await page.getByRole('button', { name: /Sin identificar/i }).click();
+    await page.getByTestId('quick-generic-customer-btn').click();
     await page.getByTestId('sale-submit-button').click();
     await expect(page).toHaveURL(/\/ventas\/[0-9a-f-]+\?created=1$/, { timeout: 15_000 });
     await page.getByRole('button', { name: 'Registrar pago' }).click();

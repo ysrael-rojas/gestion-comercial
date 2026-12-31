@@ -390,6 +390,7 @@ export class ConfigAuditLogService {
 
         if (target.action === 'create' || (!before && after)) {
           const today = businessDate();
+          // biome-ignore lint/complexity/useMathMinMax: compares ISO YYYY-MM-DD date strings lexicographically, Math.max would return NaN
           const closedDate = today < currentSeries.validFrom ? currentSeries.validFrom : today;
 
           await tx

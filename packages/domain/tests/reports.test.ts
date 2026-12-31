@@ -188,6 +188,23 @@ describe('Slice 10 domain formulas: reports, aging, IGV, RMT rent advance, incom
       advancePaymentPen: '150.00',
       tier: 'over_300_uit',
     });
+
+    expect(() =>
+      calculateRmtRentAdvance({
+        periodNetIncomePen: '10000.00',
+        annualNetIncomePen: '10000.00',
+        uitValuePen: '5500.00',
+        reducedRate: '-0.01',
+      }),
+    ).toThrow(RangeError);
+    expect(() =>
+      calculateRmtRentAdvance({
+        periodNetIncomePen: '10000.00',
+        annualNetIncomePen: '2000000.00',
+        uitValuePen: '5500.00',
+        exceededRate: '1.00',
+      }),
+    ).toThrow(RangeError);
   });
 
   it('computes simplified income statement profit, loss, and break-even', () => {

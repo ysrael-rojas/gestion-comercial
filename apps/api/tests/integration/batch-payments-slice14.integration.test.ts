@@ -1,22 +1,18 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   createDb,
   ledgerEntries,
   paymentAllocations,
   paymentReceipts,
   payments,
-  type SeedResult,
-  seedDatabase,
   withOrganization,
 } from '@gestion-comercial/db';
+import { type SeedResult, seedDatabase } from '@gestion-comercial/db/seed';
 import { businessDate, computeRucCheckDigit } from '@gestion-comercial/domain';
 import type { INestApplication } from '@nestjs/common';
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { eq } from 'drizzle-orm';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createConfiguredApp } from '../../src/app.factory.js';
+import { createIsolatedTestDb, type IsolatedTestDb } from './helpers/shared-pg.js';
 
 async function signInBearer(baseUrl: string, email: string, password: string): Promise<string> {
   const res = await fetch(`${baseUrl}/api/auth/sign-in/email`, {
@@ -104,7 +100,7 @@ interface BatchPayApiResponse {
 }
 
 describe('Slice 14 integration: Pago multi-comprobante (FIFO y manual), bancarización, anulación, reversión, RBAC y RLS', () => {
-  let container: StartedPostgreSqlContainer;
+  let testDb: IsolatedTestDb;
   let adminUrl: string;
   let appUserUrl: string;
   let seed: SeedResult;
@@ -117,28 +113,9 @@ describe('Slice 14 integration: Pago multi-comprobante (FIFO y manual), bancariz
   let tokenAdminB: string;
 
   beforeAll(async () => {
-    container = await new PostgreSqlContainer('postgres:18')
-      .withDatabase('gestion_comercial')
-      .withUsername('postgres')
-      .withPassword('postgres_test_password')
-      .start();
-
-    adminUrl = container.getConnectionUri();
-    const host = container.getHost();
-    const port = container.getMappedPort(5432);
-    appUserUrl = `postgresql://app_user:app_dev_password@${host}:${port}/gestion_comercial`;
-
-    const initSqlPath = resolve(import.meta.dirname, '../../../../infra/scripts/init-db.sql');
-    const initSql = readFileSync(initSqlPath, 'utf8');
-
-    const { pool: adminPool, db: adminDb } = createDb(adminUrl);
-    try {
-      await adminPool.query(initSql);
-      const migrationsFolder = resolve(import.meta.dirname, '../../../../packages/db/drizzle');
-      await migrate(adminDb, { migrationsFolder });
-    } finally {
-      await adminPool.end();
-    }
+    testDb = await createIsolatedTestDb('batch-payments-slice14');
+    adminUrl = testDb.adminUrl;
+    appUserUrl = testDb.appUserUrl;
 
     seed = await seedDatabase(adminUrl);
 
@@ -165,7 +142,7 @@ describe('Slice 14 integration: Pago multi-comprobante (FIFO y manual), bancariz
 
   afterAll(async () => {
     await app?.close();
-    await container?.stop();
+    await testDb?.cleanup();
   });
 
   it('handles FIFO & manual batch payments across vouchers, Ley 28194, void protection, full reversal, RBAC, triggers & RLS', async () => {
@@ -209,6 +186,7 @@ describe('Slice 14 integration: Pago multi-comprobante (FIFO y manual), bancariz
       }),
     });
     expect(usdBankRes.status).toBe(201);
+    const usdBank = (await usdBankRes.json()) as { id: string };
 
     const seriesRes = await fetch(`${baseUrl}/api/v1/config/voucher-series`, {
       method: 'POST',
@@ -880,6 +858,48 @@ describe('Slice 14 integration: Pago multi-comprobante (FIFO y manual), bancariz
         tx.select({ id: paymentReceipts.id }).from(paymentReceipts),
       );
       expect(orgBReceipts).toHaveLength(0);
+
+      // Trigger blocks allocating a USD payment to a PEN sale obligation (currency mismatch 23514)
+      const [usdPayment] = await withOrganization(rlsDb, seed.orgA.id, async (tx) =>
+        tx
+          .insert(payments)
+          .values({
+            organizationId: seed.orgA.id,
+            direction: 'in',
+            kind: 'sale',
+            saleId: null,
+            purchaseId: null,
+            counterpartyId: customer1.id,
+            accountId: usdBank.id,
+            method: '003',
+            amount: '10.00',
+            currency: 'USD',
+            exchangeRate: '3.7500',
+            paymentDate: today,
+            status: 'settled',
+            idempotencyKey: 'slice14-cross-currency-trigger-test',
+            createdBy: seed.users.adminA.id,
+          })
+          .returning({ id: payments.id }),
+      );
+      let crossCurrencyError: unknown = null;
+      try {
+        await withOrganization(rlsDb, seed.orgA.id, async (tx) =>
+          tx.insert(paymentAllocations).values({
+            organizationId: seed.orgA.id,
+            paymentId: usdPayment?.id ?? '',
+            obligationId: customer1ObId,
+            allocatedAmount: '10.00',
+          }),
+        );
+      } catch (err) {
+        crossCurrencyError = err;
+      }
+      expect(crossCurrencyError).toBeTruthy();
+      const pgCause = (crossCurrencyError as { cause?: { code?: string; message?: string } })
+        ?.cause;
+      expect(pgCause?.code).toBe('23514');
+      expect(pgCause?.message).toMatch(/currency.*does not match/i);
     } finally {
       await rlsPool.end();
     }

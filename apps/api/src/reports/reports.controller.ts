@@ -24,6 +24,7 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { Tenant, TenantAbilityGuard, type TenantContext } from '../auth/tenant-context.js';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
@@ -74,6 +75,12 @@ export class ReportsController {
 
   @Post(':reportType/export')
   @HttpCode(HttpStatus.ACCEPTED)
+  @Throttle({
+    default: {
+      limit: Number(process.env.EXPORT_RATE_LIMIT_MAX ?? 15),
+      ttl: 60_000,
+    },
+  })
   @CheckAbilities({ action: 'export', subject: 'Report' })
   async startExport(
     @Tenant() tenant: TenantContext,

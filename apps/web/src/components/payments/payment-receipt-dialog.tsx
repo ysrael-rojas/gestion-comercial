@@ -13,8 +13,9 @@ import {
   DialogTitle,
 } from '@gestion-comercial/ui-web';
 import { Download, Printer } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { downloadPaymentReceiptPdf, type PaymentReceipt } from '../../lib/api';
+import { formatMoney } from '../../lib/format';
 
 interface PaymentReceiptDialogProps {
   receipt: PaymentReceipt | null;
@@ -23,22 +24,20 @@ interface PaymentReceiptDialogProps {
 }
 
 function formatMoneyDisplay(amount: string, currency: 'PEN' | 'USD'): string {
-  const prefix = currency === 'USD' ? 'US$' : 'S/';
-  const normalized = Money.fromString(amount).toFixed();
-  const parsed = Number.parseFloat(normalized);
-  if (!Number.isFinite(parsed)) {
-    return `${prefix} ${normalized}`;
-  }
-  return `${prefix} ${parsed.toLocaleString('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+  return formatMoney(Money.fromString(amount).toFixed(), currency);
 }
 
 export function PaymentReceiptDialog({ receipt, open, onOpenChange }: PaymentReceiptDialogProps) {
   const copy = UI_COPY.paymentReceipt;
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const receiptId = receipt?.id ?? null;
+
+  useEffect(() => {
+    if (!open || receiptId !== null) {
+      setDownloadError(null);
+    }
+  }, [open, receiptId]);
 
   if (!receipt) {
     return null;
@@ -62,7 +61,10 @@ export function PaymentReceiptDialog({ receipt, open, onOpenChange }: PaymentRec
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto bg-card sm:max-w-md">
+      <DialogContent
+        showCloseButton={false}
+        className="max-h-[92vh] overflow-y-auto bg-card sm:max-w-md"
+      >
         <DialogHeader className="print:hidden">
           <DialogTitle>
             {copy.title} {receipt.receiptNumber}
@@ -235,6 +237,7 @@ export function PaymentReceiptDialog({ receipt, open, onOpenChange }: PaymentRec
               variant="outline"
               data-testid="print-receipt-button"
               onClick={() => window.print()}
+              className="min-h-11"
             >
               <Printer className="h-4 w-4" aria-hidden="true" />
               <span>{copy.printThermalButton}</span>
@@ -245,12 +248,13 @@ export function PaymentReceiptDialog({ receipt, open, onOpenChange }: PaymentRec
               data-testid="download-receipt-pdf-button"
               onClick={handleDownloadPdf}
               disabled={downloading}
+              className="min-h-11"
             >
               <Download className="h-4 w-4" aria-hidden="true" />
               <span>{downloading ? 'Descargando...' : copy.downloadPdfButton}</span>
             </Button>
           </div>
-          <Button type="button" onClick={() => onOpenChange(false)}>
+          <Button type="button" onClick={() => onOpenChange(false)} className="min-h-11">
             {copy.closeButton}
           </Button>
         </DialogFooter>

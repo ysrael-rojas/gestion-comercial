@@ -135,7 +135,10 @@ test.describe('Slice 07 E2E: Registrar una compra y pagarla (desktop y móvil)',
     await expect(page).toHaveURL(/\/compras\/nueva$/);
 
     await page.locator('#selector-supplier').fill(supAName);
-    await page.getByRole('button', { name: new RegExp(supAName) }).click();
+    await page
+      .getByRole('listbox')
+      .getByRole('button', { name: new RegExp(supAName) })
+      .click();
 
     await page.getByTestId('purchase-series-input').fill('F001');
     await page.getByTestId('purchase-number-input').fill('45');
@@ -171,7 +174,10 @@ test.describe('Slice 07 E2E: Registrar una compra y pagarla (desktop y móvil)',
     // 4. Demo 2: Go back to Nueva compra, select Supplier A, check F001 suggestion, enter F001-47 -> non-blocking gap warning
     await page.goto('/compras/nueva');
     await page.locator('#selector-supplier').fill(supAName);
-    await page.getByRole('button', { name: new RegExp(supAName) }).click();
+    await page
+      .getByRole('listbox')
+      .getByRole('button', { name: new RegExp(supAName) })
+      .click();
 
     await expect(page.getByTestId('series-suggestion-F001')).toBeVisible();
     await page.getByTestId('series-suggestion-F001').click();
@@ -189,7 +195,10 @@ test.describe('Slice 07 E2E: Registrar una compra y pagarla (desktop y móvil)',
     // 5. Demo 3: Attempt F001-45 again for SAME Supplier A -> hard block
     await page.goto('/compras/nueva');
     await page.locator('#selector-supplier').fill(supAName);
-    await page.getByRole('button', { name: new RegExp(supAName) }).click();
+    await page
+      .getByRole('listbox')
+      .getByRole('button', { name: new RegExp(supAName) })
+      .click();
     await page.getByTestId('purchase-series-input').fill('F001');
     await page.getByTestId('purchase-number-input').fill('45');
 
@@ -201,7 +210,10 @@ test.describe('Slice 07 E2E: Registrar una compra y pagarla (desktop y móvil)',
     // 6. Demo 4: Switch to Supplier B and load F001-45 -> allowed without conflict
     await page.getByRole('button', { name: 'Cambiar' }).click();
     await page.locator('#selector-supplier').fill(supBName);
-    await page.getByRole('button', { name: new RegExp(supBName) }).click();
+    await page
+      .getByRole('listbox')
+      .getByRole('button', { name: new RegExp(supBName) })
+      .click();
 
     await expect(page.getByTestId('purchase-duplicate-error')).not.toBeVisible();
     await expect(page.getByTestId('purchase-submit-button')).toBeEnabled();

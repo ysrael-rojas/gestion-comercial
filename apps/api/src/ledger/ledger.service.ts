@@ -98,7 +98,6 @@ export class LedgerService {
               desc(ledgerEntries.occurredAt),
               desc(ledgerEntries.id),
             ];
-          case 'occurredAt':
           default:
             return [dirFn(ledgerEntries.occurredAt), dirFn(ledgerEntries.id)];
         }

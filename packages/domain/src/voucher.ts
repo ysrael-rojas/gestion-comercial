@@ -73,7 +73,7 @@ export function formatVoucherId(series: string, correlativo: number): string {
 export function parseVoucherId(voucherId: string): { series: string; correlativo: number } {
   const trimmed = voucherId.trim().toUpperCase();
   const match = /^([A-Z0-9]{4})-(\d{1,8})$/.exec(trimmed);
-  if (!match || !match[1] || !match[2]) {
+  if (!match?.[1] || !match[2]) {
     throw new RangeError(`Invalid voucher ID format: "${voucherId}"`);
   }
   const correlativo = Number.parseInt(match[2], 10);

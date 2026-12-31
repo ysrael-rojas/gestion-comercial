@@ -1,12 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import {
-  createDb,
-  paymentObligations,
-  type SeedResult,
-  seedDatabase,
-  withOrganization,
-} from '@gestion-comercial/db';
+import { createDb, paymentObligations, withOrganization } from '@gestion-comercial/db';
+import { type SeedResult, seedDatabase } from '@gestion-comercial/db/seed';
 import {
   businessDate,
   computeRucCheckDigit,
@@ -14,12 +7,11 @@ import {
   type ReportType,
 } from '@gestion-comercial/domain';
 import type { INestApplication } from '@nestjs/common';
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { eq } from 'drizzle-orm';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createConfiguredApp } from '../../src/app.factory.js';
 import { mapReportToPdf, mapReportToSpreadsheet } from '../../src/reports/report-export.mapper.js';
+import { createIsolatedTestDb, type IsolatedTestDb } from './helpers/shared-pg.js';
 
 async function signInBearer(baseUrl: string, email: string, password: string): Promise<string> {
   const res = await fetch(`${baseUrl}/api/auth/sign-in/email`, {
@@ -149,7 +141,7 @@ async function pollExportJob(
 }
 
 describe('Slice 10 integration: 9 reports numeric accuracy, pg-boss async PDF/Excel, CASL & cross-org isolation', () => {
-  let container: StartedPostgreSqlContainer;
+  let testDb: IsolatedTestDb;
   let adminUrl: string;
   let appUserUrl: string;
   let seed: SeedResult;
@@ -162,28 +154,9 @@ describe('Slice 10 integration: 9 reports numeric accuracy, pg-boss async PDF/Ex
   let tokenAdminB: string;
 
   beforeAll(async () => {
-    container = await new PostgreSqlContainer('postgres:18')
-      .withDatabase('gestion_comercial')
-      .withUsername('postgres')
-      .withPassword('postgres_test_password')
-      .start();
-
-    adminUrl = container.getConnectionUri();
-    const host = container.getHost();
-    const port = container.getMappedPort(5432);
-    appUserUrl = `postgresql://app_user:app_dev_password@${host}:${port}/gestion_comercial`;
-
-    const initSqlPath = resolve(import.meta.dirname, '../../../../infra/scripts/init-db.sql');
-    const initSql = readFileSync(initSqlPath, 'utf8');
-
-    const { pool: adminPool, db: adminDb } = createDb(adminUrl);
-    try {
-      await adminPool.query(initSql);
-      const migrationsFolder = resolve(import.meta.dirname, '../../../../packages/db/drizzle');
-      await migrate(adminDb, { migrationsFolder });
-    } finally {
-      await adminPool.end();
-    }
+    testDb = await createIsolatedTestDb('reports-slice10');
+    adminUrl = testDb.adminUrl;
+    appUserUrl = testDb.appUserUrl;
 
     seed = await seedDatabase(adminUrl);
 
@@ -210,7 +183,7 @@ describe('Slice 10 integration: 9 reports numeric accuracy, pg-boss async PDF/Ex
 
   afterAll(async () => {
     await app?.close();
-    await container?.stop();
+    await testDb?.cleanup();
   });
 
   it('computes exact numbers for all 9 reports, enforces CASL + cross-org pg-boss isolation, and exports valid PDF/Excel', async () => {
@@ -549,6 +522,9 @@ describe('Slice 10 integration: 9 reports numeric accuracy, pg-boss async PDF/Ex
     expect(cashFlow.totalOutPen).toBe('40.00');
     expect(cashFlow.netFlowPen).toBe('328.00');
     expect(cashFlow.accounts.length).toBe(2);
+    expect(cashFlow.movementsTruncated).toBe(false);
+    expect(cashFlow.totalMovementsCount).toBe(cashFlow.movements.length);
+    expect(cashFlow.totalMovementsCount).toBeGreaterThanOrEqual(0);
 
     const receivablesAging = reportResults.get('receivables-aging') as Extract<
       ReportDataResponse,
@@ -703,5 +679,50 @@ describe('Slice 10 integration: 9 reports numeric accuracy, pg-boss async PDF/Ex
       body: JSON.stringify({}),
     });
     expect(accountantCreateSaleRes.status).toBe(403);
+  });
+
+  it('separates PEN and USD cash boxes in cash-today report', async () => {
+    const usdBoxRes = await fetch(`${baseUrl}/api/v1/accounts`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminB}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        name: 'Caja USD Reporte',
+        kind: 'cash_box',
+        currency: 'USD',
+        openingBalance: '100.00',
+      }),
+    });
+    expect(usdBoxRes.status).toBe(201);
+
+    const penBoxRes = await fetch(`${baseUrl}/api/v1/accounts`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminB}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        name: 'Caja PEN Reporte',
+        kind: 'cash_box',
+        currency: 'PEN',
+        openingBalance: '250.00',
+      }),
+    });
+    expect(penBoxRes.status).toBe(201);
+
+    const reportRes = await fetch(`${baseUrl}/api/v1/reports/cash-today?preset=today`, {
+      headers: { Authorization: `Bearer ${tokenAdminB}` },
+    });
+    expect(reportRes.status).toBe(200);
+    const report = (await reportRes.json()) as {
+      closingBalancePen: string | null;
+      closingBalanceUsd: string | null;
+      hasUsdActivity: boolean;
+    };
+    expect(report.closingBalancePen).toBe('250.00');
+    expect(report.closingBalanceUsd).toBe('100.00');
+    expect(report.hasUsdActivity).toBe(true);
   });
 });

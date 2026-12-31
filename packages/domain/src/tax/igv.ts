@@ -155,3 +155,33 @@ export function convertToPen(amount: Money | string, exchangeRate: string): Mone
   const normalizedRate = parseExchangeRate(exchangeRate);
   return amountMoney.mul(normalizedRate, MONEY_ROUNDING_HALF_UP);
 }
+
+/**
+ * Convierte un importe a soles (PEN) de forma estricta:
+ * - PEN: devuelve el mismo importe sin conversión.
+ * - USD: exige tipo de cambio válido (> 0); jamás hace fallback silencioso 1:1.
+ * - Cualquier otra moneda: lanza error de dominio.
+ */
+export function convertToPenStrict(
+  amount: Money | string,
+  currency: string,
+  exchangeRate: string | null | undefined,
+): Money {
+  const amountMoney = toMoney(amount);
+  const normalizedCurrency = currency.trim().toUpperCase();
+
+  if (normalizedCurrency === 'PEN') {
+    return amountMoney;
+  }
+
+  if (normalizedCurrency === 'USD') {
+    if (!exchangeRate || exchangeRate.trim().length === 0) {
+      throw new RangeError(
+        'Se requiere un tipo de cambio válido para convertir un importe en USD a PEN.',
+      );
+    }
+    return convertToPen(amountMoney, exchangeRate);
+  }
+
+  throw new RangeError(`Moneda no soportada para conversión a PEN: "${currency}"`);
+}

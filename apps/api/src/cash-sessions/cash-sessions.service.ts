@@ -35,9 +35,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, lt, or, sql } from 'drizzle-orm';
 import type { TenantContext } from '../auth/tenant-context.js';
-import { isPgUniqueViolation } from '../config/config.mappers.js';
+import { decodeTypedCursor, encodeTypedCursor } from '../common/cursor.js';
+import { requireIdempotencyKey } from '../common/idempotency.js';
+import { isPgUniqueViolation } from '../common/pg-errors.js';
 import { DatabaseService } from '../db/database.service.js';
 import { mapLedgerEntryRow } from '../ledger/ledger.service.js';
 
@@ -134,27 +136,45 @@ export class CashSessionsService {
 
       const pageNum = query.page;
       const isPageMode = pageNum !== undefined;
+      const activeSortBy = query.sortBy ?? 'openedAt';
+      const activeSortDir = query.sortDir === 'asc' ? 'asc' : 'desc';
       const conditions = [...baseConditions];
 
       if (!isPageMode && query.cursor) {
-        const [cursorTimeRaw, cursorId] = query.cursor.split('|');
-        if (cursorTimeRaw && cursorId) {
-          const cursorDate = new Date(cursorTimeRaw);
+        const decoded = decodeTypedCursor(query.cursor, activeSortBy, activeSortDir, {
+          sortBy: 'openedAt',
+          sortDir: 'desc',
+        });
+        if (decoded && activeSortBy === 'openedAt') {
+          const cursorDate = new Date(decoded.value);
           if (!Number.isNaN(cursorDate.getTime())) {
+            const cmp = activeSortDir === 'asc' ? gt : lt;
             const cursorClause = or(
-              lt(cashSessions.openedAt, cursorDate),
-              and(eq(cashSessions.openedAt, cursorDate), lt(cashSessions.id, cursorId)),
+              cmp(cashSessions.openedAt, cursorDate),
+              and(eq(cashSessions.openedAt, cursorDate), cmp(cashSessions.id, decoded.id)),
             );
             if (cursorClause) {
               conditions.push(cursorClause);
             }
           }
+        } else if (decoded && activeSortBy === 'status') {
+          const cmp = activeSortDir === 'asc' ? gt : lt;
+          const cursorClause = or(
+            cmp(cashSessions.status, decoded.value as 'open' | 'closed'),
+            and(
+              eq(cashSessions.status, decoded.value as 'open' | 'closed'),
+              cmp(cashSessions.id, decoded.id),
+            ),
+          );
+          if (cursorClause) {
+            conditions.push(cursorClause);
+          }
         }
       }
 
-      const dirFn = query.sortDir === 'asc' ? asc : desc;
+      const dirFn = activeSortDir === 'asc' ? asc : desc;
       const orderByClauses = (() => {
-        switch (query.sortBy) {
+        switch (activeSortBy) {
           case 'closedAt':
             return [
               dirFn(cashSessions.closedAt),
@@ -168,8 +188,7 @@ export class CashSessionsService {
               desc(cashSessions.id),
             ];
           case 'status':
-            return [dirFn(cashSessions.status), desc(cashSessions.openedAt), desc(cashSessions.id)];
-          case 'openedAt':
+            return [dirFn(cashSessions.status), dirFn(cashSessions.id)];
           default:
             return [dirFn(cashSessions.openedAt), dirFn(cashSessions.id)];
         }
@@ -191,7 +210,21 @@ export class CashSessionsService {
       const sliced = hasMore ? rows.slice(0, query.limit) : rows;
       const items = await this.hydrateSessions(tx, sliced);
       const last = sliced[sliced.length - 1];
-      const nextCursor = hasMore && last ? `${last.openedAt.toISOString()}|${last.id}` : null;
+      const nextCursor =
+        hasMore && last
+          ? encodeTypedCursor(
+              activeSortBy,
+              activeSortDir,
+              activeSortBy === 'status'
+                ? last.status
+                : activeSortBy === 'closedAt'
+                  ? (last.closedAt?.toISOString() ?? '')
+                  : activeSortBy === 'difference'
+                    ? (last.differenceAmount ?? '')
+                    : last.openedAt.toISOString(),
+              last.id,
+            )
+          : null;
 
       return { items, nextCursor, totalCount };
     });
@@ -837,14 +870,6 @@ export class CashSessionsService {
       };
     });
   }
-}
-
-function requireIdempotencyKey(raw: string | undefined): string {
-  const trimmed = raw?.trim();
-  if (!trimmed) {
-    throw new BadRequestException('El encabezado Idempotency-Key es obligatorio.');
-  }
-  return trimmed;
 }
 
 function assertOpenIdempotentMatch(

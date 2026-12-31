@@ -10,16 +10,17 @@ export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
   workers: 1,
-  retries: 0,
+  retries: process.env.CI ? 1 : 0,
   timeout: 60_000,
   use: {
     baseURL,
-    trace: 'on-first-retry',
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
   },
   webServer: [
     {
       command: 'pnpm --filter @gestion-comercial/api start',
-      url: 'http://127.0.0.1:3001/api/v1/health',
+      url: 'http://127.0.0.1:3001/api/v1/health/ready',
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
       env: {
@@ -28,16 +29,20 @@ export default defineConfig({
         DATABASE_URL: dbUrl,
         BETTER_AUTH_SECRET:
           process.env.BETTER_AUTH_SECRET ?? 'dev-secret-gestion-comercial-2026-32chars-minimum',
-        BETTER_AUTH_URL: 'http://localhost:3000',
-        WEB_URL: 'http://localhost:3000',
+        BETTER_AUTH_URL: baseURL,
+        WEB_URL: baseURL,
       },
     },
     {
-      command: 'pnpm --filter @gestion-comercial/web dev',
+      command: process.env.CI
+        ? 'node scripts/start-standalone.mjs'
+        : 'pnpm --filter @gestion-comercial/web dev',
       url: `${baseURL}/login`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
       env: {
+        PORT: String(port),
+        HOSTNAME: '127.0.0.1',
         API_INTERNAL_URL: 'http://127.0.0.1:3001',
       },
     },

@@ -1,20 +1,11 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import {
-  createDb,
-  type SeedResult,
-  sales,
-  seedDatabase,
-  taxRates,
-  withOrganization,
-} from '@gestion-comercial/db';
+import { createDb, sales, taxRates, withOrganization } from '@gestion-comercial/db';
+import { type SeedResult, seedDatabase } from '@gestion-comercial/db/seed';
 import { computeRucCheckDigit } from '@gestion-comercial/domain';
 import type { INestApplication } from '@nestjs/common';
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { eq } from 'drizzle-orm';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createConfiguredApp } from '../../src/app.factory.js';
+import { createIsolatedTestDb, type IsolatedTestDb } from './helpers/shared-pg.js';
 
 async function signInBearer(baseUrl: string, email: string, password: string): Promise<string> {
   const res = await fetch(`${baseUrl}/api/auth/sign-in/email`, {
@@ -36,7 +27,7 @@ function makeValidRuc(baseTenDigits: string): string {
 }
 
 describe('Slice 04 integration: Registrar ventas + concurrencia FOR UPDATE + IGV + RLS + CHECK + CASL', () => {
-  let container: StartedPostgreSqlContainer;
+  let testDb: IsolatedTestDb;
   let adminUrl: string;
   let appUserUrl: string;
   let seed: SeedResult;
@@ -49,28 +40,9 @@ describe('Slice 04 integration: Registrar ventas + concurrencia FOR UPDATE + IGV
   let tokenAdminB: string;
 
   beforeAll(async () => {
-    container = await new PostgreSqlContainer('postgres:18')
-      .withDatabase('gestion_comercial')
-      .withUsername('postgres')
-      .withPassword('postgres_test_password')
-      .start();
-
-    adminUrl = container.getConnectionUri();
-    const host = container.getHost();
-    const port = container.getMappedPort(5432);
-    appUserUrl = `postgresql://app_user:app_dev_password@${host}:${port}/gestion_comercial`;
-
-    const initSqlPath = resolve(import.meta.dirname, '../../../../infra/scripts/init-db.sql');
-    const initSql = readFileSync(initSqlPath, 'utf8');
-
-    const { pool: adminPool, db: adminDb } = createDb(adminUrl);
-    try {
-      await adminPool.query(initSql);
-      const migrationsFolder = resolve(import.meta.dirname, '../../../../packages/db/drizzle');
-      await migrate(adminDb, { migrationsFolder });
-    } finally {
-      await adminPool.end();
-    }
+    testDb = await createIsolatedTestDb('sales-slice04');
+    adminUrl = testDb.adminUrl;
+    appUserUrl = testDb.appUserUrl;
 
     seed = await seedDatabase(adminUrl);
 
@@ -97,7 +69,7 @@ describe('Slice 04 integration: Registrar ventas + concurrencia FOR UPDATE + IGV
 
   afterAll(async () => {
     await app?.close();
-    await container?.stop();
+    await testDb?.cleanup();
   });
 
   it('handles atomic concurrent correlativos, IGV derivation + snapshot, USD conversion, historical gaps/void-gap/duplicates, CASL, RLS, and CHECK constraints', async () => {
@@ -297,6 +269,7 @@ describe('Slice 04 integration: Registrar ventas + concurrencia FOR UPDATE + IGV
     const { pool: adminPool, db: adminDb } = createDb(adminUrl);
     try {
       await adminDb.insert(taxRates).values({
+        organizationId: seed.orgA.id,
         kind: 'igv',
         rate: '0.1900',
         validFrom: '2003-08-01',
@@ -942,5 +915,70 @@ describe('Slice 04 integration: Registrar ventas + concurrencia FOR UPDATE + IGV
     } finally {
       await pool.end();
     }
+  });
+
+  it('supports optional Idempotency-Key replay and conflict detection on POST /sales', async () => {
+    const custRes = await fetch(`${baseUrl}/api/v1/counterparties`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminA}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        documentType: '1',
+        documentNumber: '78901234',
+        legalName: 'Cliente Idempotente Venta',
+        isCustomer: true,
+        isSupplier: false,
+      }),
+    });
+    expect(custRes.status).toBe(201);
+    const customer = (await custRes.json()) as { id: string };
+
+    const salePayload = {
+      origin: 'this_system',
+      voucherType: '03',
+      counterpartyId: customer.id,
+      currency: 'PEN',
+      amount: '59.00',
+      includesIgv: true,
+    };
+
+    const firstRes = await fetch(`${baseUrl}/api/v1/sales`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminA}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': 'sale-idem-test-1',
+      },
+      body: JSON.stringify(salePayload),
+    });
+    expect(firstRes.status).toBe(201);
+    const first = (await firstRes.json()) as { id: string; correlativo: number | null };
+
+    const replayRes = await fetch(`${baseUrl}/api/v1/sales`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminA}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': 'sale-idem-test-1',
+      },
+      body: JSON.stringify(salePayload),
+    });
+    expect(replayRes.status).toBe(201);
+    const replay = (await replayRes.json()) as { id: string; correlativo: number | null };
+    expect(replay.id).toBe(first.id);
+    expect(replay.correlativo).toBe(first.correlativo);
+
+    const conflictRes = await fetch(`${baseUrl}/api/v1/sales`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminA}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': 'sale-idem-test-1',
+      },
+      body: JSON.stringify({ ...salePayload, amount: '118.00' }),
+    });
+    expect(conflictRes.status).toBe(409);
   });
 });

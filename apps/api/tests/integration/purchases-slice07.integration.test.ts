@@ -1,23 +1,19 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   createDb,
   ledgerEntries,
   paymentObligations,
   payments,
   purchases,
-  type SeedResult,
-  seedDatabase,
   taxRates,
   withOrganization,
 } from '@gestion-comercial/db';
+import { type SeedResult, seedDatabase } from '@gestion-comercial/db/seed';
 import { businessDate, computeRucCheckDigit } from '@gestion-comercial/domain';
 import type { INestApplication } from '@nestjs/common';
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { eq } from 'drizzle-orm';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createConfiguredApp } from '../../src/app.factory.js';
+import { createIsolatedTestDb, type IsolatedTestDb } from './helpers/shared-pg.js';
 
 async function signInBearer(baseUrl: string, email: string, password: string): Promise<string> {
   const res = await fetch(`${baseUrl}/api/auth/sign-in/email`, {
@@ -39,7 +35,7 @@ function makeValidRuc(baseTenDigits: string): string {
 }
 
 describe('Slice 07 integration: Compras + series libres por proveedor + duplicado/huecos + pago salida + CASL + RLS + CHECK', () => {
-  let container: StartedPostgreSqlContainer;
+  let testDb: IsolatedTestDb;
   let adminUrl: string;
   let appUserUrl: string;
   let seed: SeedResult;
@@ -52,28 +48,9 @@ describe('Slice 07 integration: Compras + series libres por proveedor + duplicad
   let tokenAdminB: string;
 
   beforeAll(async () => {
-    container = await new PostgreSqlContainer('postgres:18')
-      .withDatabase('gestion_comercial')
-      .withUsername('postgres')
-      .withPassword('postgres_test_password')
-      .start();
-
-    adminUrl = container.getConnectionUri();
-    const host = container.getHost();
-    const port = container.getMappedPort(5432);
-    appUserUrl = `postgresql://app_user:app_dev_password@${host}:${port}/gestion_comercial`;
-
-    const initSqlPath = resolve(import.meta.dirname, '../../../../infra/scripts/init-db.sql');
-    const initSql = readFileSync(initSqlPath, 'utf8');
-
-    const { pool: adminPool, db: adminDb } = createDb(adminUrl);
-    try {
-      await adminPool.query(initSql);
-      const migrationsFolder = resolve(import.meta.dirname, '../../../../packages/db/drizzle');
-      await migrate(adminDb, { migrationsFolder });
-    } finally {
-      await adminPool.end();
-    }
+    testDb = await createIsolatedTestDb('purchases-slice07');
+    adminUrl = testDb.adminUrl;
+    appUserUrl = testDb.appUserUrl;
 
     seed = await seedDatabase(adminUrl);
 
@@ -100,7 +77,7 @@ describe('Slice 07 integration: Compras + series libres por proveedor + duplicad
 
   afterAll(async () => {
     await app?.close();
-    await container?.stop();
+    await testDb?.cleanup();
   });
 
   it('registers purchase with IGV snapshot, pays outgoing with Idempotency-Key, detects gaps, blocks same-supplier duplicates, allows second supplier', async () => {
@@ -755,6 +732,7 @@ describe('Slice 07 integration: Compras + series libres por proveedor + duplicad
     const { pool: adminPool, db: adminDb } = createDb(adminUrl);
     try {
       await adminDb.insert(taxRates).values({
+        organizationId: seed.orgA.id,
         kind: 'igv',
         rate: '0.1000',
         validFrom: '2010-01-01',
@@ -791,5 +769,51 @@ describe('Slice 07 integration: Compras + series libres por proveedor + duplicad
     expect(histJson.purchase.subtotal).toBe('100.00');
     expect(histJson.purchase.igvAmount).toBe('10.00');
     expect(histJson.purchase.total).toBe('110.00');
+
+    // Optional Idempotency-Key replay and 409 conflict detection on POST /purchases
+    const idemPurchasePayload = {
+      supplierId: supplierA.id,
+      voucherType: '01',
+      series: 'F099',
+      correlativo: 77,
+      amount: '118.00',
+      includesIgv: true,
+      isCreditFiscal: true,
+    };
+    const purFirstRes = await fetch(`${baseUrl}/api/v1/purchases`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminA}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': 'purchase-idem-test-1',
+      },
+      body: JSON.stringify(idemPurchasePayload),
+    });
+    expect(purFirstRes.status).toBe(201);
+    const purFirst = (await purFirstRes.json()) as { purchase: { id: string } };
+
+    const purReplayRes = await fetch(`${baseUrl}/api/v1/purchases`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminA}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': 'purchase-idem-test-1',
+      },
+      body: JSON.stringify(idemPurchasePayload),
+    });
+    expect(purReplayRes.status).toBe(201);
+    const purReplay = (await purReplayRes.json()) as { purchase: { id: string } };
+    expect(purReplay.purchase.id).toBe(purFirst.purchase.id);
+
+    const purConflictRes = await fetch(`${baseUrl}/api/v1/purchases`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenAdminA}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': 'purchase-idem-test-1',
+      },
+      body: JSON.stringify({ ...idemPurchasePayload, amount: '236.00' }),
+    });
+    expect(purConflictRes.status).toBe(409);
   });
 });

@@ -4,6 +4,169 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type ProblemDetails = {
+    type: string;
+    title: string;
+    status: number;
+    detail?: string;
+    instance?: string;
+    openSessionId?: string;
+    errors?: Array<{
+        path: string;
+        message: string;
+    }>;
+};
+
+export type OrganizationConfig = {
+    id: string;
+    legalName: string;
+    tradeName: string | null;
+    ruc: string;
+    taxRegime: 'nrus' | 'rer' | 'mype_tributario' | 'general';
+    establishmentCode: string;
+    economicActivity: string | null;
+    address: string | null;
+    phone: string | null;
+    email: string | null;
+    logoUrl: string | null;
+    defaultVoucherType: '12' | '01' | '03' | '07' | '08';
+    isSetupComplete: boolean;
+    updatedAt: string | null;
+};
+
+export type VoucherSeries = {
+    id: string;
+    organizationId: string;
+    voucherType: '12' | '01' | '03' | '07' | '08';
+    series: string;
+    numberingMode: 'auto' | 'manual';
+    startingCorrelativo: number;
+    lastUsedCorrelativo: number;
+    nextCorrelativo: number;
+    validFrom: string;
+    validTo: string | null;
+    isDefault: boolean;
+    isActive: boolean;
+    externalSystem: string | null;
+    notes: string | null;
+    createdAt: string;
+    updatedAt: string | null;
+};
+
+export type TaxRate = {
+    id: string;
+    kind: 'igv';
+    rate: string;
+    percentageLabel: string;
+    validFrom: string;
+    validTo: string | null;
+    legalReference: string | null;
+    isActive: boolean;
+    createdAt: string;
+};
+
+export type LegalThreshold = {
+    id: string;
+    kind: 'banking_law' | 'unidentified_boleta' | 'uit';
+    amount: string;
+    currency: 'PEN' | 'USD';
+    validFrom: string;
+    validTo: string | null;
+    legalReference: string | null;
+    isActive: boolean;
+    createdAt: string;
+};
+
+export type OrganizationUser = {
+    id: string;
+    userId: string;
+    name: string;
+    email: string;
+    role: 'admin' | 'cashier' | 'seller' | 'accountant';
+    roleLabel: string;
+    isActive: boolean;
+    isOwner: boolean;
+    isCurrentUser: boolean;
+    createdAt: string;
+};
+
+export type AccountWithBalance = {
+    id: string;
+    organizationId: string;
+    kind: 'cash_box' | 'bank' | 'wallet' | 'card';
+    name: string;
+    bankName: string | null;
+    accountNumber: string | null;
+    cci: string | null;
+    currency: 'PEN' | 'USD';
+    openingBalance: string;
+    balance: string;
+    isActive: boolean;
+    createdAt: string;
+};
+
+export type Counterparty = {
+    id: string;
+    organizationId: string;
+    isCustomer: boolean;
+    isSupplier: boolean;
+    documentType: '0' | '1' | '4' | '6' | '7';
+    documentNumber: string;
+    legalName: string;
+    tradeName: string | null;
+    address: string | null;
+    email: string | null;
+    phone: string | null;
+    paymentTermsDays: number;
+    isActive: boolean;
+    createdAt: string;
+    createdBy: string;
+    updatedAt: string | null;
+    updatedBy: string | null;
+};
+
+export type Sale = {
+    id: string;
+    organizationId: string;
+    voucherType: '12' | '01' | '03' | '07' | '08';
+    series: string | null;
+    correlativo: number | null;
+    voucherNumber: string | null;
+    issueDate: string;
+    counterpartyId: string | null;
+    counterparty: {
+        id: string;
+        documentType: '0' | '1' | '4' | '6' | '7';
+        documentNumber: string;
+        legalName: string;
+        tradeName: string | null;
+    } | null;
+    currency: 'PEN' | 'USD';
+    exchangeRate: string | null;
+    subtotal: string;
+    discountAmount: string;
+    igvRate: string;
+    igvAmount: string;
+    otherTaxesAmount: string;
+    total: string;
+    totalPen: string;
+    paymentCondition: 'cash' | 'credit';
+    creditDueDate: string | null;
+    installmentCount: number;
+    paymentStatus: 'paid' | 'partial' | 'pending' | 'overdue' | 'voided';
+    paidAmount: string;
+    remainingAmount: string;
+    status: 'draft' | 'confirmed' | 'voided';
+    notes: string | null;
+    origin: 'this_system' | 'external';
+    sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
+    createdAt: string;
+    createdBy: string;
+    createdByName: string;
+    updatedAt: string | null;
+    updatedBy: string | null;
+};
+
 export type GetHealthData = {
     body?: never;
     path?: never;
@@ -15,18 +178,7 @@ export type GetHealthErrors = {
     /**
      * Servicio no disponible
      */
-    503: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    503: ProblemDetails;
 };
 
 export type GetHealthError = GetHealthErrors[keyof GetHealthErrors];
@@ -44,6 +196,55 @@ export type GetHealthResponses = {
 
 export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
 
+export type GetHealthLiveData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/health/live';
+};
+
+export type GetHealthLiveResponses = {
+    /**
+     * Proceso activo
+     */
+    200: {
+        status: 'ok';
+        timestamp: string;
+    };
+};
+
+export type GetHealthLiveResponse = GetHealthLiveResponses[keyof GetHealthLiveResponses];
+
+export type GetHealthReadyData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/health/ready';
+};
+
+export type GetHealthReadyErrors = {
+    /**
+     * Servicio aún no listo
+     */
+    503: ProblemDetails;
+};
+
+export type GetHealthReadyError = GetHealthReadyErrors[keyof GetHealthReadyErrors];
+
+export type GetHealthReadyResponses = {
+    /**
+     * Servicio listo para recibir tráfico
+     */
+    200: {
+        status: 'ok' | 'error';
+        db: 'up' | 'down';
+        jobs: 'up' | 'down';
+        timestamp: string;
+    };
+};
+
+export type GetHealthReadyResponse = GetHealthReadyResponses[keyof GetHealthReadyResponses];
+
 export type GetMeData = {
     body?: never;
     path?: never;
@@ -55,33 +256,11 @@ export type GetMeErrors = {
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
 };
 
 export type GetMeError = GetMeErrors[keyof GetMeErrors];
@@ -103,6 +282,106 @@ export type GetMeResponses = {
 
 export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
 
+export type GetSetupStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/setup/status';
+};
+
+export type GetSetupStatusErrors = {
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+};
+
+export type GetSetupStatusError = GetSetupStatusErrors[keyof GetSetupStatusErrors];
+
+export type GetSetupStatusResponses = {
+    /**
+     * Estado actual del asistente de primera vez
+     */
+    200: {
+        isSetupComplete: boolean;
+        canComplete: boolean;
+        missingRequirements: Array<string>;
+        steps: {
+            company: {
+                completed: boolean;
+                legalName: string;
+                ruc: string;
+                taxRegime: 'nrus' | 'rer' | 'mype_tributario' | 'general';
+            };
+            cashBox: {
+                completed: boolean;
+                activeCashBoxCount: number;
+            };
+            voucherSeries: {
+                completed: boolean;
+                activeSeriesCount: number;
+                hasBoletaSeries: boolean;
+                hasFacturaSeries: boolean;
+            };
+            paymentMethods: {
+                completed: boolean;
+                enabledCount: number;
+            };
+            team: {
+                completed: boolean;
+                activeMembersCount: number;
+                nonAdminMembersCount: number;
+            };
+        };
+    };
+};
+
+export type GetSetupStatusResponse = GetSetupStatusResponses[keyof GetSetupStatusResponses];
+
+export type CompleteSetupData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/setup/complete';
+};
+
+export type CompleteSetupErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: ProblemDetails;
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+    /**
+     * Conflicto con el estado actual
+     */
+    409: ProblemDetails;
+};
+
+export type CompleteSetupError = CompleteSetupErrors[keyof CompleteSetupErrors];
+
+export type CompleteSetupResponses = {
+    /**
+     * Configuración inicial completada
+     */
+    200: {
+        isSetupComplete: true;
+        completedAt: string;
+    };
+};
+
+export type CompleteSetupResponse = CompleteSetupResponses[keyof CompleteSetupResponses];
+
 export type GetOrganizationConfigData = {
     body?: never;
     path?: never;
@@ -114,33 +393,11 @@ export type GetOrganizationConfigErrors = {
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
 };
 
 export type GetOrganizationConfigError = GetOrganizationConfigErrors[keyof GetOrganizationConfigErrors];
@@ -149,22 +406,7 @@ export type GetOrganizationConfigResponses = {
     /**
      * Datos de la empresa
      */
-    200: {
-        id: string;
-        legalName: string;
-        tradeName: string | null;
-        ruc: string;
-        taxRegime: 'nrus' | 'rer' | 'mype_tributario' | 'general';
-        establishmentCode: string;
-        economicActivity: string | null;
-        address: string | null;
-        phone: string | null;
-        email: string | null;
-        logoUrl: string | null;
-        defaultVoucherType: '12' | '01' | '03' | '07' | '08';
-        isSetupComplete: boolean;
-        updatedAt: string | null;
-    };
+    200: OrganizationConfig;
 };
 
 export type GetOrganizationConfigResponse = GetOrganizationConfigResponses[keyof GetOrganizationConfigResponses];
@@ -193,63 +435,19 @@ export type UpdateOrganizationConfigErrors = {
     /**
      * Solicitud inválida o validación fallida
      */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    400: ProblemDetails;
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
     /**
      * Conflicto con el estado actual
      */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    409: ProblemDetails;
 };
 
 export type UpdateOrganizationConfigError = UpdateOrganizationConfigErrors[keyof UpdateOrganizationConfigErrors];
@@ -258,22 +456,7 @@ export type UpdateOrganizationConfigResponses = {
     /**
      * Datos actualizados de la empresa
      */
-    200: {
-        id: string;
-        legalName: string;
-        tradeName: string | null;
-        ruc: string;
-        taxRegime: 'nrus' | 'rer' | 'mype_tributario' | 'general';
-        establishmentCode: string;
-        economicActivity: string | null;
-        address: string | null;
-        phone: string | null;
-        email: string | null;
-        logoUrl: string | null;
-        defaultVoucherType: '12' | '01' | '03' | '07' | '08';
-        isSetupComplete: boolean;
-        updatedAt: string | null;
-    };
+    200: OrganizationConfig;
 };
 
 export type UpdateOrganizationConfigResponse = UpdateOrganizationConfigResponses[keyof UpdateOrganizationConfigResponses];
@@ -289,33 +472,11 @@ export type ListVoucherSeriesErrors = {
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
 };
 
 export type ListVoucherSeriesError = ListVoucherSeriesErrors[keyof ListVoucherSeriesErrors];
@@ -369,63 +530,19 @@ export type CreateVoucherSeriesErrors = {
     /**
      * Solicitud inválida o validación fallida
      */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    400: ProblemDetails;
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
     /**
      * Conflicto con el estado actual
      */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    409: ProblemDetails;
 };
 
 export type CreateVoucherSeriesError = CreateVoucherSeriesErrors[keyof CreateVoucherSeriesErrors];
@@ -434,24 +551,7 @@ export type CreateVoucherSeriesResponses = {
     /**
      * Serie creada
      */
-    201: {
-        id: string;
-        organizationId: string;
-        voucherType: '12' | '01' | '03' | '07' | '08';
-        series: string;
-        numberingMode: 'auto' | 'manual';
-        startingCorrelativo: number;
-        lastUsedCorrelativo: number;
-        nextCorrelativo: number;
-        validFrom: string;
-        validTo: string | null;
-        isDefault: boolean;
-        isActive: boolean;
-        externalSystem: string | null;
-        notes: string | null;
-        createdAt: string;
-        updatedAt: string | null;
-    };
+    201: VoucherSeries;
 };
 
 export type CreateVoucherSeriesResponse = CreateVoucherSeriesResponses[keyof CreateVoucherSeriesResponses];
@@ -476,78 +576,23 @@ export type UpdateVoucherSeriesErrors = {
     /**
      * Solicitud inválida o validación fallida
      */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    400: ProblemDetails;
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
     /**
      * Serie no encontrada
      */
-    404: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    404: ProblemDetails;
     /**
      * Conflicto con el estado actual
      */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    409: ProblemDetails;
 };
 
 export type UpdateVoucherSeriesError = UpdateVoucherSeriesErrors[keyof UpdateVoucherSeriesErrors];
@@ -556,24 +601,7 @@ export type UpdateVoucherSeriesResponses = {
     /**
      * Serie actualizada
      */
-    200: {
-        id: string;
-        organizationId: string;
-        voucherType: '12' | '01' | '03' | '07' | '08';
-        series: string;
-        numberingMode: 'auto' | 'manual';
-        startingCorrelativo: number;
-        lastUsedCorrelativo: number;
-        nextCorrelativo: number;
-        validFrom: string;
-        validTo: string | null;
-        isDefault: boolean;
-        isActive: boolean;
-        externalSystem: string | null;
-        notes: string | null;
-        createdAt: string;
-        updatedAt: string | null;
-    };
+    200: VoucherSeries;
 };
 
 export type UpdateVoucherSeriesResponse = UpdateVoucherSeriesResponses[keyof UpdateVoucherSeriesResponses];
@@ -594,78 +622,23 @@ export type CloseVoucherSeriesErrors = {
     /**
      * Solicitud inválida o validación fallida
      */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    400: ProblemDetails;
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
     /**
      * Serie no encontrada
      */
-    404: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    404: ProblemDetails;
     /**
      * Conflicto con el estado actual
      */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    409: ProblemDetails;
 };
 
 export type CloseVoucherSeriesError = CloseVoucherSeriesErrors[keyof CloseVoucherSeriesErrors];
@@ -674,24 +647,7 @@ export type CloseVoucherSeriesResponses = {
     /**
      * Serie cerrada
      */
-    200: {
-        id: string;
-        organizationId: string;
-        voucherType: '12' | '01' | '03' | '07' | '08';
-        series: string;
-        numberingMode: 'auto' | 'manual';
-        startingCorrelativo: number;
-        lastUsedCorrelativo: number;
-        nextCorrelativo: number;
-        validFrom: string;
-        validTo: string | null;
-        isDefault: boolean;
-        isActive: boolean;
-        externalSystem: string | null;
-        notes: string | null;
-        createdAt: string;
-        updatedAt: string | null;
-    };
+    200: VoucherSeries;
 };
 
 export type CloseVoucherSeriesResponse = CloseVoucherSeriesResponses[keyof CloseVoucherSeriesResponses];
@@ -707,33 +663,11 @@ export type ListTaxRatesErrors = {
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
 };
 
 export type ListTaxRatesError = ListTaxRatesErrors[keyof ListTaxRatesErrors];
@@ -775,63 +709,19 @@ export type CreateTaxRateErrors = {
     /**
      * Solicitud inválida o validación fallida
      */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    400: ProblemDetails;
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
     /**
      * Conflicto con el estado actual
      */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    409: ProblemDetails;
 };
 
 export type CreateTaxRateError = CreateTaxRateErrors[keyof CreateTaxRateErrors];
@@ -840,17 +730,7 @@ export type CreateTaxRateResponses = {
     /**
      * Tasa creada
      */
-    201: {
-        id: string;
-        kind: 'igv';
-        rate: string;
-        percentageLabel: string;
-        validFrom: string;
-        validTo: string | null;
-        legalReference: string | null;
-        isActive: boolean;
-        createdAt: string;
-    };
+    201: TaxRate;
 };
 
 export type CreateTaxRateResponse = CreateTaxRateResponses[keyof CreateTaxRateResponses];
@@ -866,33 +746,11 @@ export type ListLegalThresholdsErrors = {
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
 };
 
 export type ListLegalThresholdsError = ListLegalThresholdsErrors[keyof ListLegalThresholdsErrors];
@@ -935,63 +793,19 @@ export type CreateLegalThresholdErrors = {
     /**
      * Solicitud inválida o validación fallida
      */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    400: ProblemDetails;
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
     /**
      * Conflicto con el estado actual
      */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    409: ProblemDetails;
 };
 
 export type CreateLegalThresholdError = CreateLegalThresholdErrors[keyof CreateLegalThresholdErrors];
@@ -1000,17 +814,7 @@ export type CreateLegalThresholdResponses = {
     /**
      * Tope legal creado
      */
-    201: {
-        id: string;
-        kind: 'banking_law' | 'unidentified_boleta' | 'uit';
-        amount: string;
-        currency: 'PEN' | 'USD';
-        validFrom: string;
-        validTo: string | null;
-        legalReference: string | null;
-        isActive: boolean;
-        createdAt: string;
-    };
+    201: LegalThreshold;
 };
 
 export type CreateLegalThresholdResponse = CreateLegalThresholdResponses[keyof CreateLegalThresholdResponses];
@@ -1031,33 +835,11 @@ export type ListConfigAuditLogErrors = {
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
 };
 
 export type ListConfigAuditLogError = ListConfigAuditLogErrors[keyof ListConfigAuditLogErrors];
@@ -1103,78 +885,23 @@ export type RevertConfigAuditLogErrors = {
     /**
      * Solicitud inválida o validación fallida
      */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    400: ProblemDetails;
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
     /**
      * Registro de auditoría no encontrado
      */
-    404: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    404: ProblemDetails;
     /**
      * Conflicto con el estado actual
      */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    409: ProblemDetails;
 };
 
 export type RevertConfigAuditLogError = RevertConfigAuditLogErrors[keyof RevertConfigAuditLogErrors];
@@ -1201,1807 +928,6 @@ export type RevertConfigAuditLogResponses = {
 
 export type RevertConfigAuditLogResponse = RevertConfigAuditLogResponses[keyof RevertConfigAuditLogResponses];
 
-export type ListAccountsData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/accounts';
-};
-
-export type ListAccountsErrors = {
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type ListAccountsError = ListAccountsErrors[keyof ListAccountsErrors];
-
-export type ListAccountsResponses = {
-    /**
-     * Listado de cuentas y saldos
-     */
-    200: {
-        items: Array<{
-            id: string;
-            organizationId: string;
-            kind: 'cash_box' | 'bank' | 'wallet' | 'card';
-            name: string;
-            bankName: string | null;
-            accountNumber: string | null;
-            cci: string | null;
-            currency: 'PEN' | 'USD';
-            openingBalance: string;
-            balance: string;
-            isActive: boolean;
-            createdAt: string;
-        }>;
-        asOf: string;
-    };
-};
-
-export type ListAccountsResponse = ListAccountsResponses[keyof ListAccountsResponses];
-
-export type CreateAccountData = {
-    body: {
-        kind: 'cash_box' | 'bank' | 'wallet' | 'card';
-        name: string;
-        bankName?: string | null;
-        accountNumber?: string | null;
-        cci?: string | null;
-        currency?: 'PEN' | 'USD';
-        openingBalance?: string;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v1/accounts';
-};
-
-export type CreateAccountErrors = {
-    /**
-     * Solicitud inválida o validación fallida
-     */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Conflicto con el estado actual
-     */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type CreateAccountError = CreateAccountErrors[keyof CreateAccountErrors];
-
-export type CreateAccountResponses = {
-    /**
-     * Cuenta creada
-     */
-    201: {
-        id: string;
-        organizationId: string;
-        kind: 'cash_box' | 'bank' | 'wallet' | 'card';
-        name: string;
-        bankName: string | null;
-        accountNumber: string | null;
-        cci: string | null;
-        currency: 'PEN' | 'USD';
-        openingBalance: string;
-        balance: string;
-        isActive: boolean;
-        createdAt: string;
-    };
-};
-
-export type CreateAccountResponse = CreateAccountResponses[keyof CreateAccountResponses];
-
-export type UpdateAccountData = {
-    body: {
-        name?: string;
-        bankName?: string | null;
-        accountNumber?: string | null;
-        cci?: string | null;
-        isActive?: boolean;
-    };
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/accounts/{id}';
-};
-
-export type UpdateAccountErrors = {
-    /**
-     * Solicitud inválida o validación fallida
-     */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Cuenta no encontrada
-     */
-    404: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Conflicto con el estado actual
-     */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type UpdateAccountError = UpdateAccountErrors[keyof UpdateAccountErrors];
-
-export type UpdateAccountResponses = {
-    /**
-     * Cuenta actualizada
-     */
-    200: {
-        id: string;
-        organizationId: string;
-        kind: 'cash_box' | 'bank' | 'wallet' | 'card';
-        name: string;
-        bankName: string | null;
-        accountNumber: string | null;
-        cci: string | null;
-        currency: 'PEN' | 'USD';
-        openingBalance: string;
-        balance: string;
-        isActive: boolean;
-        createdAt: string;
-    };
-};
-
-export type UpdateAccountResponse = UpdateAccountResponses[keyof UpdateAccountResponses];
-
-export type ListLedgerEntriesData = {
-    body?: never;
-    path?: never;
-    query?: {
-        accountId?: string;
-        from?: string;
-        to?: string;
-        limit?: number;
-        cursor?: string;
-        page?: number;
-        sortBy?: 'occurredAt' | 'businessDate' | 'amount' | 'direction';
-        sortDir?: 'asc' | 'desc';
-    };
-    url: '/api/v1/ledger/entries';
-};
-
-export type ListLedgerEntriesErrors = {
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type ListLedgerEntriesError = ListLedgerEntriesErrors[keyof ListLedgerEntriesErrors];
-
-export type ListLedgerEntriesResponses = {
-    /**
-     * Listado de movimientos
-     */
-    200: {
-        items: Array<{
-            id: string;
-            organizationId: string;
-            accountId: string;
-            accountName: string;
-            accountKind: 'cash_box' | 'bank' | 'wallet' | 'card';
-            direction: 'in' | 'out';
-            amount: string;
-            currency: 'PEN' | 'USD';
-            occurredAt: string;
-            businessDate: string;
-            sourceType: 'payment' | 'cash_session' | 'adjustment' | 'manual';
-            note: string | null;
-            createdAt: string;
-            createdBy: string;
-            createdByName: string;
-        }>;
-        nextCursor: string | null;
-        totalCount: number;
-        asOf: string;
-    };
-};
-
-export type ListLedgerEntriesResponse = ListLedgerEntriesResponses[keyof ListLedgerEntriesResponses];
-
-export type CreateLedgerEntryData = {
-    body: {
-        accountId: string;
-        direction: 'in' | 'out';
-        amount: string;
-        occurredAt?: string;
-        note?: string | null;
-    };
-    headers: {
-        'idempotency-key': string;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v1/ledger/entries';
-};
-
-export type CreateLedgerEntryErrors = {
-    /**
-     * Solicitud inválida o validación fallida
-     */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Cuenta no encontrada
-     */
-    404: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Conflicto con el estado actual
-     */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type CreateLedgerEntryError = CreateLedgerEntryErrors[keyof CreateLedgerEntryErrors];
-
-export type CreateLedgerEntryResponses = {
-    /**
-     * Movimiento registrado
-     */
-    201: {
-        id: string;
-        organizationId: string;
-        accountId: string;
-        accountName: string;
-        accountKind: 'cash_box' | 'bank' | 'wallet' | 'card';
-        direction: 'in' | 'out';
-        amount: string;
-        currency: 'PEN' | 'USD';
-        occurredAt: string;
-        businessDate: string;
-        sourceType: 'payment' | 'cash_session' | 'adjustment' | 'manual';
-        note: string | null;
-        createdAt: string;
-        createdBy: string;
-        createdByName: string;
-    };
-};
-
-export type CreateLedgerEntryResponse = CreateLedgerEntryResponses[keyof CreateLedgerEntryResponses];
-
-export type ListCounterpartiesData = {
-    body?: never;
-    path?: never;
-    query?: {
-        role?: 'customer' | 'supplier';
-        q?: string;
-        activeOnly?: 'true' | 'false';
-        limit?: number;
-        cursor?: string;
-        page?: number;
-        sortBy?: 'legalName' | 'documentNumber' | 'isActive' | 'createdAt';
-        sortDir?: 'asc' | 'desc';
-    };
-    url: '/api/v1/counterparties';
-};
-
-export type ListCounterpartiesErrors = {
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type ListCounterpartiesError = ListCounterpartiesErrors[keyof ListCounterpartiesErrors];
-
-export type ListCounterpartiesResponses = {
-    /**
-     * Listado de clientes y proveedores
-     */
-    200: {
-        items: Array<{
-            id: string;
-            organizationId: string;
-            isCustomer: boolean;
-            isSupplier: boolean;
-            documentType: '0' | '1' | '4' | '6' | '7';
-            documentNumber: string;
-            legalName: string;
-            tradeName: string | null;
-            address: string | null;
-            email: string | null;
-            phone: string | null;
-            paymentTermsDays: number;
-            isActive: boolean;
-            createdAt: string;
-            createdBy: string;
-            updatedAt: string | null;
-            updatedBy: string | null;
-        }>;
-        nextCursor: string | null;
-        totalCount: number;
-    };
-};
-
-export type ListCounterpartiesResponse = ListCounterpartiesResponses[keyof ListCounterpartiesResponses];
-
-export type CreateCounterpartyData = {
-    body: {
-        isCustomer?: boolean;
-        isSupplier?: boolean;
-        documentType: '0' | '1' | '4' | '6' | '7';
-        documentNumber: string;
-        legalName: string;
-        tradeName?: string | null;
-        address?: string | null;
-        email?: string | null;
-        phone?: string | null;
-        paymentTermsDays?: number;
-        unifyIfExists?: boolean;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v1/counterparties';
-};
-
-export type CreateCounterpartyErrors = {
-    /**
-     * Solicitud inválida o validación fallida
-     */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Conflicto con el estado actual
-     */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type CreateCounterpartyError = CreateCounterpartyErrors[keyof CreateCounterpartyErrors];
-
-export type CreateCounterpartyResponses = {
-    /**
-     * Registro creado o unificado
-     */
-    201: {
-        id: string;
-        organizationId: string;
-        isCustomer: boolean;
-        isSupplier: boolean;
-        documentType: '0' | '1' | '4' | '6' | '7';
-        documentNumber: string;
-        legalName: string;
-        tradeName: string | null;
-        address: string | null;
-        email: string | null;
-        phone: string | null;
-        paymentTermsDays: number;
-        isActive: boolean;
-        createdAt: string;
-        createdBy: string;
-        updatedAt: string | null;
-        updatedBy: string | null;
-    };
-};
-
-export type CreateCounterpartyResponse = CreateCounterpartyResponses[keyof CreateCounterpartyResponses];
-
-export type GetCounterpartyData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/counterparties/{id}';
-};
-
-export type GetCounterpartyErrors = {
-    /**
-     * Solicitud inválida o validación fallida
-     */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Registro no encontrado
-     */
-    404: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Conflicto con el estado actual
-     */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type GetCounterpartyError = GetCounterpartyErrors[keyof GetCounterpartyErrors];
-
-export type GetCounterpartyResponses = {
-    /**
-     * Detalle del registro
-     */
-    200: {
-        id: string;
-        organizationId: string;
-        isCustomer: boolean;
-        isSupplier: boolean;
-        documentType: '0' | '1' | '4' | '6' | '7';
-        documentNumber: string;
-        legalName: string;
-        tradeName: string | null;
-        address: string | null;
-        email: string | null;
-        phone: string | null;
-        paymentTermsDays: number;
-        isActive: boolean;
-        createdAt: string;
-        createdBy: string;
-        updatedAt: string | null;
-        updatedBy: string | null;
-    };
-};
-
-export type GetCounterpartyResponse = GetCounterpartyResponses[keyof GetCounterpartyResponses];
-
-export type UpdateCounterpartyData = {
-    body: {
-        isCustomer?: boolean;
-        isSupplier?: boolean;
-        documentType?: '0' | '1' | '4' | '6' | '7';
-        documentNumber?: string;
-        legalName?: string;
-        tradeName?: string | null;
-        address?: string | null;
-        email?: string | null;
-        phone?: string | null;
-        paymentTermsDays?: number;
-        isActive?: boolean;
-    };
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/counterparties/{id}';
-};
-
-export type UpdateCounterpartyErrors = {
-    /**
-     * Solicitud inválida o validación fallida
-     */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Registro no encontrado
-     */
-    404: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Conflicto con el estado actual
-     */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type UpdateCounterpartyError = UpdateCounterpartyErrors[keyof UpdateCounterpartyErrors];
-
-export type UpdateCounterpartyResponses = {
-    /**
-     * Registro actualizado
-     */
-    200: {
-        id: string;
-        organizationId: string;
-        isCustomer: boolean;
-        isSupplier: boolean;
-        documentType: '0' | '1' | '4' | '6' | '7';
-        documentNumber: string;
-        legalName: string;
-        tradeName: string | null;
-        address: string | null;
-        email: string | null;
-        phone: string | null;
-        paymentTermsDays: number;
-        isActive: boolean;
-        createdAt: string;
-        createdBy: string;
-        updatedAt: string | null;
-        updatedBy: string | null;
-    };
-};
-
-export type UpdateCounterpartyResponse = UpdateCounterpartyResponses[keyof UpdateCounterpartyResponses];
-
-export type GetSaleFormContextData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/sales/form-context';
-};
-
-export type GetSaleFormContextErrors = {
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type GetSaleFormContextError = GetSaleFormContextErrors[keyof GetSaleFormContextErrors];
-
-export type GetSaleFormContextResponses = {
-    /**
-     * Contexto del formulario de venta
-     */
-    200: {
-        today: string;
-        defaultVoucherType: '12' | '01' | '03' | '07' | '08';
-        activeIgvRate: string;
-        unidentifiedBoletaThreshold: string | null;
-        canLoadHistorical: boolean;
-        canVoid: boolean;
-        series: Array<{
-            id: string;
-            organizationId: string;
-            voucherType: '12' | '01' | '03' | '07' | '08';
-            series: string;
-            numberingMode: 'auto' | 'manual';
-            startingCorrelativo: number;
-            lastUsedCorrelativo: number;
-            nextCorrelativo: number;
-            validFrom: string;
-            validTo: string | null;
-            isDefault: boolean;
-            isActive: boolean;
-            externalSystem: string | null;
-            notes: string | null;
-            createdAt: string;
-            updatedAt: string | null;
-        }>;
-    };
-};
-
-export type GetSaleFormContextResponse = GetSaleFormContextResponses[keyof GetSaleFormContextResponses];
-
-export type CheckSaleNumberData = {
-    body?: never;
-    path?: never;
-    query: {
-        voucherType: '12' | '01' | '03' | '07' | '08';
-        series: string;
-        correlativo: number;
-    };
-    url: '/api/v1/sales/check-number';
-};
-
-export type CheckSaleNumberErrors = {
-    /**
-     * Solicitud inválida o validación fallida
-     */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Conflicto con el estado actual
-     */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type CheckSaleNumberError = CheckSaleNumberErrors[keyof CheckSaleNumberErrors];
-
-export type CheckSaleNumberResponses = {
-    /**
-     * Resultado de validación de número
-     */
-    200: {
-        voucherNumber: string;
-        isDuplicate: boolean;
-        duplicateSale: {
-            id: string;
-            voucherNumber: string;
-            issueDate: string;
-            status: 'draft' | 'confirmed' | 'voided';
-            total: string;
-            currency: 'PEN' | 'USD';
-        } | null;
-        blockingError: string | null;
-        warnings: Array<{
-            code: 'gap' | 'closed_series' | 'out_of_range';
-            message: string;
-            missingCorrelativos?: Array<number>;
-            missingVoucherIds?: Array<string>;
-        }>;
-        seriesInfo: {
-            id: string;
-            numberingMode: 'auto' | 'manual';
-            startingCorrelativo: number;
-            lastUsedCorrelativo: number;
-            validFrom: string;
-            validTo: string | null;
-            isActive: boolean;
-        } | null;
-    };
-};
-
-export type CheckSaleNumberResponse = CheckSaleNumberResponses[keyof CheckSaleNumberResponses];
-
-export type ListSalesData = {
-    body?: never;
-    path?: never;
-    query?: {
-        from?: string;
-        to?: string;
-        status?: 'draft' | 'confirmed' | 'voided';
-        paymentCondition?: 'cash' | 'credit';
-        paymentStatus?: 'paid' | 'partial' | 'pending' | 'overdue' | 'voided';
-        q?: string;
-        limit?: number;
-        cursor?: string;
-        page?: number;
-        sortBy?: 'issueDate' | 'voucherNumber' | 'counterparty' | 'total' | 'status';
-        sortDir?: 'asc' | 'desc';
-    };
-    url: '/api/v1/sales';
-};
-
-export type ListSalesErrors = {
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type ListSalesError = ListSalesErrors[keyof ListSalesErrors];
-
-export type ListSalesResponses = {
-    /**
-     * Listado de ventas
-     */
-    200: {
-        items: Array<{
-            id: string;
-            organizationId: string;
-            voucherType: '12' | '01' | '03' | '07' | '08';
-            series: string | null;
-            correlativo: number | null;
-            voucherNumber: string | null;
-            issueDate: string;
-            counterpartyId: string | null;
-            counterparty: {
-                id: string;
-                documentType: '0' | '1' | '4' | '6' | '7';
-                documentNumber: string;
-                legalName: string;
-                tradeName: string | null;
-            } | null;
-            currency: 'PEN' | 'USD';
-            exchangeRate: string | null;
-            subtotal: string;
-            discountAmount: string;
-            igvRate: string;
-            igvAmount: string;
-            otherTaxesAmount: string;
-            total: string;
-            totalPen: string;
-            paymentCondition: 'cash' | 'credit';
-            creditDueDate: string | null;
-            installmentCount: number;
-            paymentStatus: 'paid' | 'partial' | 'pending' | 'overdue' | 'voided';
-            paidAmount: string;
-            remainingAmount: string;
-            status: 'draft' | 'confirmed' | 'voided';
-            notes: string | null;
-            origin: 'this_system' | 'external';
-            sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
-            createdAt: string;
-            createdBy: string;
-            createdByName: string;
-            updatedAt: string | null;
-            updatedBy: string | null;
-        }>;
-        nextCursor: string | null;
-        totalCount: number;
-    };
-};
-
-export type ListSalesResponse = ListSalesResponses[keyof ListSalesResponses];
-
-export type CreateSaleData = {
-    body: {
-        origin?: 'this_system' | 'external';
-        voucherType: '12' | '01' | '03' | '07' | '08';
-        voucherSeriesId?: string;
-        series?: string;
-        correlativo?: number;
-        issueDate?: string;
-        counterpartyId: string;
-        currency?: 'PEN' | 'USD';
-        exchangeRate?: string | null;
-        amount: string;
-        includesIgv?: boolean;
-        paymentCondition?: 'cash' | 'credit';
-        creditDueDate?: string | null;
-        installmentCount?: number;
-        installments?: Array<{
-            dueDate: string;
-            amount: string;
-        }>;
-        sunatStatus?: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
-        notes?: string | null;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v1/sales';
-};
-
-export type CreateSaleErrors = {
-    /**
-     * Solicitud inválida o validación fallida
-     */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Conflicto con el estado actual
-     */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type CreateSaleError = CreateSaleErrors[keyof CreateSaleErrors];
-
-export type CreateSaleResponses = {
-    /**
-     * Venta registrada
-     */
-    201: {
-        id: string;
-        organizationId: string;
-        voucherType: '12' | '01' | '03' | '07' | '08';
-        series: string | null;
-        correlativo: number | null;
-        voucherNumber: string | null;
-        issueDate: string;
-        counterpartyId: string | null;
-        counterparty: {
-            id: string;
-            documentType: '0' | '1' | '4' | '6' | '7';
-            documentNumber: string;
-            legalName: string;
-            tradeName: string | null;
-        } | null;
-        currency: 'PEN' | 'USD';
-        exchangeRate: string | null;
-        subtotal: string;
-        discountAmount: string;
-        igvRate: string;
-        igvAmount: string;
-        otherTaxesAmount: string;
-        total: string;
-        totalPen: string;
-        paymentCondition: 'cash' | 'credit';
-        creditDueDate: string | null;
-        installmentCount: number;
-        paymentStatus: 'paid' | 'partial' | 'pending' | 'overdue' | 'voided';
-        paidAmount: string;
-        remainingAmount: string;
-        status: 'draft' | 'confirmed' | 'voided';
-        notes: string | null;
-        origin: 'this_system' | 'external';
-        sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
-        createdAt: string;
-        createdBy: string;
-        createdByName: string;
-        updatedAt: string | null;
-        updatedBy: string | null;
-        obligations: Array<{
-            id: string;
-            organizationId: string;
-            kind: 'receivable' | 'payable';
-            saleId: string | null;
-            purchaseId: string | null;
-            dueDate: string;
-            expectedAmount: string;
-            settledAmount: string;
-            remainingAmount: string;
-            status: 'pending' | 'partial' | 'settled';
-            createdAt: string;
-            createdBy: string;
-        }>;
-        warnings: Array<{
-            code: 'gap' | 'closed_series' | 'out_of_range';
-            message: string;
-            missingCorrelativos?: Array<number>;
-            missingVoucherIds?: Array<string>;
-        }>;
-    };
-};
-
-export type CreateSaleResponse = CreateSaleResponses[keyof CreateSaleResponses];
-
-export type VoidGapSaleData = {
-    body: {
-        voucherType: '12' | '01' | '03' | '07' | '08';
-        series: string;
-        correlativo: number;
-        issueDate?: string;
-        notes?: string | null;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v1/sales/void-gap';
-};
-
-export type VoidGapSaleErrors = {
-    /**
-     * Solicitud inválida o validación fallida
-     */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Conflicto con el estado actual
-     */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type VoidGapSaleError = VoidGapSaleErrors[keyof VoidGapSaleErrors];
-
-export type VoidGapSaleResponses = {
-    /**
-     * Comprobante anulado de relleno creado
-     */
-    201: {
-        id: string;
-        organizationId: string;
-        voucherType: '12' | '01' | '03' | '07' | '08';
-        series: string | null;
-        correlativo: number | null;
-        voucherNumber: string | null;
-        issueDate: string;
-        counterpartyId: string | null;
-        counterparty: {
-            id: string;
-            documentType: '0' | '1' | '4' | '6' | '7';
-            documentNumber: string;
-            legalName: string;
-            tradeName: string | null;
-        } | null;
-        currency: 'PEN' | 'USD';
-        exchangeRate: string | null;
-        subtotal: string;
-        discountAmount: string;
-        igvRate: string;
-        igvAmount: string;
-        otherTaxesAmount: string;
-        total: string;
-        totalPen: string;
-        paymentCondition: 'cash' | 'credit';
-        creditDueDate: string | null;
-        installmentCount: number;
-        paymentStatus: 'paid' | 'partial' | 'pending' | 'overdue' | 'voided';
-        paidAmount: string;
-        remainingAmount: string;
-        status: 'draft' | 'confirmed' | 'voided';
-        notes: string | null;
-        origin: 'this_system' | 'external';
-        sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
-        createdAt: string;
-        createdBy: string;
-        createdByName: string;
-        updatedAt: string | null;
-        updatedBy: string | null;
-    };
-};
-
-export type VoidGapSaleResponse = VoidGapSaleResponses[keyof VoidGapSaleResponses];
-
-export type GetSaleData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/sales/{id}';
-};
-
-export type GetSaleErrors = {
-    /**
-     * Solicitud inválida o validación fallida
-     */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Venta no encontrada
-     */
-    404: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Conflicto con el estado actual
-     */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type GetSaleError = GetSaleErrors[keyof GetSaleErrors];
-
-export type GetSaleResponses = {
-    /**
-     * Detalle de venta
-     */
-    200: {
-        id: string;
-        organizationId: string;
-        voucherType: '12' | '01' | '03' | '07' | '08';
-        series: string | null;
-        correlativo: number | null;
-        voucherNumber: string | null;
-        issueDate: string;
-        counterpartyId: string | null;
-        counterparty: {
-            id: string;
-            documentType: '0' | '1' | '4' | '6' | '7';
-            documentNumber: string;
-            legalName: string;
-            tradeName: string | null;
-        } | null;
-        currency: 'PEN' | 'USD';
-        exchangeRate: string | null;
-        subtotal: string;
-        discountAmount: string;
-        igvRate: string;
-        igvAmount: string;
-        otherTaxesAmount: string;
-        total: string;
-        totalPen: string;
-        paymentCondition: 'cash' | 'credit';
-        creditDueDate: string | null;
-        installmentCount: number;
-        paymentStatus: 'paid' | 'partial' | 'pending' | 'overdue' | 'voided';
-        paidAmount: string;
-        remainingAmount: string;
-        status: 'draft' | 'confirmed' | 'voided';
-        notes: string | null;
-        origin: 'this_system' | 'external';
-        sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
-        createdAt: string;
-        createdBy: string;
-        createdByName: string;
-        updatedAt: string | null;
-        updatedBy: string | null;
-        obligations: Array<{
-            id: string;
-            organizationId: string;
-            kind: 'receivable' | 'payable';
-            saleId: string | null;
-            purchaseId: string | null;
-            dueDate: string;
-            expectedAmount: string;
-            settledAmount: string;
-            remainingAmount: string;
-            status: 'pending' | 'partial' | 'settled';
-            createdAt: string;
-            createdBy: string;
-        }>;
-    };
-};
-
-export type GetSaleResponse = GetSaleResponses[keyof GetSaleResponses];
-
-export type VoidSaleData = {
-    body?: {
-        reason?: string;
-    };
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/sales/{id}/void';
-};
-
-export type VoidSaleErrors = {
-    /**
-     * Solicitud inválida o validación fallida
-     */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Venta no encontrada
-     */
-    404: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Conflicto con el estado actual
-     */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type VoidSaleError = VoidSaleErrors[keyof VoidSaleErrors];
-
-export type VoidSaleResponses = {
-    /**
-     * Venta anulada
-     */
-    200: {
-        id: string;
-        organizationId: string;
-        voucherType: '12' | '01' | '03' | '07' | '08';
-        series: string | null;
-        correlativo: number | null;
-        voucherNumber: string | null;
-        issueDate: string;
-        counterpartyId: string | null;
-        counterparty: {
-            id: string;
-            documentType: '0' | '1' | '4' | '6' | '7';
-            documentNumber: string;
-            legalName: string;
-            tradeName: string | null;
-        } | null;
-        currency: 'PEN' | 'USD';
-        exchangeRate: string | null;
-        subtotal: string;
-        discountAmount: string;
-        igvRate: string;
-        igvAmount: string;
-        otherTaxesAmount: string;
-        total: string;
-        totalPen: string;
-        paymentCondition: 'cash' | 'credit';
-        creditDueDate: string | null;
-        installmentCount: number;
-        paymentStatus: 'paid' | 'partial' | 'pending' | 'overdue' | 'voided';
-        paidAmount: string;
-        remainingAmount: string;
-        status: 'draft' | 'confirmed' | 'voided';
-        notes: string | null;
-        origin: 'this_system' | 'external';
-        sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
-        createdAt: string;
-        createdBy: string;
-        createdByName: string;
-        updatedAt: string | null;
-        updatedBy: string | null;
-    };
-};
-
-export type VoidSaleResponse = VoidSaleResponses[keyof VoidSaleResponses];
-
 export type GetPaymentMethodsConfigData = {
     body?: never;
     path?: never;
@@ -3013,33 +939,11 @@ export type GetPaymentMethodsConfigErrors = {
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
 };
 
 export type GetPaymentMethodsConfigError = GetPaymentMethodsConfigErrors[keyof GetPaymentMethodsConfigErrors];
@@ -3130,63 +1034,19 @@ export type UpdatePaymentMethodsConfigErrors = {
     /**
      * Solicitud inválida o validación fallida
      */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    400: ProblemDetails;
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
     /**
      * Conflicto con el estado actual
      */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    409: ProblemDetails;
 };
 
 export type UpdatePaymentMethodsConfigError = UpdatePaymentMethodsConfigErrors[keyof UpdatePaymentMethodsConfigErrors];
@@ -3257,106 +1117,342 @@ export type UpdatePaymentMethodsConfigResponses = {
 
 export type UpdatePaymentMethodsConfigResponse = UpdatePaymentMethodsConfigResponses[keyof UpdatePaymentMethodsConfigResponses];
 
-export type ListPaymentsData = {
+export type ListOrganizationUsersData = {
     body?: never;
     path?: never;
-    query?: {
-        saleId?: string;
-        purchaseId?: string;
-        direction?: 'in' | 'out';
-        status?: 'settled' | 'reversed';
-        limit?: number;
-        cursor?: string;
-    };
-    url: '/api/v1/payments';
+    query?: never;
+    url: '/api/v1/config/users';
 };
 
-export type ListPaymentsErrors = {
+export type ListOrganizationUsersErrors = {
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
+    403: ProblemDetails;
+};
+
+export type ListOrganizationUsersError = ListOrganizationUsersErrors[keyof ListOrganizationUsersErrors];
+
+export type ListOrganizationUsersResponses = {
+    /**
+     * Listado de usuarios y perfiles
+     */
+    200: {
+        items: Array<{
+            id: string;
+            userId: string;
+            name: string;
+            email: string;
+            role: 'admin' | 'cashier' | 'seller' | 'accountant';
+            roleLabel: string;
+            isActive: boolean;
+            isOwner: boolean;
+            isCurrentUser: boolean;
+            createdAt: string;
         }>;
+        canManage: boolean;
     };
 };
 
-export type ListPaymentsError = ListPaymentsErrors[keyof ListPaymentsErrors];
+export type ListOrganizationUsersResponse = ListOrganizationUsersResponses[keyof ListOrganizationUsersResponses];
 
-export type ListPaymentsResponses = {
+export type CreateOrganizationUserData = {
+    body: {
+        name: string;
+        email: string;
+        password: string;
+        role: 'admin' | 'cashier' | 'seller' | 'accountant';
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/config/users';
+};
+
+export type CreateOrganizationUserErrors = {
     /**
-     * Listado de cobros
+     * Solicitud inválida o validación fallida
+     */
+    400: ProblemDetails;
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+    /**
+     * Conflicto con el estado actual
+     */
+    409: ProblemDetails;
+};
+
+export type CreateOrganizationUserError = CreateOrganizationUserErrors[keyof CreateOrganizationUserErrors];
+
+export type CreateOrganizationUserResponses = {
+    /**
+     * Usuario creado en la empresa
+     */
+    201: OrganizationUser;
+};
+
+export type CreateOrganizationUserResponse = CreateOrganizationUserResponses[keyof CreateOrganizationUserResponses];
+
+export type UpdateOrganizationUserData = {
+    body: {
+        role?: 'admin' | 'cashier' | 'seller' | 'accountant';
+        isActive?: boolean;
+        reason?: string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/config/users/{id}';
+};
+
+export type UpdateOrganizationUserErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: ProblemDetails;
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+    /**
+     * Usuario no encontrado en la empresa
+     */
+    404: ProblemDetails;
+    /**
+     * Conflicto con el estado actual
+     */
+    409: ProblemDetails;
+};
+
+export type UpdateOrganizationUserError = UpdateOrganizationUserErrors[keyof UpdateOrganizationUserErrors];
+
+export type UpdateOrganizationUserResponses = {
+    /**
+     * Usuario actualizado correctamente
+     */
+    200: OrganizationUser;
+};
+
+export type UpdateOrganizationUserResponse = UpdateOrganizationUserResponses[keyof UpdateOrganizationUserResponses];
+
+export type ListAccountsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/accounts';
+};
+
+export type ListAccountsErrors = {
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+};
+
+export type ListAccountsError = ListAccountsErrors[keyof ListAccountsErrors];
+
+export type ListAccountsResponses = {
+    /**
+     * Listado de cuentas y saldos
      */
     200: {
         items: Array<{
             id: string;
             organizationId: string;
-            direction: 'in' | 'out';
-            kind: 'sale' | 'purchase';
-            saleId: string | null;
-            purchaseId: string | null;
-            counterpartyId?: string | null;
-            receiptId: string | null;
-            receiptNumber: string | null;
+            kind: 'cash_box' | 'bank' | 'wallet' | 'card';
+            name: string;
+            bankName: string | null;
+            accountNumber: string | null;
+            cci: string | null;
+            currency: 'PEN' | 'USD';
+            openingBalance: string;
+            balance: string;
+            isActive: boolean;
+            createdAt: string;
+        }>;
+        asOf: string;
+    };
+};
+
+export type ListAccountsResponse = ListAccountsResponses[keyof ListAccountsResponses];
+
+export type CreateAccountData = {
+    body: {
+        kind: 'cash_box' | 'bank' | 'wallet' | 'card';
+        name: string;
+        bankName?: string | null;
+        accountNumber?: string | null;
+        cci?: string | null;
+        currency?: 'PEN' | 'USD';
+        openingBalance?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/accounts';
+};
+
+export type CreateAccountErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: ProblemDetails;
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+    /**
+     * Conflicto con el estado actual
+     */
+    409: ProblemDetails;
+};
+
+export type CreateAccountError = CreateAccountErrors[keyof CreateAccountErrors];
+
+export type CreateAccountResponses = {
+    /**
+     * Cuenta creada
+     */
+    201: AccountWithBalance;
+};
+
+export type CreateAccountResponse = CreateAccountResponses[keyof CreateAccountResponses];
+
+export type UpdateAccountData = {
+    body: {
+        name?: string;
+        bankName?: string | null;
+        accountNumber?: string | null;
+        cci?: string | null;
+        isActive?: boolean;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/accounts/{id}';
+};
+
+export type UpdateAccountErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: ProblemDetails;
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+    /**
+     * Cuenta no encontrada
+     */
+    404: ProblemDetails;
+    /**
+     * Conflicto con el estado actual
+     */
+    409: ProblemDetails;
+};
+
+export type UpdateAccountError = UpdateAccountErrors[keyof UpdateAccountErrors];
+
+export type UpdateAccountResponses = {
+    /**
+     * Cuenta actualizada
+     */
+    200: AccountWithBalance;
+};
+
+export type UpdateAccountResponse = UpdateAccountResponses[keyof UpdateAccountResponses];
+
+export type ListLedgerEntriesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        accountId?: string;
+        from?: string;
+        to?: string;
+        limit?: number;
+        cursor?: string;
+        page?: number;
+        sortBy?: 'occurredAt' | 'businessDate' | 'amount' | 'direction';
+        sortDir?: 'asc' | 'desc';
+    };
+    url: '/api/v1/ledger/entries';
+};
+
+export type ListLedgerEntriesErrors = {
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+};
+
+export type ListLedgerEntriesError = ListLedgerEntriesErrors[keyof ListLedgerEntriesErrors];
+
+export type ListLedgerEntriesResponses = {
+    /**
+     * Listado de movimientos
+     */
+    200: {
+        items: Array<{
+            id: string;
+            organizationId: string;
             accountId: string;
             accountName: string;
-            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
-            methodLabel: string;
-            referenceNumber: string | null;
+            accountKind: 'cash_box' | 'bank' | 'wallet' | 'card';
+            direction: 'in' | 'out';
             amount: string;
             currency: 'PEN' | 'USD';
-            exchangeRate: string | null;
-            paymentDate: string;
-            status: 'settled' | 'reversed';
+            occurredAt: string;
+            businessDate: string;
+            sourceType: 'payment' | 'cash_session' | 'adjustment' | 'manual';
             note: string | null;
             createdAt: string;
             createdBy: string;
             createdByName: string;
         }>;
         nextCursor: string | null;
+        totalCount: number;
+        asOf: string;
     };
 };
 
-export type ListPaymentsResponse = ListPaymentsResponses[keyof ListPaymentsResponses];
+export type ListLedgerEntriesResponse = ListLedgerEntriesResponses[keyof ListLedgerEntriesResponses];
 
-export type CreatePaymentData = {
+export type CreateLedgerEntryData = {
     body: {
-        saleId: string;
-        method?: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
-        amount?: string;
-        referenceNumber?: string | null;
-        accountId?: string;
-        parts?: Array<{
-            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
-            amount: string;
-            referenceNumber?: string | null;
-            accountId?: string;
-        }>;
-        paymentDate?: string;
-        cashTendered?: string;
+        accountId: string;
+        direction: 'in' | 'out';
+        amount: string;
+        occurredAt?: string;
         note?: string | null;
     };
     headers: {
@@ -3364,1367 +1460,778 @@ export type CreatePaymentData = {
     };
     path?: never;
     query?: never;
-    url: '/api/v1/payments';
+    url: '/api/v1/ledger/entries';
 };
 
-export type CreatePaymentErrors = {
+export type CreateLedgerEntryErrors = {
     /**
      * Solicitud inválida o validación fallida
      */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    400: ProblemDetails;
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
     /**
-     * Venta no encontrada
+     * Cuenta no encontrada
      */
-    404: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    404: ProblemDetails;
     /**
      * Conflicto con el estado actual
      */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    409: ProblemDetails;
 };
 
-export type CreatePaymentError = CreatePaymentErrors[keyof CreatePaymentErrors];
+export type CreateLedgerEntryError = CreateLedgerEntryErrors[keyof CreateLedgerEntryErrors];
 
-export type CreatePaymentResponses = {
+export type CreateLedgerEntryResponses = {
     /**
-     * Cobro registrado
-     */
-    201: {
-        payment: {
-            id: string;
-            organizationId: string;
-            direction: 'in' | 'out';
-            kind: 'sale' | 'purchase';
-            saleId: string | null;
-            purchaseId: string | null;
-            counterpartyId?: string | null;
-            receiptId: string | null;
-            receiptNumber: string | null;
-            accountId: string;
-            accountName: string;
-            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
-            methodLabel: string;
-            referenceNumber: string | null;
-            amount: string;
-            currency: 'PEN' | 'USD';
-            exchangeRate: string | null;
-            paymentDate: string;
-            status: 'settled' | 'reversed';
-            note: string | null;
-            createdAt: string;
-            createdBy: string;
-            createdByName: string;
-        };
-        payments: Array<{
-            id: string;
-            organizationId: string;
-            direction: 'in' | 'out';
-            kind: 'sale' | 'purchase';
-            saleId: string | null;
-            purchaseId: string | null;
-            counterpartyId?: string | null;
-            receiptId: string | null;
-            receiptNumber: string | null;
-            accountId: string;
-            accountName: string;
-            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
-            methodLabel: string;
-            referenceNumber: string | null;
-            amount: string;
-            currency: 'PEN' | 'USD';
-            exchangeRate: string | null;
-            paymentDate: string;
-            status: 'settled' | 'reversed';
-            note: string | null;
-            createdAt: string;
-            createdBy: string;
-            createdByName: string;
-        }>;
-        obligation: {
-            id: string;
-            organizationId: string;
-            kind: 'receivable' | 'payable';
-            saleId: string | null;
-            purchaseId: string | null;
-            dueDate: string;
-            expectedAmount: string;
-            settledAmount: string;
-            remainingAmount: string;
-            status: 'pending' | 'partial' | 'settled';
-            createdAt: string;
-            createdBy: string;
-        };
-        allocation: {
-            id: string;
-            organizationId: string;
-            paymentId: string;
-            obligationId: string;
-            allocatedAmount: string;
-            createdAt: string;
-        };
-        ledgerEntry: {
-            id: string;
-            organizationId: string;
-            accountId: string;
-            accountName: string;
-            accountKind: 'cash_box' | 'bank' | 'wallet' | 'card';
-            direction: 'in' | 'out';
-            amount: string;
-            currency: 'PEN' | 'USD';
-            occurredAt: string;
-            businessDate: string;
-            sourceType: 'payment' | 'cash_session' | 'adjustment' | 'manual';
-            note: string | null;
-            createdAt: string;
-            createdBy: string;
-            createdByName: string;
-        };
-        receipt: {
-            id: string;
-            organizationId: string;
-            receiptNumber: string;
-            sequenceNumber: number;
-            direction: 'in' | 'out';
-            saleId: string | null;
-            purchaseId: string | null;
-            counterpartyId?: string | null;
-            paymentDate: string;
-            currency: 'PEN' | 'USD';
-            totalAmount: string;
-            status: 'issued' | 'voided';
-            voidedAt: string | null;
-            voidedReason: string | null;
-            snapshot: {
-                organizationName: string;
-                organizationRuc: string;
-                organizationAddress: string | null;
-                voucherType: '12' | '01' | '03' | '07' | '08' | null;
-                voucherNumber: string | null;
-                counterpartyName: string | null;
-                counterpartyDocument: string | null;
-                recordedByName: string;
-                cashTendered: string | null;
-                cashChange: string | null;
-                remainingBalanceAfter: string;
-                note: string | null;
-                parts: Array<{
-                    paymentId: string;
-                    method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
-                    methodLabel: string;
-                    accountName: string;
-                    amount: string;
-                    referenceNumber: string | null;
-                }>;
-                allocations: Array<{
-                    obligationId: string;
-                    voucherType?: '12' | '01' | '03' | '07' | '08' | null;
-                    voucherNumber?: string | null;
-                    installmentNumber: number;
-                    totalInstallments: number;
-                    dueDate: string;
-                    allocatedAmount: string;
-                    remainingAfter: string;
-                }>;
-            };
-            createdAt: string;
-            createdBy: string;
-        };
-    };
-};
-
-export type CreatePaymentResponse = CreatePaymentResponses[keyof CreatePaymentResponses];
-
-export type ReversePaymentData = {
-    body?: {
-        reason?: string;
-    };
-    headers: {
-        'idempotency-key': string;
-    };
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/payments/{id}/reverse';
-};
-
-export type ReversePaymentErrors = {
-    /**
-     * Solicitud inválida o validación fallida
-     */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Cobro no encontrado
-     */
-    404: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Conflicto con el estado actual
-     */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type ReversePaymentError = ReversePaymentErrors[keyof ReversePaymentErrors];
-
-export type ReversePaymentResponses = {
-    /**
-     * Cobro revertido
-     */
-    200: {
-        payment: {
-            id: string;
-            organizationId: string;
-            direction: 'in' | 'out';
-            kind: 'sale' | 'purchase';
-            saleId: string | null;
-            purchaseId: string | null;
-            counterpartyId?: string | null;
-            receiptId: string | null;
-            receiptNumber: string | null;
-            accountId: string;
-            accountName: string;
-            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
-            methodLabel: string;
-            referenceNumber: string | null;
-            amount: string;
-            currency: 'PEN' | 'USD';
-            exchangeRate: string | null;
-            paymentDate: string;
-            status: 'settled' | 'reversed';
-            note: string | null;
-            createdAt: string;
-            createdBy: string;
-            createdByName: string;
-        };
-        obligation: {
-            id: string;
-            organizationId: string;
-            kind: 'receivable' | 'payable';
-            saleId: string | null;
-            purchaseId: string | null;
-            dueDate: string;
-            expectedAmount: string;
-            settledAmount: string;
-            remainingAmount: string;
-            status: 'pending' | 'partial' | 'settled';
-            createdAt: string;
-            createdBy: string;
-        };
-        ledgerEntry: {
-            id: string;
-            organizationId: string;
-            accountId: string;
-            accountName: string;
-            accountKind: 'cash_box' | 'bank' | 'wallet' | 'card';
-            direction: 'in' | 'out';
-            amount: string;
-            currency: 'PEN' | 'USD';
-            occurredAt: string;
-            businessDate: string;
-            sourceType: 'payment' | 'cash_session' | 'adjustment' | 'manual';
-            note: string | null;
-            createdAt: string;
-            createdBy: string;
-            createdByName: string;
-        };
-    };
-};
-
-export type ReversePaymentResponse = ReversePaymentResponses[keyof ReversePaymentResponses];
-
-export type ListPaymentReceiptsData = {
-    body?: never;
-    path?: never;
-    query?: {
-        cursor?: string;
-        page?: number;
-        limit?: number;
-        saleId?: string;
-        purchaseId?: string;
-        direction?: 'in' | 'out';
-        status?: 'issued' | 'voided';
-    };
-    url: '/api/v1/payment-receipts';
-};
-
-export type ListPaymentReceiptsErrors = {
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type ListPaymentReceiptsError = ListPaymentReceiptsErrors[keyof ListPaymentReceiptsErrors];
-
-export type ListPaymentReceiptsResponses = {
-    /**
-     * Listado de recibos de pago
-     */
-    200: {
-        items: Array<{
-            id: string;
-            organizationId: string;
-            receiptNumber: string;
-            sequenceNumber: number;
-            direction: 'in' | 'out';
-            saleId: string | null;
-            purchaseId: string | null;
-            counterpartyId?: string | null;
-            paymentDate: string;
-            currency: 'PEN' | 'USD';
-            totalAmount: string;
-            status: 'issued' | 'voided';
-            voidedAt: string | null;
-            voidedReason: string | null;
-            snapshot: {
-                organizationName: string;
-                organizationRuc: string;
-                organizationAddress: string | null;
-                voucherType: '12' | '01' | '03' | '07' | '08' | null;
-                voucherNumber: string | null;
-                counterpartyName: string | null;
-                counterpartyDocument: string | null;
-                recordedByName: string;
-                cashTendered: string | null;
-                cashChange: string | null;
-                remainingBalanceAfter: string;
-                note: string | null;
-                parts: Array<{
-                    paymentId: string;
-                    method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
-                    methodLabel: string;
-                    accountName: string;
-                    amount: string;
-                    referenceNumber: string | null;
-                }>;
-                allocations: Array<{
-                    obligationId: string;
-                    voucherType?: '12' | '01' | '03' | '07' | '08' | null;
-                    voucherNumber?: string | null;
-                    installmentNumber: number;
-                    totalInstallments: number;
-                    dueDate: string;
-                    allocatedAmount: string;
-                    remainingAfter: string;
-                }>;
-            };
-            createdAt: string;
-            createdBy: string;
-        }>;
-        nextCursor: string | null;
-    };
-};
-
-export type ListPaymentReceiptsResponse = ListPaymentReceiptsResponses[keyof ListPaymentReceiptsResponses];
-
-export type GetPaymentReceiptData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/payment-receipts/{id}';
-};
-
-export type GetPaymentReceiptErrors = {
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Recibo de pago no encontrado
-     */
-    404: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type GetPaymentReceiptError = GetPaymentReceiptErrors[keyof GetPaymentReceiptErrors];
-
-export type GetPaymentReceiptResponses = {
-    /**
-     * Detalle del recibo de pago
-     */
-    200: {
-        id: string;
-        organizationId: string;
-        receiptNumber: string;
-        sequenceNumber: number;
-        direction: 'in' | 'out';
-        saleId: string | null;
-        purchaseId: string | null;
-        counterpartyId?: string | null;
-        paymentDate: string;
-        currency: 'PEN' | 'USD';
-        totalAmount: string;
-        status: 'issued' | 'voided';
-        voidedAt: string | null;
-        voidedReason: string | null;
-        snapshot: {
-            organizationName: string;
-            organizationRuc: string;
-            organizationAddress: string | null;
-            voucherType: '12' | '01' | '03' | '07' | '08' | null;
-            voucherNumber: string | null;
-            counterpartyName: string | null;
-            counterpartyDocument: string | null;
-            recordedByName: string;
-            cashTendered: string | null;
-            cashChange: string | null;
-            remainingBalanceAfter: string;
-            note: string | null;
-            parts: Array<{
-                paymentId: string;
-                method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
-                methodLabel: string;
-                accountName: string;
-                amount: string;
-                referenceNumber: string | null;
-            }>;
-            allocations: Array<{
-                obligationId: string;
-                voucherType?: '12' | '01' | '03' | '07' | '08' | null;
-                voucherNumber?: string | null;
-                installmentNumber: number;
-                totalInstallments: number;
-                dueDate: string;
-                allocatedAmount: string;
-                remainingAfter: string;
-            }>;
-        };
-        createdAt: string;
-        createdBy: string;
-    };
-};
-
-export type GetPaymentReceiptResponse = GetPaymentReceiptResponses[keyof GetPaymentReceiptResponses];
-
-export type DownloadPaymentReceiptPdfData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: {
-        download?: '0' | '1';
-    };
-    url: '/api/v1/payment-receipts/{id}/pdf';
-};
-
-export type DownloadPaymentReceiptPdfErrors = {
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Recibo de pago no encontrado
-     */
-    404: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type DownloadPaymentReceiptPdfError = DownloadPaymentReceiptPdfErrors[keyof DownloadPaymentReceiptPdfErrors];
-
-export type DownloadPaymentReceiptPdfResponses = {
-    /**
-     * PDF del recibo de pago en formato 80mm
-     */
-    200: Blob | File;
-};
-
-export type DownloadPaymentReceiptPdfResponse = DownloadPaymentReceiptPdfResponses[keyof DownloadPaymentReceiptPdfResponses];
-
-export type GetSellerTodayData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/seller/today';
-};
-
-export type GetSellerTodayErrors = {
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type GetSellerTodayError = GetSellerTodayErrors[keyof GetSellerTodayErrors];
-
-export type GetSellerTodayResponses = {
-    /**
-     * Resumen del día del vendedor
-     */
-    200: {
-        businessDate: string;
-        asOf: string;
-        hoyCobrePen: string;
-        salesCountToday: number;
-        recentSales: Array<{
-            id: string;
-            voucherType: '12' | '01' | '03' | '07' | '08';
-            voucherNumber: string | null;
-            customerName: string;
-            total: string;
-            currency: 'PEN' | 'USD';
-            totalPen: string;
-            status: 'draft' | 'confirmed' | 'voided';
-            paymentStatus: 'paid' | 'partial' | 'pending' | 'reversed' | 'voided';
-            paymentMethodLabel: string | null;
-            createdAt: string;
-        }>;
-    };
-};
-
-export type GetSellerTodayResponse = GetSellerTodayResponses[keyof GetSellerTodayResponses];
-
-export type GetCurrentCashSessionData = {
-    body?: never;
-    path?: never;
-    query?: {
-        accountId?: string;
-    };
-    url: '/api/v1/cash-sessions/current';
-};
-
-export type GetCurrentCashSessionErrors = {
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type GetCurrentCashSessionError = GetCurrentCashSessionErrors[keyof GetCurrentCashSessionErrors];
-
-export type GetCurrentCashSessionResponses = {
-    /**
-     * Sesión abierta actual o estado sin caja abierta
-     */
-    200: {
-        session: {
-            id: string;
-            organizationId: string;
-            accountId: string;
-            accountName: string;
-            currency: 'PEN' | 'USD';
-            status: 'open' | 'closed';
-            openedAt: string;
-            openedBy: string;
-            openedByName: string;
-            openingAmount: string;
-            closedAt: string | null;
-            closedBy: string | null;
-            closedByName: string | null;
-            expectedAmount: string | null;
-            countedAmount: string | null;
-            differenceAmount: string | null;
-            denominationCounts: {
-                billetes: {
-                    10: number;
-                    20: number;
-                    50: number;
-                    100: number;
-                    200: number;
-                };
-                monedas: {
-                    1: number;
-                    2: number;
-                    5: number;
-                    0.5: number;
-                    0.2: number;
-                    0.1: number;
-                };
-            } | null;
-            closingNote: string | null;
-            adjustment: {
-                id: string;
-                organizationId: string;
-                cashSessionId: string;
-                direction: 'in' | 'out';
-                amount: string;
-                reason: string;
-                approvedBy: string;
-                approvedByName: string;
-                createdAt: string;
-                createdBy: string;
-                createdByName: string;
-            } | null;
-            createdAt: string;
-            updatedAt: string | null;
-        } | null;
-        breakdown: {
-            openingAmount: string;
-            cashSalesIn: string;
-            otherIn: string;
-            totalIn: string;
-            totalOut: string;
-            expectedAmount: string;
-        } | null;
-        cashBoxes: Array<{
-            id: string;
-            name: string;
-            currency: 'PEN' | 'USD';
-            balance: string;
-            isActive: boolean;
-        }>;
-        canApproveAdjustment: boolean;
-        asOf: string;
-    };
-};
-
-export type GetCurrentCashSessionResponse = GetCurrentCashSessionResponses[keyof GetCurrentCashSessionResponses];
-
-export type ListCashSessionsData = {
-    body?: never;
-    path?: never;
-    query?: {
-        accountId?: string;
-        status?: 'open' | 'closed';
-        limit?: number;
-        cursor?: string;
-        page?: number;
-        sortBy?: 'openedAt' | 'closedAt' | 'difference' | 'status';
-        sortDir?: 'asc' | 'desc';
-    };
-    url: '/api/v1/cash-sessions';
-};
-
-export type ListCashSessionsErrors = {
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type ListCashSessionsError = ListCashSessionsErrors[keyof ListCashSessionsErrors];
-
-export type ListCashSessionsResponses = {
-    /**
-     * Listado de sesiones de caja
-     */
-    200: {
-        items: Array<{
-            id: string;
-            organizationId: string;
-            accountId: string;
-            accountName: string;
-            currency: 'PEN' | 'USD';
-            status: 'open' | 'closed';
-            openedAt: string;
-            openedBy: string;
-            openedByName: string;
-            openingAmount: string;
-            closedAt: string | null;
-            closedBy: string | null;
-            closedByName: string | null;
-            expectedAmount: string | null;
-            countedAmount: string | null;
-            differenceAmount: string | null;
-            denominationCounts: {
-                billetes: {
-                    10: number;
-                    20: number;
-                    50: number;
-                    100: number;
-                    200: number;
-                };
-                monedas: {
-                    1: number;
-                    2: number;
-                    5: number;
-                    0.5: number;
-                    0.2: number;
-                    0.1: number;
-                };
-            } | null;
-            closingNote: string | null;
-            adjustment: {
-                id: string;
-                organizationId: string;
-                cashSessionId: string;
-                direction: 'in' | 'out';
-                amount: string;
-                reason: string;
-                approvedBy: string;
-                approvedByName: string;
-                createdAt: string;
-                createdBy: string;
-                createdByName: string;
-            } | null;
-            createdAt: string;
-            updatedAt: string | null;
-        }>;
-        nextCursor: string | null;
-        totalCount: number;
-    };
-};
-
-export type ListCashSessionsResponse = ListCashSessionsResponses[keyof ListCashSessionsResponses];
-
-export type OpenCashSessionData = {
-    body: {
-        accountId: string;
-        openingAmount?: string;
-    };
-    headers: {
-        'idempotency-key': string;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v1/cash-sessions/open';
-};
-
-export type OpenCashSessionErrors = {
-    /**
-     * Solicitud inválida o validación fallida
-     */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Caja no encontrada
-     */
-    404: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Conflicto con el estado actual
-     */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type OpenCashSessionError = OpenCashSessionErrors[keyof OpenCashSessionErrors];
-
-export type OpenCashSessionResponses = {
-    /**
-     * Caja abierta correctamente
+     * Movimiento registrado
      */
     201: {
         id: string;
         organizationId: string;
         accountId: string;
         accountName: string;
+        accountKind: 'cash_box' | 'bank' | 'wallet' | 'card';
+        direction: 'in' | 'out';
+        amount: string;
         currency: 'PEN' | 'USD';
-        status: 'open' | 'closed';
-        openedAt: string;
-        openedBy: string;
-        openedByName: string;
-        openingAmount: string;
-        closedAt: string | null;
-        closedBy: string | null;
-        closedByName: string | null;
-        expectedAmount: string | null;
-        countedAmount: string | null;
-        differenceAmount: string | null;
-        denominationCounts: {
-            billetes: {
-                10: number;
-                20: number;
-                50: number;
-                100: number;
-                200: number;
-            };
-            monedas: {
-                1: number;
-                2: number;
-                5: number;
-                0.5: number;
-                0.2: number;
-                0.1: number;
-            };
-        } | null;
-        closingNote: string | null;
-        adjustment: {
-            id: string;
-            organizationId: string;
-            cashSessionId: string;
-            direction: 'in' | 'out';
-            amount: string;
-            reason: string;
-            approvedBy: string;
-            approvedByName: string;
-            createdAt: string;
-            createdBy: string;
-            createdByName: string;
-        } | null;
+        occurredAt: string;
+        businessDate: string;
+        sourceType: 'payment' | 'cash_session' | 'adjustment' | 'manual';
+        note: string | null;
         createdAt: string;
-        updatedAt: string | null;
+        createdBy: string;
+        createdByName: string;
     };
 };
 
-export type OpenCashSessionResponse = OpenCashSessionResponses[keyof OpenCashSessionResponses];
+export type CreateLedgerEntryResponse = CreateLedgerEntryResponses[keyof CreateLedgerEntryResponses];
 
-export type CloseCashSessionData = {
-    body: {
-        denominationCounts: {
-            billetes: {
-                10?: number;
-                20?: number;
-                50?: number;
-                100?: number;
-                200?: number;
-            };
-            monedas: {
-                1?: number;
-                2?: number;
-                5?: number;
-                0.5?: number;
-                0.2?: number;
-                0.1?: number;
-            };
-        };
-        registerAdjustment?: boolean;
-        adjustmentReason?: string | null;
-        closingNote?: string | null;
+export type ListCounterpartiesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        role?: 'customer' | 'supplier';
+        q?: string;
+        activeOnly?: 'true' | 'false';
+        limit?: number;
+        cursor?: string;
+        page?: number;
+        sortBy?: 'legalName' | 'documentNumber' | 'isActive' | 'createdAt';
+        sortDir?: 'asc' | 'desc';
     };
-    headers: {
-        'idempotency-key': string;
+    url: '/api/v1/counterparties';
+};
+
+export type ListCounterpartiesErrors = {
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+};
+
+export type ListCounterpartiesError = ListCounterpartiesErrors[keyof ListCounterpartiesErrors];
+
+export type ListCounterpartiesResponses = {
+    /**
+     * Listado de clientes y proveedores
+     */
+    200: {
+        items: Array<{
+            id: string;
+            organizationId: string;
+            isCustomer: boolean;
+            isSupplier: boolean;
+            documentType: '0' | '1' | '4' | '6' | '7';
+            documentNumber: string;
+            legalName: string;
+            tradeName: string | null;
+            address: string | null;
+            email: string | null;
+            phone: string | null;
+            paymentTermsDays: number;
+            isActive: boolean;
+            createdAt: string;
+            createdBy: string;
+            updatedAt: string | null;
+            updatedBy: string | null;
+        }>;
+        nextCursor: string | null;
+        totalCount: number;
+    };
+};
+
+export type ListCounterpartiesResponse = ListCounterpartiesResponses[keyof ListCounterpartiesResponses];
+
+export type CreateCounterpartyData = {
+    body: {
+        isCustomer?: boolean;
+        isSupplier?: boolean;
+        documentType: '0' | '1' | '4' | '6' | '7';
+        documentNumber: string;
+        legalName: string;
+        tradeName?: string | null;
+        address?: string | null;
+        email?: string | null;
+        phone?: string | null;
+        paymentTermsDays?: number;
+        unifyIfExists?: boolean;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/counterparties';
+};
+
+export type CreateCounterpartyErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: ProblemDetails;
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+    /**
+     * Conflicto con el estado actual
+     */
+    409: ProblemDetails;
+};
+
+export type CreateCounterpartyError = CreateCounterpartyErrors[keyof CreateCounterpartyErrors];
+
+export type CreateCounterpartyResponses = {
+    /**
+     * Registro creado o unificado
+     */
+    201: Counterparty;
+};
+
+export type CreateCounterpartyResponse = CreateCounterpartyResponses[keyof CreateCounterpartyResponses];
+
+export type GetCounterpartyData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/counterparties/{id}';
+};
+
+export type GetCounterpartyErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: ProblemDetails;
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+    /**
+     * Registro no encontrado
+     */
+    404: ProblemDetails;
+    /**
+     * Conflicto con el estado actual
+     */
+    409: ProblemDetails;
+};
+
+export type GetCounterpartyError = GetCounterpartyErrors[keyof GetCounterpartyErrors];
+
+export type GetCounterpartyResponses = {
+    /**
+     * Detalle del registro
+     */
+    200: Counterparty;
+};
+
+export type GetCounterpartyResponse = GetCounterpartyResponses[keyof GetCounterpartyResponses];
+
+export type UpdateCounterpartyData = {
+    body: {
+        isCustomer?: boolean;
+        isSupplier?: boolean;
+        documentType?: '0' | '1' | '4' | '6' | '7';
+        documentNumber?: string;
+        legalName?: string;
+        tradeName?: string | null;
+        address?: string | null;
+        email?: string | null;
+        phone?: string | null;
+        paymentTermsDays?: number;
+        isActive?: boolean;
     };
     path: {
         id: string;
     };
     query?: never;
-    url: '/api/v1/cash-sessions/{id}/close';
+    url: '/api/v1/counterparties/{id}';
 };
 
-export type CloseCashSessionErrors = {
+export type UpdateCounterpartyErrors = {
     /**
      * Solicitud inválida o validación fallida
      */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    400: ProblemDetails;
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
     /**
-     * Sesión de caja no encontrada
+     * Registro no encontrado
      */
-    404: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    404: ProblemDetails;
     /**
      * Conflicto con el estado actual
      */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
+    409: ProblemDetails;
+};
+
+export type UpdateCounterpartyError = UpdateCounterpartyErrors[keyof UpdateCounterpartyErrors];
+
+export type UpdateCounterpartyResponses = {
+    /**
+     * Registro actualizado
+     */
+    200: Counterparty;
+};
+
+export type UpdateCounterpartyResponse = UpdateCounterpartyResponses[keyof UpdateCounterpartyResponses];
+
+export type GetSaleFormContextData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sales/form-context';
+};
+
+export type GetSaleFormContextErrors = {
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+};
+
+export type GetSaleFormContextError = GetSaleFormContextErrors[keyof GetSaleFormContextErrors];
+
+export type GetSaleFormContextResponses = {
+    /**
+     * Contexto del formulario de venta
+     */
+    200: {
+        today: string;
+        defaultVoucherType: '12' | '01' | '03' | '07' | '08';
+        activeIgvRate: string;
+        unidentifiedBoletaThreshold: string | null;
+        canLoadHistorical: boolean;
+        canVoid: boolean;
+        series: Array<{
+            id: string;
+            organizationId: string;
+            voucherType: '12' | '01' | '03' | '07' | '08';
+            series: string;
+            numberingMode: 'auto' | 'manual';
+            startingCorrelativo: number;
+            lastUsedCorrelativo: number;
+            nextCorrelativo: number;
+            validFrom: string;
+            validTo: string | null;
+            isDefault: boolean;
+            isActive: boolean;
+            externalSystem: string | null;
+            notes: string | null;
+            createdAt: string;
+            updatedAt: string | null;
         }>;
     };
 };
 
-export type CloseCashSessionError = CloseCashSessionErrors[keyof CloseCashSessionErrors];
+export type GetSaleFormContextResponse = GetSaleFormContextResponses[keyof GetSaleFormContextResponses];
 
-export type CloseCashSessionResponses = {
+export type CheckSaleNumberData = {
+    body?: never;
+    path?: never;
+    query: {
+        voucherType: '12' | '01' | '03' | '07' | '08';
+        series: string;
+        correlativo: number;
+    };
+    url: '/api/v1/sales/check-number';
+};
+
+export type CheckSaleNumberErrors = {
     /**
-     * Caja cerrada correctamente
+     * Solicitud inválida o validación fallida
+     */
+    400: ProblemDetails;
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+    /**
+     * Conflicto con el estado actual
+     */
+    409: ProblemDetails;
+};
+
+export type CheckSaleNumberError = CheckSaleNumberErrors[keyof CheckSaleNumberErrors];
+
+export type CheckSaleNumberResponses = {
+    /**
+     * Resultado de validación de número
      */
     200: {
-        session: {
+        voucherNumber: string;
+        isDuplicate: boolean;
+        duplicateSale: {
             id: string;
-            organizationId: string;
-            accountId: string;
-            accountName: string;
+            voucherNumber: string;
+            issueDate: string;
+            status: 'draft' | 'confirmed' | 'voided';
+            total: string;
             currency: 'PEN' | 'USD';
-            status: 'open' | 'closed';
-            openedAt: string;
-            openedBy: string;
-            openedByName: string;
-            openingAmount: string;
-            closedAt: string | null;
-            closedBy: string | null;
-            closedByName: string | null;
-            expectedAmount: string | null;
-            countedAmount: string | null;
-            differenceAmount: string | null;
-            denominationCounts: {
-                billetes: {
-                    10: number;
-                    20: number;
-                    50: number;
-                    100: number;
-                    200: number;
-                };
-                monedas: {
-                    1: number;
-                    2: number;
-                    5: number;
-                    0.5: number;
-                    0.2: number;
-                    0.1: number;
-                };
-            } | null;
-            closingNote: string | null;
-            adjustment: {
-                id: string;
-                organizationId: string;
-                cashSessionId: string;
-                direction: 'in' | 'out';
-                amount: string;
-                reason: string;
-                approvedBy: string;
-                approvedByName: string;
-                createdAt: string;
-                createdBy: string;
-                createdByName: string;
-            } | null;
-            createdAt: string;
-            updatedAt: string | null;
-        };
-        breakdown: {
-            openingAmount: string;
-            cashSalesIn: string;
-            otherIn: string;
-            totalIn: string;
-            totalOut: string;
-            expectedAmount: string;
-        };
-        adjustmentLedgerEntry: {
-            id: string;
-            organizationId: string;
-            accountId: string;
-            accountName: string;
-            accountKind: 'cash_box' | 'bank' | 'wallet' | 'card';
-            direction: 'in' | 'out';
-            amount: string;
-            currency: 'PEN' | 'USD';
-            occurredAt: string;
-            businessDate: string;
-            sourceType: 'payment' | 'cash_session' | 'adjustment' | 'manual';
-            note: string | null;
-            createdAt: string;
-            createdBy: string;
-            createdByName: string;
         } | null;
-        closingLedgerEntry: {
+        blockingError: string | null;
+        warnings: Array<{
+            code: 'gap' | 'closed_series' | 'out_of_range';
+            message: string;
+            missingCorrelativos?: Array<number>;
+            missingVoucherIds?: Array<string>;
+        }>;
+        seriesInfo: {
             id: string;
-            organizationId: string;
-            accountId: string;
-            accountName: string;
-            accountKind: 'cash_box' | 'bank' | 'wallet' | 'card';
-            direction: 'in' | 'out';
-            amount: string;
-            currency: 'PEN' | 'USD';
-            occurredAt: string;
-            businessDate: string;
-            sourceType: 'payment' | 'cash_session' | 'adjustment' | 'manual';
-            note: string | null;
-            createdAt: string;
-            createdBy: string;
-            createdByName: string;
+            numberingMode: 'auto' | 'manual';
+            startingCorrelativo: number;
+            lastUsedCorrelativo: number;
+            validFrom: string;
+            validTo: string | null;
+            isActive: boolean;
         } | null;
     };
 };
 
-export type CloseCashSessionResponse = CloseCashSessionResponses[keyof CloseCashSessionResponses];
+export type CheckSaleNumberResponse = CheckSaleNumberResponses[keyof CheckSaleNumberResponses];
+
+export type ListSalesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        from?: string;
+        to?: string;
+        status?: 'draft' | 'confirmed' | 'voided';
+        paymentCondition?: 'cash' | 'credit';
+        paymentStatus?: 'paid' | 'partial' | 'pending' | 'overdue' | 'voided';
+        q?: string;
+        limit?: number;
+        cursor?: string;
+        page?: number;
+        sortBy?: 'issueDate' | 'voucherNumber' | 'counterparty' | 'total' | 'status';
+        sortDir?: 'asc' | 'desc';
+    };
+    url: '/api/v1/sales';
+};
+
+export type ListSalesErrors = {
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+};
+
+export type ListSalesError = ListSalesErrors[keyof ListSalesErrors];
+
+export type ListSalesResponses = {
+    /**
+     * Listado de ventas
+     */
+    200: {
+        items: Array<{
+            id: string;
+            organizationId: string;
+            voucherType: '12' | '01' | '03' | '07' | '08';
+            series: string | null;
+            correlativo: number | null;
+            voucherNumber: string | null;
+            issueDate: string;
+            counterpartyId: string | null;
+            counterparty: {
+                id: string;
+                documentType: '0' | '1' | '4' | '6' | '7';
+                documentNumber: string;
+                legalName: string;
+                tradeName: string | null;
+            } | null;
+            currency: 'PEN' | 'USD';
+            exchangeRate: string | null;
+            subtotal: string;
+            discountAmount: string;
+            igvRate: string;
+            igvAmount: string;
+            otherTaxesAmount: string;
+            total: string;
+            totalPen: string;
+            paymentCondition: 'cash' | 'credit';
+            creditDueDate: string | null;
+            installmentCount: number;
+            paymentStatus: 'paid' | 'partial' | 'pending' | 'overdue' | 'voided';
+            paidAmount: string;
+            remainingAmount: string;
+            status: 'draft' | 'confirmed' | 'voided';
+            notes: string | null;
+            origin: 'this_system' | 'external';
+            sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+            updatedAt: string | null;
+            updatedBy: string | null;
+        }>;
+        nextCursor: string | null;
+        totalCount: number;
+    };
+};
+
+export type ListSalesResponse = ListSalesResponses[keyof ListSalesResponses];
+
+export type CreateSaleData = {
+    body: {
+        origin?: 'this_system' | 'external';
+        voucherType: '12' | '01' | '03' | '07' | '08';
+        voucherSeriesId?: string;
+        series?: string;
+        correlativo?: number;
+        issueDate?: string;
+        counterpartyId: string;
+        currency?: 'PEN' | 'USD';
+        exchangeRate?: string | null;
+        amount: string;
+        includesIgv?: boolean;
+        paymentCondition?: 'cash' | 'credit';
+        creditDueDate?: string | null;
+        installmentCount?: number;
+        installments?: Array<{
+            dueDate: string;
+            amount: string;
+        }>;
+        sunatStatus?: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
+        notes?: string | null;
+    };
+    headers?: {
+        'idempotency-key'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/sales';
+};
+
+export type CreateSaleErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: ProblemDetails;
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+    /**
+     * Conflicto con el estado actual
+     */
+    409: ProblemDetails;
+};
+
+export type CreateSaleError = CreateSaleErrors[keyof CreateSaleErrors];
+
+export type CreateSaleResponses = {
+    /**
+     * Venta registrada
+     */
+    201: {
+        id: string;
+        organizationId: string;
+        voucherType: '12' | '01' | '03' | '07' | '08';
+        series: string | null;
+        correlativo: number | null;
+        voucherNumber: string | null;
+        issueDate: string;
+        counterpartyId: string | null;
+        counterparty: {
+            id: string;
+            documentType: '0' | '1' | '4' | '6' | '7';
+            documentNumber: string;
+            legalName: string;
+            tradeName: string | null;
+        } | null;
+        currency: 'PEN' | 'USD';
+        exchangeRate: string | null;
+        subtotal: string;
+        discountAmount: string;
+        igvRate: string;
+        igvAmount: string;
+        otherTaxesAmount: string;
+        total: string;
+        totalPen: string;
+        paymentCondition: 'cash' | 'credit';
+        creditDueDate: string | null;
+        installmentCount: number;
+        paymentStatus: 'paid' | 'partial' | 'pending' | 'overdue' | 'voided';
+        paidAmount: string;
+        remainingAmount: string;
+        status: 'draft' | 'confirmed' | 'voided';
+        notes: string | null;
+        origin: 'this_system' | 'external';
+        sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
+        createdAt: string;
+        createdBy: string;
+        createdByName: string;
+        updatedAt: string | null;
+        updatedBy: string | null;
+        obligations: Array<{
+            id: string;
+            organizationId: string;
+            kind: 'receivable' | 'payable';
+            saleId: string | null;
+            purchaseId: string | null;
+            dueDate: string;
+            expectedAmount: string;
+            settledAmount: string;
+            remainingAmount: string;
+            status: 'pending' | 'partial' | 'settled';
+            createdAt: string;
+            createdBy: string;
+        }>;
+        warnings: Array<{
+            code: 'gap' | 'closed_series' | 'out_of_range';
+            message: string;
+            missingCorrelativos?: Array<number>;
+            missingVoucherIds?: Array<string>;
+        }>;
+    };
+};
+
+export type CreateSaleResponse = CreateSaleResponses[keyof CreateSaleResponses];
+
+export type VoidGapSaleData = {
+    body: {
+        voucherType: '12' | '01' | '03' | '07' | '08';
+        series: string;
+        correlativo: number;
+        issueDate?: string;
+        notes?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/sales/void-gap';
+};
+
+export type VoidGapSaleErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: ProblemDetails;
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+    /**
+     * Conflicto con el estado actual
+     */
+    409: ProblemDetails;
+};
+
+export type VoidGapSaleError = VoidGapSaleErrors[keyof VoidGapSaleErrors];
+
+export type VoidGapSaleResponses = {
+    /**
+     * Comprobante anulado de relleno creado
+     */
+    201: Sale;
+};
+
+export type VoidGapSaleResponse = VoidGapSaleResponses[keyof VoidGapSaleResponses];
+
+export type GetSaleData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/{id}';
+};
+
+export type GetSaleErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: ProblemDetails;
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+    /**
+     * Venta no encontrada
+     */
+    404: ProblemDetails;
+    /**
+     * Conflicto con el estado actual
+     */
+    409: ProblemDetails;
+};
+
+export type GetSaleError = GetSaleErrors[keyof GetSaleErrors];
+
+export type GetSaleResponses = {
+    /**
+     * Detalle de venta
+     */
+    200: {
+        id: string;
+        organizationId: string;
+        voucherType: '12' | '01' | '03' | '07' | '08';
+        series: string | null;
+        correlativo: number | null;
+        voucherNumber: string | null;
+        issueDate: string;
+        counterpartyId: string | null;
+        counterparty: {
+            id: string;
+            documentType: '0' | '1' | '4' | '6' | '7';
+            documentNumber: string;
+            legalName: string;
+            tradeName: string | null;
+        } | null;
+        currency: 'PEN' | 'USD';
+        exchangeRate: string | null;
+        subtotal: string;
+        discountAmount: string;
+        igvRate: string;
+        igvAmount: string;
+        otherTaxesAmount: string;
+        total: string;
+        totalPen: string;
+        paymentCondition: 'cash' | 'credit';
+        creditDueDate: string | null;
+        installmentCount: number;
+        paymentStatus: 'paid' | 'partial' | 'pending' | 'overdue' | 'voided';
+        paidAmount: string;
+        remainingAmount: string;
+        status: 'draft' | 'confirmed' | 'voided';
+        notes: string | null;
+        origin: 'this_system' | 'external';
+        sunatStatus: 'not_applicable' | 'pending' | 'accepted' | 'observed' | 'rejected' | 'voided';
+        createdAt: string;
+        createdBy: string;
+        createdByName: string;
+        updatedAt: string | null;
+        updatedBy: string | null;
+        obligations: Array<{
+            id: string;
+            organizationId: string;
+            kind: 'receivable' | 'payable';
+            saleId: string | null;
+            purchaseId: string | null;
+            dueDate: string;
+            expectedAmount: string;
+            settledAmount: string;
+            remainingAmount: string;
+            status: 'pending' | 'partial' | 'settled';
+            createdAt: string;
+            createdBy: string;
+        }>;
+    };
+};
+
+export type GetSaleResponse = GetSaleResponses[keyof GetSaleResponses];
+
+export type VoidSaleData = {
+    body?: {
+        reason?: string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/{id}/void';
+};
+
+export type VoidSaleErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: ProblemDetails;
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+    /**
+     * Venta no encontrada
+     */
+    404: ProblemDetails;
+    /**
+     * Conflicto con el estado actual
+     */
+    409: ProblemDetails;
+};
+
+export type VoidSaleError = VoidSaleErrors[keyof VoidSaleErrors];
+
+export type VoidSaleResponses = {
+    /**
+     * Venta anulada
+     */
+    200: Sale;
+};
+
+export type VoidSaleResponse = VoidSaleResponses[keyof VoidSaleResponses];
 
 export type GetPurchaseFormContextData = {
     body?: never;
@@ -4737,33 +2244,11 @@ export type GetPurchaseFormContextErrors = {
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
 };
 
 export type GetPurchaseFormContextError = GetPurchaseFormContextErrors[keyof GetPurchaseFormContextErrors];
@@ -4798,63 +2283,19 @@ export type CheckPurchaseNumberErrors = {
     /**
      * Solicitud inválida o validación fallida
      */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    400: ProblemDetails;
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
     /**
      * Conflicto con el estado actual
      */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    409: ProblemDetails;
 };
 
 export type CheckPurchaseNumberError = CheckPurchaseNumberErrors[keyof CheckPurchaseNumberErrors];
@@ -4901,78 +2342,23 @@ export type ListSupplierPurchaseSeriesErrors = {
     /**
      * Solicitud inválida o validación fallida
      */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    400: ProblemDetails;
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
     /**
      * Proveedor no encontrado
      */
-    404: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    404: ProblemDetails;
     /**
      * Conflicto con el estado actual
      */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    409: ProblemDetails;
 };
 
 export type ListSupplierPurchaseSeriesError = ListSupplierPurchaseSeriesErrors[keyof ListSupplierPurchaseSeriesErrors];
@@ -5019,33 +2405,11 @@ export type ListPurchasesErrors = {
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
 };
 
 export type ListPurchasesError = ListPurchasesErrors[keyof ListPurchasesErrors];
@@ -5126,6 +2490,9 @@ export type CreatePurchaseData = {
             amount: string;
         }>;
     };
+    headers?: {
+        'idempotency-key'?: string;
+    };
     path?: never;
     query?: never;
     url: '/api/v1/purchases';
@@ -5135,63 +2502,19 @@ export type CreatePurchaseErrors = {
     /**
      * Solicitud inválida o validación fallida
      */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    400: ProblemDetails;
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
     /**
      * Conflicto con el estado actual
      */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    409: ProblemDetails;
 };
 
 export type CreatePurchaseError = CreatePurchaseErrors[keyof CreatePurchaseErrors];
@@ -5281,78 +2604,23 @@ export type GetPurchaseErrors = {
     /**
      * Solicitud inválida o validación fallida
      */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    400: ProblemDetails;
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
     /**
      * Compra no encontrada
      */
-    404: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    404: ProblemDetails;
     /**
      * Conflicto con el estado actual
      */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    409: ProblemDetails;
 };
 
 export type GetPurchaseError = GetPurchaseErrors[keyof GetPurchaseErrors];
@@ -5490,78 +2758,23 @@ export type PayPurchaseErrors = {
     /**
      * Solicitud inválida o validación fallida
      */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    400: ProblemDetails;
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
     /**
      * Compra no encontrada
      */
-    404: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    404: ProblemDetails;
     /**
      * Conflicto con el estado actual
      */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    409: ProblemDetails;
 };
 
 export type PayPurchaseError = PayPurchaseErrors[keyof PayPurchaseErrors];
@@ -5772,78 +2985,23 @@ export type VoidPurchaseErrors = {
     /**
      * Solicitud inválida o validación fallida
      */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    400: ProblemDetails;
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
     /**
      * Compra no encontrada
      */
-    404: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    404: ProblemDetails;
     /**
      * Conflicto con el estado actual
      */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    409: ProblemDetails;
 };
 
 export type VoidPurchaseError = VoidPurchaseErrors[keyof VoidPurchaseErrors];
@@ -5954,172 +3112,1078 @@ export type VoidPurchaseResponses = {
 
 export type VoidPurchaseResponse = VoidPurchaseResponses[keyof VoidPurchaseResponses];
 
-export type GetDashboardTodayData = {
+export type ListPaymentsData = {
     body?: never;
     path?: never;
-    query?: never;
-    url: '/api/v1/dashboard/today';
+    query?: {
+        saleId?: string;
+        purchaseId?: string;
+        direction?: 'in' | 'out';
+        status?: 'settled' | 'reversed';
+        limit?: number;
+        cursor?: string;
+    };
+    url: '/api/v1/payments';
 };
 
-export type GetDashboardTodayErrors = {
+export type ListPaymentsErrors = {
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
 };
 
-export type GetDashboardTodayError = GetDashboardTodayErrors[keyof GetDashboardTodayErrors];
+export type ListPaymentsError = ListPaymentsErrors[keyof ListPaymentsErrors];
 
-export type GetDashboardTodayResponses = {
+export type ListPaymentsResponses = {
     /**
-     * Resumen del día
+     * Listado de cobros
      */
     200: {
-        asOf: string;
-        businessDate: string;
-        cash: {
-            hasCashBox: boolean;
-            status: 'no_cash_box' | 'open' | 'closed';
-            accountId: string | null;
-            accountName: string | null;
-            sessionId: string | null;
-            openedAt: string | null;
-            amountPen: string | null;
+        items: Array<{
+            id: string;
+            organizationId: string;
+            direction: 'in' | 'out';
+            kind: 'sale' | 'purchase';
+            saleId: string | null;
+            purchaseId: string | null;
+            counterpartyId?: string | null;
+            receiptId: string | null;
+            receiptNumber: string | null;
+            accountId: string;
+            accountName: string;
+            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+            methodLabel: string;
+            referenceNumber: string | null;
+            amount: string;
+            currency: 'PEN' | 'USD';
+            exchangeRate: string | null;
+            paymentDate: string;
+            status: 'settled' | 'reversed';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        }>;
+        nextCursor: string | null;
+    };
+};
+
+export type ListPaymentsResponse = ListPaymentsResponses[keyof ListPaymentsResponses];
+
+export type CreatePaymentData = {
+    body: {
+        saleId: string;
+        method?: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+        amount?: string;
+        referenceNumber?: string | null;
+        accountId?: string;
+        parts?: Array<{
+            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+            amount: string;
+            referenceNumber?: string | null;
+            accountId?: string;
+        }>;
+        paymentDate?: string;
+        cashTendered?: string;
+        note?: string | null;
+    };
+    headers: {
+        'idempotency-key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/payments';
+};
+
+export type CreatePaymentErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: ProblemDetails;
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+    /**
+     * Venta no encontrada
+     */
+    404: ProblemDetails;
+    /**
+     * Conflicto con el estado actual
+     */
+    409: ProblemDetails;
+};
+
+export type CreatePaymentError = CreatePaymentErrors[keyof CreatePaymentErrors];
+
+export type CreatePaymentResponses = {
+    /**
+     * Cobro registrado
+     */
+    201: {
+        payment: {
+            id: string;
+            organizationId: string;
+            direction: 'in' | 'out';
+            kind: 'sale' | 'purchase';
+            saleId: string | null;
+            purchaseId: string | null;
+            counterpartyId?: string | null;
+            receiptId: string | null;
+            receiptNumber: string | null;
+            accountId: string;
+            accountName: string;
+            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+            methodLabel: string;
+            referenceNumber: string | null;
+            amount: string;
+            currency: 'PEN' | 'USD';
+            exchangeRate: string | null;
+            paymentDate: string;
+            status: 'settled' | 'reversed';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
         };
-        banks: {
-            hasAccounts: boolean;
-            totalPen: string | null;
-            totalUsd: string | null;
-            accounts: Array<{
-                id: string;
-                name: string;
-                kind: 'cash_box' | 'bank' | 'wallet' | 'card';
-                currency: 'PEN' | 'USD';
-                balance: string;
-            }>;
+        payments: Array<{
+            id: string;
+            organizationId: string;
+            direction: 'in' | 'out';
+            kind: 'sale' | 'purchase';
+            saleId: string | null;
+            purchaseId: string | null;
+            counterpartyId?: string | null;
+            receiptId: string | null;
+            receiptNumber: string | null;
+            accountId: string;
+            accountName: string;
+            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+            methodLabel: string;
+            referenceNumber: string | null;
+            amount: string;
+            currency: 'PEN' | 'USD';
+            exchangeRate: string | null;
+            paymentDate: string;
+            status: 'settled' | 'reversed';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        }>;
+        obligation: {
+            id: string;
+            organizationId: string;
+            kind: 'receivable' | 'payable';
+            saleId: string | null;
+            purchaseId: string | null;
+            dueDate: string;
+            expectedAmount: string;
+            settledAmount: string;
+            remainingAmount: string;
+            status: 'pending' | 'partial' | 'settled';
+            createdAt: string;
+            createdBy: string;
         };
-        receivables: {
-            hasRecords: boolean;
-            totalPen: string | null;
-            pendingCount: number;
-            overdueCount: number;
+        allocation: {
+            id: string;
+            organizationId: string;
+            paymentId: string;
+            obligationId: string;
+            allocatedAmount: string;
+            createdAt: string;
         };
-        payables: {
-            hasRecords: boolean;
-            totalPen: string | null;
-            pendingCount: number;
-            overdueCount: number;
-            dueTomorrowCount: number;
+        ledgerEntry: {
+            id: string;
+            organizationId: string;
+            accountId: string;
+            accountName: string;
+            accountKind: 'cash_box' | 'bank' | 'wallet' | 'card';
+            direction: 'in' | 'out';
+            amount: string;
+            currency: 'PEN' | 'USD';
+            occurredAt: string;
+            businessDate: string;
+            sourceType: 'payment' | 'cash_session' | 'adjustment' | 'manual';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
         };
-        salesToday: {
-            hasRecords: boolean;
-            totalPen: string | null;
-            count: number;
+        receipt: {
+            id: string;
+            organizationId: string;
+            receiptNumber: string;
+            sequenceNumber: number;
+            direction: 'in' | 'out';
+            saleId: string | null;
+            purchaseId: string | null;
+            counterpartyId?: string | null;
+            paymentDate: string;
+            currency: 'PEN' | 'USD';
+            totalAmount: string;
+            status: 'issued' | 'voided';
+            voidedAt: string | null;
+            voidedReason: string | null;
+            snapshot: {
+                organizationName: string;
+                organizationRuc: string;
+                organizationAddress: string | null;
+                voucherType: '12' | '01' | '03' | '07' | '08' | null;
+                voucherNumber: string | null;
+                counterpartyName: string | null;
+                counterpartyDocument: string | null;
+                recordedByName: string;
+                cashTendered: string | null;
+                cashChange: string | null;
+                remainingBalanceAfter: string;
+                note: string | null;
+                parts: Array<{
+                    paymentId: string;
+                    method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+                    methodLabel: string;
+                    accountName: string;
+                    amount: string;
+                    referenceNumber: string | null;
+                }>;
+                allocations: Array<{
+                    obligationId: string;
+                    voucherType?: '12' | '01' | '03' | '07' | '08' | null;
+                    voucherNumber?: string | null;
+                    installmentNumber: number;
+                    totalInstallments: number;
+                    dueDate: string;
+                    allocatedAmount: string;
+                    remainingAfter: string;
+                }>;
+            };
+            createdAt: string;
+            createdBy: string;
         };
     };
 };
 
-export type GetDashboardTodayResponse = GetDashboardTodayResponses[keyof GetDashboardTodayResponses];
+export type CreatePaymentResponse = CreatePaymentResponses[keyof CreatePaymentResponses];
 
-export type ListDashboardMovementsData = {
+export type ReversePaymentData = {
+    body?: {
+        reason?: string;
+    };
+    headers: {
+        'idempotency-key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/payments/{id}/reverse';
+};
+
+export type ReversePaymentErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: ProblemDetails;
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+    /**
+     * Cobro no encontrado
+     */
+    404: ProblemDetails;
+    /**
+     * Conflicto con el estado actual
+     */
+    409: ProblemDetails;
+};
+
+export type ReversePaymentError = ReversePaymentErrors[keyof ReversePaymentErrors];
+
+export type ReversePaymentResponses = {
+    /**
+     * Cobro revertido
+     */
+    200: {
+        payment: {
+            id: string;
+            organizationId: string;
+            direction: 'in' | 'out';
+            kind: 'sale' | 'purchase';
+            saleId: string | null;
+            purchaseId: string | null;
+            counterpartyId?: string | null;
+            receiptId: string | null;
+            receiptNumber: string | null;
+            accountId: string;
+            accountName: string;
+            method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+            methodLabel: string;
+            referenceNumber: string | null;
+            amount: string;
+            currency: 'PEN' | 'USD';
+            exchangeRate: string | null;
+            paymentDate: string;
+            status: 'settled' | 'reversed';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        };
+        obligation: {
+            id: string;
+            organizationId: string;
+            kind: 'receivable' | 'payable';
+            saleId: string | null;
+            purchaseId: string | null;
+            dueDate: string;
+            expectedAmount: string;
+            settledAmount: string;
+            remainingAmount: string;
+            status: 'pending' | 'partial' | 'settled';
+            createdAt: string;
+            createdBy: string;
+        };
+        ledgerEntry: {
+            id: string;
+            organizationId: string;
+            accountId: string;
+            accountName: string;
+            accountKind: 'cash_box' | 'bank' | 'wallet' | 'card';
+            direction: 'in' | 'out';
+            amount: string;
+            currency: 'PEN' | 'USD';
+            occurredAt: string;
+            businessDate: string;
+            sourceType: 'payment' | 'cash_session' | 'adjustment' | 'manual';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        };
+    };
+};
+
+export type ReversePaymentResponse = ReversePaymentResponses[keyof ReversePaymentResponses];
+
+export type ListPaymentReceiptsData = {
     body?: never;
     path?: never;
     query?: {
         cursor?: string;
         page?: number;
         limit?: number;
-        businessDate?: string;
+        saleId?: string;
+        purchaseId?: string;
+        direction?: 'in' | 'out';
+        status?: 'issued' | 'voided';
     };
-    url: '/api/v1/dashboard/movements';
+    url: '/api/v1/payment-receipts';
 };
 
-export type ListDashboardMovementsErrors = {
+export type ListPaymentReceiptsErrors = {
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
+    403: ProblemDetails;
+};
+
+export type ListPaymentReceiptsError = ListPaymentReceiptsErrors[keyof ListPaymentReceiptsErrors];
+
+export type ListPaymentReceiptsResponses = {
+    /**
+     * Listado de recibos de pago
+     */
+    200: {
+        items: Array<{
+            id: string;
+            organizationId: string;
+            receiptNumber: string;
+            sequenceNumber: number;
+            direction: 'in' | 'out';
+            saleId: string | null;
+            purchaseId: string | null;
+            counterpartyId?: string | null;
+            paymentDate: string;
+            currency: 'PEN' | 'USD';
+            totalAmount: string;
+            status: 'issued' | 'voided';
+            voidedAt: string | null;
+            voidedReason: string | null;
+            snapshot: {
+                organizationName: string;
+                organizationRuc: string;
+                organizationAddress: string | null;
+                voucherType: '12' | '01' | '03' | '07' | '08' | null;
+                voucherNumber: string | null;
+                counterpartyName: string | null;
+                counterpartyDocument: string | null;
+                recordedByName: string;
+                cashTendered: string | null;
+                cashChange: string | null;
+                remainingBalanceAfter: string;
+                note: string | null;
+                parts: Array<{
+                    paymentId: string;
+                    method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+                    methodLabel: string;
+                    accountName: string;
+                    amount: string;
+                    referenceNumber: string | null;
+                }>;
+                allocations: Array<{
+                    obligationId: string;
+                    voucherType?: '12' | '01' | '03' | '07' | '08' | null;
+                    voucherNumber?: string | null;
+                    installmentNumber: number;
+                    totalInstallments: number;
+                    dueDate: string;
+                    allocatedAmount: string;
+                    remainingAfter: string;
+                }>;
+            };
+            createdAt: string;
+            createdBy: string;
+        }>;
+        nextCursor: string | null;
+    };
+};
+
+export type ListPaymentReceiptsResponse = ListPaymentReceiptsResponses[keyof ListPaymentReceiptsResponses];
+
+export type GetPaymentReceiptData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/payment-receipts/{id}';
+};
+
+export type GetPaymentReceiptErrors = {
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+    /**
+     * Recibo de pago no encontrado
+     */
+    404: ProblemDetails;
+};
+
+export type GetPaymentReceiptError = GetPaymentReceiptErrors[keyof GetPaymentReceiptErrors];
+
+export type GetPaymentReceiptResponses = {
+    /**
+     * Detalle del recibo de pago
+     */
+    200: {
+        id: string;
+        organizationId: string;
+        receiptNumber: string;
+        sequenceNumber: number;
+        direction: 'in' | 'out';
+        saleId: string | null;
+        purchaseId: string | null;
+        counterpartyId?: string | null;
+        paymentDate: string;
+        currency: 'PEN' | 'USD';
+        totalAmount: string;
+        status: 'issued' | 'voided';
+        voidedAt: string | null;
+        voidedReason: string | null;
+        snapshot: {
+            organizationName: string;
+            organizationRuc: string;
+            organizationAddress: string | null;
+            voucherType: '12' | '01' | '03' | '07' | '08' | null;
+            voucherNumber: string | null;
+            counterpartyName: string | null;
+            counterpartyDocument: string | null;
+            recordedByName: string;
+            cashTendered: string | null;
+            cashChange: string | null;
+            remainingBalanceAfter: string;
+            note: string | null;
+            parts: Array<{
+                paymentId: string;
+                method: '001' | '003' | '005' | '006' | '007' | '008' | '009' | '013' | '014' | 'yape' | 'plin';
+                methodLabel: string;
+                accountName: string;
+                amount: string;
+                referenceNumber: string | null;
+            }>;
+            allocations: Array<{
+                obligationId: string;
+                voucherType?: '12' | '01' | '03' | '07' | '08' | null;
+                voucherNumber?: string | null;
+                installmentNumber: number;
+                totalInstallments: number;
+                dueDate: string;
+                allocatedAmount: string;
+                remainingAfter: string;
+            }>;
+        };
+        createdAt: string;
+        createdBy: string;
+    };
+};
+
+export type GetPaymentReceiptResponse = GetPaymentReceiptResponses[keyof GetPaymentReceiptResponses];
+
+export type DownloadPaymentReceiptPdfData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        download?: '0' | '1';
+    };
+    url: '/api/v1/payment-receipts/{id}/pdf';
+};
+
+export type DownloadPaymentReceiptPdfErrors = {
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+    /**
+     * Recibo de pago no encontrado
+     */
+    404: ProblemDetails;
+};
+
+export type DownloadPaymentReceiptPdfError = DownloadPaymentReceiptPdfErrors[keyof DownloadPaymentReceiptPdfErrors];
+
+export type DownloadPaymentReceiptPdfResponses = {
+    /**
+     * PDF del recibo de pago en formato 80mm
+     */
+    200: Blob | File;
+};
+
+export type DownloadPaymentReceiptPdfResponse = DownloadPaymentReceiptPdfResponses[keyof DownloadPaymentReceiptPdfResponses];
+
+export type GetSellerTodayData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/seller/today';
+};
+
+export type GetSellerTodayErrors = {
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+};
+
+export type GetSellerTodayError = GetSellerTodayErrors[keyof GetSellerTodayErrors];
+
+export type GetSellerTodayResponses = {
+    /**
+     * Resumen del día del vendedor
+     */
+    200: {
+        businessDate: string;
+        asOf: string;
+        hoyCobrePen: string;
+        salesCountToday: number;
+        recentSales: Array<{
+            id: string;
+            voucherType: '12' | '01' | '03' | '07' | '08';
+            voucherNumber: string | null;
+            customerName: string;
+            total: string;
+            currency: 'PEN' | 'USD';
+            totalPen: string;
+            status: 'draft' | 'confirmed' | 'voided';
+            paymentStatus: 'paid' | 'partial' | 'pending' | 'reversed' | 'voided';
+            paymentMethodLabel: string | null;
+            createdAt: string;
         }>;
     };
 };
 
-export type ListDashboardMovementsError = ListDashboardMovementsErrors[keyof ListDashboardMovementsErrors];
+export type GetSellerTodayResponse = GetSellerTodayResponses[keyof GetSellerTodayResponses];
 
-export type ListDashboardMovementsResponses = {
+export type GetCurrentCashSessionData = {
+    body?: never;
+    path?: never;
+    query?: {
+        accountId?: string;
+    };
+    url: '/api/v1/cash-sessions/current';
+};
+
+export type GetCurrentCashSessionErrors = {
     /**
-     * Movimientos recientes del Resumen del día
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+};
+
+export type GetCurrentCashSessionError = GetCurrentCashSessionErrors[keyof GetCurrentCashSessionErrors];
+
+export type GetCurrentCashSessionResponses = {
+    /**
+     * Sesión abierta actual o estado sin caja abierta
      */
     200: {
+        session: {
+            id: string;
+            organizationId: string;
+            accountId: string;
+            accountName: string;
+            currency: 'PEN' | 'USD';
+            status: 'open' | 'closed';
+            openedAt: string;
+            openedBy: string;
+            openedByName: string;
+            openingAmount: string;
+            closedAt: string | null;
+            closedBy: string | null;
+            closedByName: string | null;
+            expectedAmount: string | null;
+            countedAmount: string | null;
+            differenceAmount: string | null;
+            denominationCounts: {
+                billetes: {
+                    10: number;
+                    20: number;
+                    50: number;
+                    100: number;
+                    200: number;
+                };
+                monedas: {
+                    1: number;
+                    2: number;
+                    5: number;
+                    0.5: number;
+                    0.2: number;
+                    0.1: number;
+                };
+            } | null;
+            closingNote: string | null;
+            adjustment: {
+                id: string;
+                organizationId: string;
+                cashSessionId: string;
+                direction: 'in' | 'out';
+                amount: string;
+                reason: string;
+                approvedBy: string;
+                approvedByName: string;
+                createdAt: string;
+                createdBy: string;
+                createdByName: string;
+            } | null;
+            createdAt: string;
+            updatedAt: string | null;
+        } | null;
+        breakdown: {
+            openingAmount: string;
+            cashSalesIn: string;
+            otherIn: string;
+            totalIn: string;
+            totalOut: string;
+            expectedAmount: string;
+        } | null;
+        cashBoxes: Array<{
+            id: string;
+            name: string;
+            currency: 'PEN' | 'USD';
+            balance: string;
+            isActive: boolean;
+        }>;
+        canApproveAdjustment: boolean;
         asOf: string;
+    };
+};
+
+export type GetCurrentCashSessionResponse = GetCurrentCashSessionResponses[keyof GetCurrentCashSessionResponses];
+
+export type ListCashSessionsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        accountId?: string;
+        status?: 'open' | 'closed';
+        limit?: number;
+        cursor?: string;
+        page?: number;
+        sortBy?: 'openedAt' | 'closedAt' | 'difference' | 'status';
+        sortDir?: 'asc' | 'desc';
+    };
+    url: '/api/v1/cash-sessions';
+};
+
+export type ListCashSessionsErrors = {
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+};
+
+export type ListCashSessionsError = ListCashSessionsErrors[keyof ListCashSessionsErrors];
+
+export type ListCashSessionsResponses = {
+    /**
+     * Listado de sesiones de caja
+     */
+    200: {
         items: Array<{
             id: string;
-            occurredAt: string;
-            businessDate: string;
-            actorName: string;
-            direction: 'in' | 'out';
-            action: 'collected' | 'paid_out' | 'adjusted' | 'moved';
-            amount: string;
-            currency: 'PEN' | 'USD';
+            organizationId: string;
+            accountId: string;
             accountName: string;
-            methodLabel: string;
-            summary: string;
-            href: string;
+            currency: 'PEN' | 'USD';
+            status: 'open' | 'closed';
+            openedAt: string;
+            openedBy: string;
+            openedByName: string;
+            openingAmount: string;
+            closedAt: string | null;
+            closedBy: string | null;
+            closedByName: string | null;
+            expectedAmount: string | null;
+            countedAmount: string | null;
+            differenceAmount: string | null;
+            denominationCounts: {
+                billetes: {
+                    10: number;
+                    20: number;
+                    50: number;
+                    100: number;
+                    200: number;
+                };
+                monedas: {
+                    1: number;
+                    2: number;
+                    5: number;
+                    0.5: number;
+                    0.2: number;
+                    0.1: number;
+                };
+            } | null;
+            closingNote: string | null;
+            adjustment: {
+                id: string;
+                organizationId: string;
+                cashSessionId: string;
+                direction: 'in' | 'out';
+                amount: string;
+                reason: string;
+                approvedBy: string;
+                approvedByName: string;
+                createdAt: string;
+                createdBy: string;
+                createdByName: string;
+            } | null;
+            createdAt: string;
+            updatedAt: string | null;
         }>;
         nextCursor: string | null;
         totalCount: number;
     };
 };
 
-export type ListDashboardMovementsResponse = ListDashboardMovementsResponses[keyof ListDashboardMovementsResponses];
+export type ListCashSessionsResponse = ListCashSessionsResponses[keyof ListCashSessionsResponses];
+
+export type OpenCashSessionData = {
+    body: {
+        accountId: string;
+        openingAmount?: string;
+    };
+    headers: {
+        'idempotency-key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/cash-sessions/open';
+};
+
+export type OpenCashSessionErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: ProblemDetails;
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+    /**
+     * Caja no encontrada
+     */
+    404: ProblemDetails;
+    /**
+     * Conflicto con el estado actual
+     */
+    409: ProblemDetails;
+};
+
+export type OpenCashSessionError = OpenCashSessionErrors[keyof OpenCashSessionErrors];
+
+export type OpenCashSessionResponses = {
+    /**
+     * Caja abierta correctamente
+     */
+    201: {
+        id: string;
+        organizationId: string;
+        accountId: string;
+        accountName: string;
+        currency: 'PEN' | 'USD';
+        status: 'open' | 'closed';
+        openedAt: string;
+        openedBy: string;
+        openedByName: string;
+        openingAmount: string;
+        closedAt: string | null;
+        closedBy: string | null;
+        closedByName: string | null;
+        expectedAmount: string | null;
+        countedAmount: string | null;
+        differenceAmount: string | null;
+        denominationCounts: {
+            billetes: {
+                10: number;
+                20: number;
+                50: number;
+                100: number;
+                200: number;
+            };
+            monedas: {
+                1: number;
+                2: number;
+                5: number;
+                0.5: number;
+                0.2: number;
+                0.1: number;
+            };
+        } | null;
+        closingNote: string | null;
+        adjustment: {
+            id: string;
+            organizationId: string;
+            cashSessionId: string;
+            direction: 'in' | 'out';
+            amount: string;
+            reason: string;
+            approvedBy: string;
+            approvedByName: string;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        } | null;
+        createdAt: string;
+        updatedAt: string | null;
+    };
+};
+
+export type OpenCashSessionResponse = OpenCashSessionResponses[keyof OpenCashSessionResponses];
+
+export type CloseCashSessionData = {
+    body: {
+        denominationCounts: {
+            billetes: {
+                10?: number;
+                20?: number;
+                50?: number;
+                100?: number;
+                200?: number;
+            };
+            monedas: {
+                1?: number;
+                2?: number;
+                5?: number;
+                0.5?: number;
+                0.2?: number;
+                0.1?: number;
+            };
+        };
+        registerAdjustment?: boolean;
+        adjustmentReason?: string | null;
+        closingNote?: string | null;
+    };
+    headers: {
+        'idempotency-key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/cash-sessions/{id}/close';
+};
+
+export type CloseCashSessionErrors = {
+    /**
+     * Solicitud inválida o validación fallida
+     */
+    400: ProblemDetails;
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+    /**
+     * Sesión de caja no encontrada
+     */
+    404: ProblemDetails;
+    /**
+     * Conflicto con el estado actual
+     */
+    409: ProblemDetails;
+};
+
+export type CloseCashSessionError = CloseCashSessionErrors[keyof CloseCashSessionErrors];
+
+export type CloseCashSessionResponses = {
+    /**
+     * Caja cerrada correctamente
+     */
+    200: {
+        session: {
+            id: string;
+            organizationId: string;
+            accountId: string;
+            accountName: string;
+            currency: 'PEN' | 'USD';
+            status: 'open' | 'closed';
+            openedAt: string;
+            openedBy: string;
+            openedByName: string;
+            openingAmount: string;
+            closedAt: string | null;
+            closedBy: string | null;
+            closedByName: string | null;
+            expectedAmount: string | null;
+            countedAmount: string | null;
+            differenceAmount: string | null;
+            denominationCounts: {
+                billetes: {
+                    10: number;
+                    20: number;
+                    50: number;
+                    100: number;
+                    200: number;
+                };
+                monedas: {
+                    1: number;
+                    2: number;
+                    5: number;
+                    0.5: number;
+                    0.2: number;
+                    0.1: number;
+                };
+            } | null;
+            closingNote: string | null;
+            adjustment: {
+                id: string;
+                organizationId: string;
+                cashSessionId: string;
+                direction: 'in' | 'out';
+                amount: string;
+                reason: string;
+                approvedBy: string;
+                approvedByName: string;
+                createdAt: string;
+                createdBy: string;
+                createdByName: string;
+            } | null;
+            createdAt: string;
+            updatedAt: string | null;
+        };
+        breakdown: {
+            openingAmount: string;
+            cashSalesIn: string;
+            otherIn: string;
+            totalIn: string;
+            totalOut: string;
+            expectedAmount: string;
+        };
+        adjustmentLedgerEntry: {
+            id: string;
+            organizationId: string;
+            accountId: string;
+            accountName: string;
+            accountKind: 'cash_box' | 'bank' | 'wallet' | 'card';
+            direction: 'in' | 'out';
+            amount: string;
+            currency: 'PEN' | 'USD';
+            occurredAt: string;
+            businessDate: string;
+            sourceType: 'payment' | 'cash_session' | 'adjustment' | 'manual';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        } | null;
+        closingLedgerEntry: {
+            id: string;
+            organizationId: string;
+            accountId: string;
+            accountName: string;
+            accountKind: 'cash_box' | 'bank' | 'wallet' | 'card';
+            direction: 'in' | 'out';
+            amount: string;
+            currency: 'PEN' | 'USD';
+            occurredAt: string;
+            businessDate: string;
+            sourceType: 'payment' | 'cash_session' | 'adjustment' | 'manual';
+            note: string | null;
+            createdAt: string;
+            createdBy: string;
+            createdByName: string;
+        } | null;
+    };
+};
+
+export type CloseCashSessionResponse = CloseCashSessionResponses[keyof CloseCashSessionResponses];
 
 export type ListObligationsData = {
     body?: never;
@@ -6144,33 +4208,11 @@ export type ListObligationsErrors = {
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
 };
 
 export type ListObligationsError = ListObligationsErrors[keyof ListObligationsErrors];
@@ -6263,78 +4305,23 @@ export type PayObligationErrors = {
     /**
      * Solicitud inválida o validación fallida
      */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    400: ProblemDetails;
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
     /**
      * Cuota no encontrada
      */
-    404: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    404: ProblemDetails;
     /**
      * Conflicto con el estado actual
      */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    409: ProblemDetails;
 };
 
 export type PayObligationError = PayObligationErrors[keyof PayObligationErrors];
@@ -6525,78 +4512,23 @@ export type BatchPayObligationsErrors = {
     /**
      * Solicitud inválida o validación fallida
      */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    400: ProblemDetails;
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
     /**
      * Cliente, proveedor o cuotas no encontradas
      */
-    404: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    404: ProblemDetails;
     /**
      * Conflicto con el estado actual
      */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    409: ProblemDetails;
 };
 
 export type BatchPayObligationsError = BatchPayObligationsErrors[keyof BatchPayObligationsErrors];
@@ -6725,6 +4657,130 @@ export type BatchPayObligationsResponses = {
 
 export type BatchPayObligationsResponse = BatchPayObligationsResponses[keyof BatchPayObligationsResponses];
 
+export type GetDashboardTodayData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/dashboard/today';
+};
+
+export type GetDashboardTodayErrors = {
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+};
+
+export type GetDashboardTodayError = GetDashboardTodayErrors[keyof GetDashboardTodayErrors];
+
+export type GetDashboardTodayResponses = {
+    /**
+     * Resumen del día
+     */
+    200: {
+        asOf: string;
+        businessDate: string;
+        cash: {
+            hasCashBox: boolean;
+            status: 'no_cash_box' | 'open' | 'closed';
+            accountId: string | null;
+            accountName: string | null;
+            sessionId: string | null;
+            openedAt: string | null;
+            amountPen: string | null;
+            amountUsd: string | null;
+        };
+        banks: {
+            hasAccounts: boolean;
+            totalPen: string | null;
+            totalUsd: string | null;
+            accounts: Array<{
+                id: string;
+                name: string;
+                kind: 'cash_box' | 'bank' | 'wallet' | 'card';
+                currency: 'PEN' | 'USD';
+                balance: string;
+            }>;
+        };
+        receivables: {
+            hasRecords: boolean;
+            totalPen: string | null;
+            pendingCount: number;
+            overdueCount: number;
+        };
+        payables: {
+            hasRecords: boolean;
+            totalPen: string | null;
+            pendingCount: number;
+            overdueCount: number;
+            dueTomorrowCount: number;
+        };
+        salesToday: {
+            hasRecords: boolean;
+            totalPen: string | null;
+            count: number;
+        };
+    };
+};
+
+export type GetDashboardTodayResponse = GetDashboardTodayResponses[keyof GetDashboardTodayResponses];
+
+export type ListDashboardMovementsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        cursor?: string;
+        page?: number;
+        limit?: number;
+        businessDate?: string;
+    };
+    url: '/api/v1/dashboard/movements';
+};
+
+export type ListDashboardMovementsErrors = {
+    /**
+     * No autenticado
+     */
+    401: ProblemDetails;
+    /**
+     * Sin organización activa o permiso denegado
+     */
+    403: ProblemDetails;
+};
+
+export type ListDashboardMovementsError = ListDashboardMovementsErrors[keyof ListDashboardMovementsErrors];
+
+export type ListDashboardMovementsResponses = {
+    /**
+     * Movimientos recientes del Resumen del día
+     */
+    200: {
+        asOf: string;
+        items: Array<{
+            id: string;
+            occurredAt: string;
+            businessDate: string;
+            actorName: string;
+            direction: 'in' | 'out';
+            action: 'collected' | 'paid_out' | 'adjusted' | 'moved';
+            amount: string;
+            currency: 'PEN' | 'USD';
+            accountName: string;
+            methodLabel: string;
+            summary: string;
+            href: string;
+        }>;
+        nextCursor: string | null;
+        totalCount: number;
+    };
+};
+
+export type ListDashboardMovementsResponse = ListDashboardMovementsResponses[keyof ListDashboardMovementsResponses];
+
 export type GetReportData = {
     body?: never;
     path: {
@@ -6742,63 +4798,19 @@ export type GetReportErrors = {
     /**
      * Solicitud inválida o validación fallida
      */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    400: ProblemDetails;
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
     /**
      * Conflicto con el estado actual
      */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    409: ProblemDetails;
 };
 
 export type GetReportError = GetReportErrors[keyof GetReportErrors];
@@ -6824,9 +4836,15 @@ export type GetReportResponses = {
         totalOutPen: string;
         netChangePen: string;
         closingBalancePen: string | null;
+        totalInUsd: string;
+        totalOutUsd: string;
+        netChangeUsd: string;
+        closingBalanceUsd: string | null;
+        hasUsdActivity: boolean;
         sessions: Array<{
             id: string;
             accountName: string;
+            currency: 'PEN' | 'USD';
             status: 'open' | 'closed';
             openedAt: string;
             openedByName: string;
@@ -6843,6 +4861,8 @@ export type GetReportResponses = {
             occurredAt: string;
             businessDate: string;
             accountName: string;
+            currency: 'PEN' | 'USD';
+            amount: string;
             direction: 'in' | 'out';
             directionLabel: string;
             methodLabel: string;
@@ -6868,6 +4888,8 @@ export type GetReportResponses = {
         totalInUsd: string;
         totalOutUsd: string;
         netFlowUsd: string;
+        movementsTruncated: boolean;
+        totalMovementsCount: number;
         accounts: Array<{
             accountId: string;
             accountName: string;
@@ -7205,63 +5227,19 @@ export type StartReportExportErrors = {
     /**
      * Solicitud inválida o validación fallida
      */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    400: ProblemDetails;
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
     /**
      * Conflicto con el estado actual
      */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    409: ProblemDetails;
 };
 
 export type StartReportExportError = StartReportExportErrors[keyof StartReportExportErrors];
@@ -7296,78 +5274,23 @@ export type GetReportJobStatusErrors = {
     /**
      * Solicitud inválida o validación fallida
      */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    400: ProblemDetails;
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
     /**
      * Exportación no encontrada
      */
-    404: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    404: ProblemDetails;
     /**
      * Conflicto con el estado actual
      */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    409: ProblemDetails;
 };
 
 export type GetReportJobStatusError = GetReportJobStatusErrors[keyof GetReportJobStatusErrors];
@@ -7407,78 +5330,23 @@ export type DownloadReportJobErrors = {
     /**
      * Solicitud inválida o validación fallida
      */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    400: ProblemDetails;
     /**
      * No autenticado
      */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    401: ProblemDetails;
     /**
      * Sin organización activa o permiso denegado
      */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    403: ProblemDetails;
     /**
      * Exportación no encontrada
      */
-    404: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    404: ProblemDetails;
     /**
      * Conflicto con el estado actual
      */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
+    409: ProblemDetails;
 };
 
 export type DownloadReportJobError = DownloadReportJobErrors[keyof DownloadReportJobErrors];
@@ -7491,444 +5359,3 @@ export type DownloadReportJobResponses = {
 };
 
 export type DownloadReportJobResponse = DownloadReportJobResponses[keyof DownloadReportJobResponses];
-
-export type GetSetupStatusData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/setup/status';
-};
-
-export type GetSetupStatusErrors = {
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type GetSetupStatusError = GetSetupStatusErrors[keyof GetSetupStatusErrors];
-
-export type GetSetupStatusResponses = {
-    /**
-     * Estado actual del asistente de primera vez
-     */
-    200: {
-        isSetupComplete: boolean;
-        canComplete: boolean;
-        missingRequirements: Array<string>;
-        steps: {
-            company: {
-                completed: boolean;
-                legalName: string;
-                ruc: string;
-                taxRegime: 'nrus' | 'rer' | 'mype_tributario' | 'general';
-            };
-            cashBox: {
-                completed: boolean;
-                activeCashBoxCount: number;
-            };
-            voucherSeries: {
-                completed: boolean;
-                activeSeriesCount: number;
-                hasBoletaSeries: boolean;
-                hasFacturaSeries: boolean;
-            };
-            paymentMethods: {
-                completed: boolean;
-                enabledCount: number;
-            };
-            team: {
-                completed: boolean;
-                activeMembersCount: number;
-                nonAdminMembersCount: number;
-            };
-        };
-    };
-};
-
-export type GetSetupStatusResponse = GetSetupStatusResponses[keyof GetSetupStatusResponses];
-
-export type CompleteSetupData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/setup/complete';
-};
-
-export type CompleteSetupErrors = {
-    /**
-     * Solicitud inválida o validación fallida
-     */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Conflicto con el estado actual
-     */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type CompleteSetupError = CompleteSetupErrors[keyof CompleteSetupErrors];
-
-export type CompleteSetupResponses = {
-    /**
-     * Configuración inicial completada
-     */
-    200: {
-        isSetupComplete: true;
-        completedAt: string;
-    };
-};
-
-export type CompleteSetupResponse = CompleteSetupResponses[keyof CompleteSetupResponses];
-
-export type ListOrganizationUsersData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/config/users';
-};
-
-export type ListOrganizationUsersErrors = {
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type ListOrganizationUsersError = ListOrganizationUsersErrors[keyof ListOrganizationUsersErrors];
-
-export type ListOrganizationUsersResponses = {
-    /**
-     * Listado de usuarios y perfiles
-     */
-    200: {
-        items: Array<{
-            id: string;
-            userId: string;
-            name: string;
-            email: string;
-            role: 'admin' | 'cashier' | 'seller' | 'accountant';
-            roleLabel: string;
-            isActive: boolean;
-            isOwner: boolean;
-            isCurrentUser: boolean;
-            createdAt: string;
-        }>;
-        canManage: boolean;
-    };
-};
-
-export type ListOrganizationUsersResponse = ListOrganizationUsersResponses[keyof ListOrganizationUsersResponses];
-
-export type CreateOrganizationUserData = {
-    body: {
-        name: string;
-        email: string;
-        password: string;
-        role: 'admin' | 'cashier' | 'seller' | 'accountant';
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v1/config/users';
-};
-
-export type CreateOrganizationUserErrors = {
-    /**
-     * Solicitud inválida o validación fallida
-     */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Conflicto con el estado actual
-     */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type CreateOrganizationUserError = CreateOrganizationUserErrors[keyof CreateOrganizationUserErrors];
-
-export type CreateOrganizationUserResponses = {
-    /**
-     * Usuario creado en la empresa
-     */
-    201: {
-        id: string;
-        userId: string;
-        name: string;
-        email: string;
-        role: 'admin' | 'cashier' | 'seller' | 'accountant';
-        roleLabel: string;
-        isActive: boolean;
-        isOwner: boolean;
-        isCurrentUser: boolean;
-        createdAt: string;
-    };
-};
-
-export type CreateOrganizationUserResponse = CreateOrganizationUserResponses[keyof CreateOrganizationUserResponses];
-
-export type UpdateOrganizationUserData = {
-    body: {
-        role?: 'admin' | 'cashier' | 'seller' | 'accountant';
-        isActive?: boolean;
-        reason?: string;
-    };
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/config/users/{id}';
-};
-
-export type UpdateOrganizationUserErrors = {
-    /**
-     * Solicitud inválida o validación fallida
-     */
-    400: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * No autenticado
-     */
-    401: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Sin organización activa o permiso denegado
-     */
-    403: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Usuario no encontrado en la empresa
-     */
-    404: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-    /**
-     * Conflicto con el estado actual
-     */
-    409: {
-        type: string;
-        title: string;
-        status: number;
-        detail?: string;
-        instance?: string;
-        openSessionId?: string;
-        errors?: Array<{
-            path: string;
-            message: string;
-        }>;
-    };
-};
-
-export type UpdateOrganizationUserError = UpdateOrganizationUserErrors[keyof UpdateOrganizationUserErrors];
-
-export type UpdateOrganizationUserResponses = {
-    /**
-     * Usuario actualizado correctamente
-     */
-    200: {
-        id: string;
-        userId: string;
-        name: string;
-        email: string;
-        role: 'admin' | 'cashier' | 'seller' | 'accountant';
-        roleLabel: string;
-        isActive: boolean;
-        isOwner: boolean;
-        isCurrentUser: boolean;
-        createdAt: string;
-    };
-};
-
-export type UpdateOrganizationUserResponse = UpdateOrganizationUserResponses[keyof UpdateOrganizationUserResponses];

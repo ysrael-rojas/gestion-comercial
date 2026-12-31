@@ -11,6 +11,9 @@ on:
       - dev
       - main
 
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -41,3 +44,98 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      - name: Check OpenAPI & API client freshness
+        run: pnpm check:openapi
+
+  integration:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspace packages
+        run: pnpm --filter @gestion-comercial/api... build
+
+      - name: Run PostgreSQL 18 integration tests
+        run: pnpm test:integration
+
+  e2e:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_ci_password
+          POSTGRES_DB: gestion_comercial
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gestion_comercial"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_ADMIN_URL: postgresql://postgres:postgres_ci_password@127.0.0.1:55432/gestion_comercial
+      DATABASE_URL: postgresql://app_user:app_dev_password@127.0.0.1:55432/gestion_comercial
+      BETTER_AUTH_SECRET: ci-playwright-secret-at-least-32-chars-long
+      BETTER_AUTH_URL: http://localhost:3000
+      WEB_URL: http://localhost:3000
+      API_INTERNAL_URL: http://127.0.0.1:3001
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build production bundles
+        run: pnpm build
+
+      - name: Initialize DB role, migrate, and seed
+        run: |
+          psql "$DATABASE_ADMIN_URL" -v ON_ERROR_STOP=1 -f infra/scripts/init-db.sql
+          pnpm db:migrate
+          pnpm db:seed
+
+      - name: Install Playwright Chromium
+        run: pnpm --filter @gestion-comercial/web exec playwright install --with-deps chromium
+
+      - name: Run Playwright E2E against production build
+        run: pnpm test:e2e
+
+      - name: Upload Playwright artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/
+          retention-days: 7

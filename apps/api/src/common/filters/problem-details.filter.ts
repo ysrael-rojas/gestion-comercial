@@ -28,7 +28,11 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       status = exception.getStatus();
       const resBody = exception.getResponse();
 
-      if (typeof resBody === 'string') {
+      if (status === HttpStatus.TOO_MANY_REQUESTS) {
+        title = 'Demasiadas solicitudes';
+        detail =
+          'Has realizado demasiadas solicitudes en poco tiempo. Espera unos segundos y vuelve a intentarlo.';
+      } else if (typeof resBody === 'string') {
         title = resBody;
         detail = resBody;
       } else if (resBody && typeof resBody === 'object') {
@@ -75,11 +79,11 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     }
 
     const problem: ProblemDetails = {
-      type: `https://httpstatuses.com/${status}`,
+      type: 'about:blank',
       title,
       status,
       detail,
-      instance: request.originalUrl,
+      instance: request.path,
       ...(openSessionId ? { openSessionId } : {}),
       ...(errors ? { errors } : {}),
     };

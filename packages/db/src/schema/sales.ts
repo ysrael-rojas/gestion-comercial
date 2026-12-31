@@ -4,6 +4,7 @@ import {
   char,
   check,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -47,7 +48,7 @@ export const sales = pgTable(
     series: char('series', { length: 4 }),
     correlativo: integer('correlativo'),
     issueDate: date('issue_date', { mode: 'string' }).notNull(),
-    counterpartyId: uuid('counterparty_id').references(() => counterparties.id),
+    counterpartyId: uuid('counterparty_id'),
     currency: char('currency', { length: 3 }).notNull().default('PEN'),
     exchangeRate: numeric('exchange_rate', { precision: 16, scale: 4 }),
     subtotal: numeric('subtotal', { precision: 16, scale: 2 }).notNull(),
@@ -64,6 +65,7 @@ export const sales = pgTable(
     creditDueDate: date('credit_due_date', { mode: 'string' }),
     installmentCount: integer('installment_count').notNull().default(1),
     status: documentStatusEnum('status').notNull().default('draft'),
+    idempotencyKey: text('idempotency_key'),
     notes: text('notes'),
 
     origin: documentOriginEnum('origin').notNull().default('this_system'),
@@ -80,11 +82,35 @@ export const sales = pgTable(
     updatedBy: uuid('updated_by'),
   },
   (table) => [
+    unique('sales_org_id_unique').on(table.organizationId, table.id),
+    foreignKey({
+      columns: [table.organizationId, table.counterpartyId],
+      foreignColumns: [counterparties.organizationId, counterparties.id],
+      name: 'sales_org_counterparty_fk',
+    }),
     unique('sales_org_internal_number_unique').on(table.organizationId, table.internalNumber),
     uniqueIndex('sales_org_voucher_number_unique')
       .on(table.organizationId, table.voucherType, table.series, table.correlativo)
       .where(sql`${table.correlativo} IS NOT NULL`),
+    uniqueIndex('sales_org_idempotency_key_unique')
+      .on(table.organizationId, table.idempotencyKey)
+      .where(sql`${table.idempotencyKey} IS NOT NULL`),
     index('sales_org_issue_date_idx').on(table.organizationId, table.issueDate.desc()),
+    index('sales_org_counterparty_idx').on(table.organizationId, table.counterpartyId),
+    index('sales_org_status_issue_date_idx').on(
+      table.organizationId,
+      table.status,
+      table.issueDate.desc(),
+    ),
+    index('sales_org_created_by_issue_date_idx').on(
+      table.organizationId,
+      table.createdBy,
+      table.issueDate.desc(),
+    ),
+    check(
+      'sales_discount_rate_series_check',
+      sql`${table.discountAmount} <= ${table.subtotal} AND ${table.igvRate} >= 0 AND ${table.igvRate} < 1 AND ((${table.series} IS NULL) = (${table.correlativo} IS NULL))`,
+    ),
     check(
       'sales_total_consistent',
       sql`${table.subtotal} - ${table.discountAmount} + ${table.igvAmount} + ${table.otherTaxesAmount} = ${table.total}`,

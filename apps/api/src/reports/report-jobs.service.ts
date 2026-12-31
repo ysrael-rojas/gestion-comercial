@@ -33,7 +33,13 @@ import { ReportsQueryService } from './reports-query.service.js';
 
 const REPORT_EXPORT_QUEUE = 'report-export';
 const ARTIFACT_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
-const ARTIFACT_ROOT_DIR = resolve(tmpdir(), 'gestion-comercial-reports');
+const GENERIC_EXPORT_ERROR_MESSAGE =
+  'No pudimos generar el archivo del reporte. Vuelve a intentarlo.';
+
+function resolveArtifactRootDir(): string {
+  const configured = process.env.REPORTS_ARTIFACT_DIR?.trim();
+  return configured ? resolve(configured) : resolve(tmpdir(), 'gestion-comercial-reports');
+}
 
 interface ReportExportJobPayload {
   organizationId: string;
@@ -76,14 +82,10 @@ function getMimeType(format: ReportExportFormat): string {
 }
 
 function sanitizeOutputError(output: unknown): string | null {
-  if (!output || typeof output !== 'object') {
+  if (!output) {
     return null;
   }
-  const maybeMessage = (output as { message?: unknown }).message;
-  if (typeof maybeMessage === 'string' && maybeMessage.trim().length > 0) {
-    return maybeMessage;
-  }
-  return null;
+  return GENERIC_EXPORT_ERROR_MESSAGE;
 }
 
 @Injectable()
@@ -116,6 +118,10 @@ export class ReportJobsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  isReady(): boolean {
+    return this.boss !== null;
+  }
+
   private async ensureStarted(): Promise<PgBoss> {
     if (this.boss) {
       return this.boss;
@@ -131,7 +137,7 @@ export class ReportJobsService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async initializeBoss(): Promise<void> {
-    await mkdir(ARTIFACT_ROOT_DIR, { recursive: true });
+    await mkdir(resolveArtifactRootDir(), { recursive: true, mode: 0o700 });
 
     const boss = new PgBoss({
       connectionString: this.databaseUrl,
@@ -194,11 +200,12 @@ export class ReportJobsService implements OnModuleInit, OnModuleDestroy {
     const meta = REPORT_METADATA[payload.reportType];
     const ext = payload.format === 'pdf' ? 'pdf' : 'xlsx';
     const fileName = `${meta.fileSlug}-${payload.from}-a-${payload.to}.${ext}`;
-    const orgDir = resolve(ARTIFACT_ROOT_DIR, payload.organizationId);
-    await mkdir(orgDir, { recursive: true });
+    const artifactRootDir = resolveArtifactRootDir();
+    const orgDir = resolve(artifactRootDir, payload.organizationId);
+    await mkdir(orgDir, { recursive: true, mode: 0o700 });
 
     const relativePath = join(payload.organizationId, `${jobId}.${ext}`);
-    const fullPath = resolve(ARTIFACT_ROOT_DIR, relativePath);
+    const fullPath = resolve(artifactRootDir, relativePath);
     if (!fullPath.startsWith(`${orgDir}${sep}`)) {
       throw new Error('Invalid artifact path');
     }
@@ -340,8 +347,9 @@ export class ReportJobsService implements OnModuleInit, OnModuleDestroy {
       throw new NotFoundException('El archivo exportado ya no está disponible.');
     }
 
-    const orgDir = resolve(ARTIFACT_ROOT_DIR, tenant.organizationId);
-    const fullPath = resolve(ARTIFACT_ROOT_DIR, output.relativePath);
+    const artifactRootDir = resolveArtifactRootDir();
+    const orgDir = resolve(artifactRootDir, tenant.organizationId);
+    const fullPath = resolve(artifactRootDir, output.relativePath);
     if (!fullPath.startsWith(`${orgDir}${sep}`)) {
       throw new NotFoundException('El archivo exportado ya no está disponible.');
     }

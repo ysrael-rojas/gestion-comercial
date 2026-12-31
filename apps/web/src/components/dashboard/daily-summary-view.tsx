@@ -39,31 +39,14 @@ import {
   fetchDashboardToday,
   type MeResponse,
 } from '../../lib/api';
+import { formatLimaTime, formatMoney as formatMoneyShared } from '../../lib/format';
 
 function formatMoney(currency: 'PEN' | 'USD', amount: string): string {
-  const symbol = currency === 'USD' ? 'US$' : 'S/';
-  const numeric = Number(amount);
-  if (!Number.isFinite(numeric)) {
-    return `${symbol} ${amount}`;
-  }
-  const formatted = new Intl.NumberFormat('es-PE', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(numeric);
-  return `${symbol} ${formatted}`;
+  return formatMoneyShared(amount, currency);
 }
 
 function formatLimaHHMM(isoTimestamp: string): string {
-  const date = new Date(isoTimestamp);
-  if (Number.isNaN(date.getTime())) {
-    return '--:--';
-  }
-  return new Intl.DateTimeFormat('es-PE', {
-    timeZone: 'America/Lima',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(date);
+  return formatLimaTime(isoTimestamp) || '--:--';
 }
 
 function formatLimaBusinessDate(isoDate: string): string {
@@ -306,8 +289,15 @@ export function DailySummaryView({ me }: DailySummaryViewProps) {
                 <p className="text-right text-2xl font-bold tracking-tight text-slate-900 tabular-nums sm:text-3xl">
                   {data.cash.amountPen !== null
                     ? formatMoney('PEN', data.cash.amountPen)
-                    : UI_COPY.dashboard.noRecordsLabel}
+                    : data.cash.amountUsd !== null
+                      ? formatMoney('USD', data.cash.amountUsd)
+                      : UI_COPY.dashboard.noRecordsLabel}
                 </p>
+                {data.cash.amountPen !== null && data.cash.amountUsd !== null ? (
+                  <p className="mt-1 text-right text-sm font-semibold text-slate-700 tabular-nums">
+                    + {formatMoney('USD', data.cash.amountUsd)}
+                  </p>
+                ) : null}
                 <p className="mt-2 text-sm text-slate-700">
                   {data.cash.status === 'open' && data.cash.openedAt
                     ? `${UI_COPY.dashboard.cashOpenedPrefix} ${formatLimaHHMM(data.cash.openedAt)}`

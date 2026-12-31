@@ -32,24 +32,13 @@ import {
   type MeResponse,
   type Purchase,
 } from '../../lib/api';
+import { formatMoney as formatMoneyDisplay } from '../../lib/format';
 import { useDebouncedValue } from '../../lib/use-debounced-value';
 import { useUrlTableState } from '../../lib/use-url-table-state';
 import { CounterpartySelector } from '../counterparties/counterparty-selector';
 
 const PURCHASE_SORT_KEYS = ['issueDate', 'voucherNumber', 'supplier', 'total', 'status'] as const;
 type PurchaseSortKey = (typeof PURCHASE_SORT_KEYS)[number];
-
-function formatMoneyDisplay(amount: string, currency: 'PEN' | 'USD'): string {
-  const prefix = currency === 'USD' ? 'US$' : 'S/';
-  const parsed = Number.parseFloat(amount);
-  if (!Number.isFinite(parsed)) {
-    return `${prefix} ${amount}`;
-  }
-  return `${prefix} ${parsed.toLocaleString('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
 
 function paymentStatusVariant(
   status: Purchase['paymentStatus'],

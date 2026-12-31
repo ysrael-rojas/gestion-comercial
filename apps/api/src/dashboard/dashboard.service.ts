@@ -26,9 +26,10 @@ import {
 } from '@gestion-comercial/db';
 import {
   type AccountKind,
+  addDaysIsoDate,
   businessDate,
   type Currency,
-  convertToPen,
+  convertToPenStrict,
   formatVoucherId,
   getEffectivePaymentMethodLabel,
   type LedgerDirection,
@@ -85,17 +86,8 @@ interface ObligationAggregationRow {
   exchangeRate: string | null;
 }
 
-function addDaysIsoDate(isoDate: string, days: number): string {
-  const [yearPart, monthPart, dayPart] = isoDate.split('-').map((segment) => Number(segment));
-  const date = new Date(Date.UTC(yearPart ?? 2026, (monthPart ?? 1) - 1, (dayPart ?? 1) + days));
-  return date.toISOString().slice(0, 10);
-}
-
 function toPenAmount(amount: Money, currency: string, exchangeRate: string | null): Money {
-  if (currency === 'USD' && exchangeRate) {
-    return convertToPen(amount, exchangeRate);
-  }
-  return amount;
+  return convertToPenStrict(amount, currency, exchangeRate);
 }
 
 function sanitizeHumanNote(raw: string | null | undefined): string {
@@ -229,6 +221,12 @@ export class DashboardService {
         .orderBy(desc(cashSessions.openedAt))
         .limit(1);
 
+      const obligationPresence = await tx
+        .select({ kind: paymentObligations.kind })
+        .from(paymentObligations)
+        .where(eq(paymentObligations.organizationId, tenant.organizationId))
+        .groupBy(paymentObligations.kind);
+
       const obligationRows = await tx
         .select({
           id: paymentObligations.id,
@@ -250,7 +248,12 @@ export class DashboardService {
         .leftJoin(purchases, eq(paymentObligations.purchaseId, purchases.id))
         .leftJoin(paymentAllocations, eq(paymentAllocations.obligationId, paymentObligations.id))
         .leftJoin(payments, eq(paymentAllocations.paymentId, payments.id))
-        .where(eq(paymentObligations.organizationId, tenant.organizationId))
+        .where(
+          and(
+            eq(paymentObligations.organizationId, tenant.organizationId),
+            ne(paymentObligations.status, 'settled'),
+          ),
+        )
         .groupBy(
           paymentObligations.id,
           sales.status,
@@ -261,16 +264,43 @@ export class DashboardService {
           purchases.exchangeRate,
         );
 
-      const confirmedSales = await tx
+      const todayConfirmedSales = await tx
         .select({
           id: sales.id,
+          total: sales.total,
+          currency: sales.currency,
+          exchangeRate: sales.exchangeRate,
+        })
+        .from(sales)
+        .where(
+          and(
+            eq(sales.organizationId, tenant.organizationId),
+            eq(sales.status, 'confirmed'),
+            eq(sales.issueDate, today),
+          ),
+        );
+
+      const [anyConfirmedSale] = await tx
+        .select({ id: sales.id })
+        .from(sales)
+        .where(and(eq(sales.organizationId, tenant.organizationId), eq(sales.status, 'confirmed')))
+        .limit(1);
+
+      const orphanConfirmedSales = await tx
+        .select({
           issueDate: sales.issueDate,
           total: sales.total,
           currency: sales.currency,
           exchangeRate: sales.exchangeRate,
         })
         .from(sales)
-        .where(and(eq(sales.organizationId, tenant.organizationId), eq(sales.status, 'confirmed')));
+        .where(
+          and(
+            eq(sales.organizationId, tenant.organizationId),
+            eq(sales.status, 'confirmed'),
+            sql`NOT EXISTS (SELECT 1 FROM ${paymentObligations} WHERE ${paymentObligations.saleId} = ${sales.id})`,
+          ),
+        );
 
       const ledgerMap = new Map(
         ledgerSums.map((row) => [
@@ -301,9 +331,16 @@ export class DashboardService {
       const primaryCashBox = cashBoxes[0];
       let cash: DashboardCashCard;
 
+      const penCashBoxes = cashBoxes.filter((box) => box.currency === 'PEN');
+      const usdCashBoxes = cashBoxes.filter((box) => box.currency === 'USD');
+
+      const sumCashBoxes = (boxes: typeof cashBoxes): Money =>
+        boxes.reduce((acc, box) => acc.add(box.balance), Money.zero());
+
       if (openSession) {
         const openAccount =
           derivedAccounts.find((account) => account.id === openSession.accountId) ?? null;
+        const openCurrency: Currency = openAccount?.currency === 'USD' ? 'USD' : 'PEN';
         const [sessionTotals] = await tx
           .select({
             totalIn: sql<string>`COALESCE(SUM(CASE WHEN ${ledgerEntries.direction} = 'in' THEN ${ledgerEntries.amount} ELSE 0 END), 0)`,
@@ -321,6 +358,8 @@ export class DashboardService {
         const expectedAmount = Money.fromString(openSession.openingAmount)
           .add(Money.fromString(sessionTotals?.totalIn ?? '0.00'))
           .sub(Money.fromString(sessionTotals?.totalOut ?? '0.00'));
+        const otherPenBoxes = penCashBoxes.filter((box) => box.id !== openSession.accountId);
+        const otherUsdBoxes = usdCashBoxes.filter((box) => box.id !== openSession.accountId);
         cash = {
           hasCashBox: true,
           status: 'open',
@@ -328,13 +367,20 @@ export class DashboardService {
           accountName: openAccount?.name ?? ACCOUNT_KIND_LABELS.cash_box,
           sessionId: openSession.id,
           openedAt: openSession.openedAt.toISOString(),
-          amountPen: expectedAmount.toFixed(),
+          amountPen:
+            openCurrency === 'PEN'
+              ? expectedAmount.add(sumCashBoxes(otherPenBoxes)).toFixed()
+              : otherPenBoxes.length > 0
+                ? sumCashBoxes(otherPenBoxes).toFixed()
+                : null,
+          amountUsd:
+            openCurrency === 'USD'
+              ? expectedAmount.add(sumCashBoxes(otherUsdBoxes)).toFixed()
+              : otherUsdBoxes.length > 0
+                ? sumCashBoxes(otherUsdBoxes).toFixed()
+                : null,
         };
       } else if (primaryCashBox) {
-        let cashTotalPen = Money.zero();
-        for (const box of cashBoxes) {
-          cashTotalPen = cashTotalPen.add(box.balance);
-        }
         cash = {
           hasCashBox: true,
           status: 'closed',
@@ -342,7 +388,8 @@ export class DashboardService {
           accountName: primaryCashBox.name,
           sessionId: null,
           openedAt: null,
-          amountPen: cashTotalPen.toFixed(),
+          amountPen: penCashBoxes.length > 0 ? sumCashBoxes(penCashBoxes).toFixed() : null,
+          amountUsd: usdCashBoxes.length > 0 ? sumCashBoxes(usdCashBoxes).toFixed() : null,
         };
       } else {
         cash = {
@@ -353,6 +400,7 @@ export class DashboardService {
           sessionId: null,
           openedAt: null,
           amountPen: null,
+          amountUsd: null,
         };
       }
 
@@ -385,12 +433,6 @@ export class DashboardService {
         })),
       };
 
-      const saleIdsWithObligation = new Set(
-        obligationRows
-          .map((row) => row.saleId)
-          .filter((saleId): saleId is string => saleId !== null),
-      );
-
       const activeObligations: ObligationAggregationRow[] = obligationRows
         .filter((row) => row.saleStatus !== 'voided' && row.purchaseStatus !== 'voided')
         .map((row) => ({
@@ -403,20 +445,19 @@ export class DashboardService {
           exchangeRate: row.saleExchangeRate ?? row.purchaseExchangeRate ?? null,
         }));
 
-      for (const sale of confirmedSales) {
-        if (!saleIdsWithObligation.has(sale.id)) {
-          activeObligations.push({
-            kind: 'receivable',
-            dueDate: sale.issueDate,
-            expectedAmount: sale.total,
-            paidAmount: '0.00',
-            status: 'pending',
-            currency: sale.currency,
-            exchangeRate: sale.exchangeRate,
-          });
-        }
+      for (const sale of orphanConfirmedSales) {
+        activeObligations.push({
+          kind: 'receivable',
+          dueDate: sale.issueDate,
+          expectedAmount: sale.total,
+          paidAmount: '0.00',
+          status: 'pending',
+          currency: sale.currency,
+          exchangeRate: sale.exchangeRate,
+        });
       }
 
+      const obligationKindsPresent = new Set(obligationPresence.map((row) => row.kind));
       const receivableSummary = summarizeObligations(
         activeObligations.filter((row) => row.kind === 'receivable'),
         today,
@@ -428,22 +469,26 @@ export class DashboardService {
         tomorrow,
       );
 
+      const hasReceivablesHistory =
+        receivableSummary.hasRecords || obligationKindsPresent.has('receivable');
+      const hasPayablesHistory = payableSummary.hasRecords || obligationKindsPresent.has('payable');
+
       const receivables: DashboardReceivablesCard = {
-        hasRecords: receivableSummary.hasRecords,
-        totalPen: receivableSummary.totalPen,
+        hasRecords: hasReceivablesHistory,
+        totalPen: hasReceivablesHistory ? (receivableSummary.totalPen ?? '0.00') : null,
         pendingCount: receivableSummary.pendingCount,
         overdueCount: receivableSummary.overdueCount,
       };
 
       const payables: DashboardPayablesCard = {
-        hasRecords: payableSummary.hasRecords,
-        totalPen: payableSummary.totalPen,
+        hasRecords: hasPayablesHistory,
+        totalPen: hasPayablesHistory ? (payableSummary.totalPen ?? '0.00') : null,
         pendingCount: payableSummary.pendingCount,
         overdueCount: payableSummary.overdueCount,
         dueTomorrowCount: payableSummary.dueTomorrowCount,
       };
 
-      const todayConfirmedSales = confirmedSales.filter((sale) => sale.issueDate === today);
+      const hasAnyConfirmedSales = anyConfirmedSale !== undefined;
       let salesTotalPen = Money.zero();
       for (const sale of todayConfirmedSales) {
         salesTotalPen = salesTotalPen.add(
@@ -452,8 +497,8 @@ export class DashboardService {
       }
 
       const salesToday: DashboardSalesTodayCard = {
-        hasRecords: confirmedSales.length > 0,
-        totalPen: confirmedSales.length > 0 ? salesTotalPen.toFixed() : null,
+        hasRecords: hasAnyConfirmedSales,
+        totalPen: hasAnyConfirmedSales ? salesTotalPen.toFixed() : null,
         count: todayConfirmedSales.length,
       };
 

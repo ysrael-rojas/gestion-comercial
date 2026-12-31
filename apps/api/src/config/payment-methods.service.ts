@@ -166,6 +166,7 @@ export class PaymentMethodsConfigService {
       .from(legalThresholds)
       .where(
         and(
+          eq(legalThresholds.organizationId, tenant.organizationId),
           lte(legalThresholds.validFrom, today),
           or(isNull(legalThresholds.validTo), gte(legalThresholds.validTo, today)),
         ),

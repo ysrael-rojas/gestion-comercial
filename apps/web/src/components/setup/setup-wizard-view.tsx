@@ -31,6 +31,8 @@ const STEP_KEYS: WizardStepKey[] = [
   'team',
 ];
 
+const completedOrgIdsInSession = new Set<string>();
+
 export function SetupWizardView({ me }: { me: MeResponse }) {
   const queryClient = useQueryClient();
   const copy = UI_COPY.setupWizard;
@@ -46,6 +48,7 @@ export function SetupWizardView({ me }: { me: MeResponse }) {
   const completeMutation = useMutation({
     mutationFn: completeSetupWizard,
     onSuccess: async () => {
+      completedOrgIdsInSession.add(me.organizationId);
       setFinishError(null);
       setJustCompleted(true);
       await Promise.all([
@@ -67,7 +70,7 @@ export function SetupWizardView({ me }: { me: MeResponse }) {
   const activeStepKey = STEP_KEYS[currentStep] ?? 'company';
   const activeStepCopy = copy.steps[activeStepKey];
 
-  if (justCompleted) {
+  if (justCompleted || completedOrgIdsInSession.has(me.organizationId)) {
     return (
       <Card
         data-testid="setup-wizard-complete"

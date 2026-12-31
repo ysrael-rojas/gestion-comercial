@@ -28,6 +28,17 @@ export {
   type PenCoinDenomination,
 } from './cash/denominations.js';
 export {
+  addDaysIsoDate,
+  documentSign,
+  formatDisplayDate,
+  type IsoDateParts,
+  limaDayEndUtc,
+  limaDayStartUtc,
+  parseIsoDateParts,
+  parseValidIsoDateUtc,
+  signedMoney,
+} from './date-utils.js';
+export {
   assertInstallmentsSumEqualsTotal,
   type BuildInstallmentScheduleByDueDateInput,
   type BuildInstallmentScheduleInput,
@@ -160,6 +171,7 @@ export {
 } from './sunat/voucher-types.js';
 export {
   convertToPen,
+  convertToPenStrict,
   DEFAULT_IGV_RATE,
   type DerivedSaleAmounts,
   type DeriveSaleAmountsInput,

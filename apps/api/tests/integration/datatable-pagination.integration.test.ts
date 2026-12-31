@@ -1,12 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { createDb, type SeedResult, seedDatabase } from '@gestion-comercial/db';
-import { computeRucCheckDigit } from '@gestion-comercial/domain';
+import { type SeedResult, seedDatabase } from '@gestion-comercial/db/seed';
+import { addDaysIsoDate, businessDate, computeRucCheckDigit } from '@gestion-comercial/domain';
 import type { INestApplication } from '@nestjs/common';
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createConfiguredApp } from '../../src/app.factory.js';
+import { createIsolatedTestDb, type IsolatedTestDb } from './helpers/shared-pg.js';
 
 async function signInBearer(baseUrl: string, email: string, password: string): Promise<string> {
   const res = await fetch(`${baseUrl}/api/auth/sign-in/email`, {
@@ -46,7 +43,7 @@ async function apiJson<T>(
 }
 
 describe('DataTable server-side pagination, sorting, totalCount, openOnly & RLS', () => {
-  let container: StartedPostgreSqlContainer;
+  let testDb: IsolatedTestDb;
   let adminUrl: string;
   let appUserUrl: string;
   let seed: SeedResult;
@@ -56,28 +53,9 @@ describe('DataTable server-side pagination, sorting, totalCount, openOnly & RLS'
   let tokenAdminB: string;
 
   beforeAll(async () => {
-    container = await new PostgreSqlContainer('postgres:18')
-      .withDatabase('gestion_comercial')
-      .withUsername('postgres')
-      .withPassword('postgres_test_password')
-      .start();
-
-    adminUrl = container.getConnectionUri();
-    const host = container.getHost();
-    const port = container.getMappedPort(5432);
-    appUserUrl = `postgresql://app_user:app_dev_password@${host}:${port}/gestion_comercial`;
-
-    const initSqlPath = resolve(import.meta.dirname, '../../../../infra/scripts/init-db.sql');
-    const initSql = readFileSync(initSqlPath, 'utf8');
-
-    const { pool: adminPool, db: adminDb } = createDb(adminUrl);
-    try {
-      await adminPool.query(initSql);
-      const migrationsFolder = resolve(import.meta.dirname, '../../../../packages/db/drizzle');
-      await migrate(adminDb, { migrationsFolder });
-    } finally {
-      await adminPool.end();
-    }
+    testDb = await createIsolatedTestDb('datatable-pagination');
+    adminUrl = testDb.adminUrl;
+    appUserUrl = testDb.appUserUrl;
 
     seed = await seedDatabase(adminUrl);
 
@@ -101,7 +79,7 @@ describe('DataTable server-side pagination, sorting, totalCount, openOnly & RLS'
 
   afterAll(async () => {
     await app?.close();
-    await container?.stop();
+    await testDb?.cleanup();
   });
 
   it('paginates, sorts, counts accurately, filters openOnly obligations, keeps cursor compatibility, and enforces RLS', async () => {
@@ -225,6 +203,7 @@ describe('DataTable server-side pagination, sorting, totalCount, openOnly & RLS'
     expect(cpCursor.body.items.length).toBe(2);
 
     // 2. Create 3 sales with distinct totals & credit conditions
+    const today = businessDate();
     const saleAmounts = ['100.00', '350.00', '200.00'];
     const saleIds: string[] = [];
     for (let i = 0; i < saleAmounts.length; i += 1) {
@@ -237,7 +216,7 @@ describe('DataTable server-side pagination, sorting, totalCount, openOnly & RLS'
           amount: saleAmounts[i],
           includesIgv: true,
           paymentCondition: 'credit',
-          creditDueDate: `2026-12-2${i + 1}`,
+          creditDueDate: addDaysIsoDate(today, i + 1),
         }),
       });
       expect(res.status).toBe(201);
@@ -260,6 +239,30 @@ describe('DataTable server-side pagination, sorting, totalCount, openOnly & RLS'
     expect(salesPage2.body.totalCount).toBe(3);
     expect(salesPage2.body.items.map((s) => s.total)).toEqual(['100.00']);
 
+    // Cursor pagination with non-default sort (sortBy=total&sortDir=asc)
+    const salesCursor1 = await apiJson<{
+      items: Array<{ id: string; total: string }>;
+      nextCursor: string | null;
+      totalCount: number;
+    }>(baseUrl, '/api/v1/sales?limit=2&sortBy=total&sortDir=asc', tokenAdminA);
+    expect(salesCursor1.status).toBe(200);
+    expect(salesCursor1.body.totalCount).toBe(3);
+    expect(salesCursor1.body.items.map((s) => s.total)).toEqual(['100.00', '200.00']);
+    expect(salesCursor1.body.nextCursor).toBeTruthy();
+
+    const salesCursor2 = await apiJson<{
+      items: Array<{ id: string; total: string }>;
+      nextCursor: string | null;
+      totalCount: number;
+    }>(
+      baseUrl,
+      `/api/v1/sales?limit=2&sortBy=total&sortDir=asc&cursor=${encodeURIComponent(salesCursor1.body.nextCursor ?? '')}`,
+      tokenAdminA,
+    );
+    expect(salesCursor2.status).toBe(200);
+    expect(salesCursor2.body.items.map((s) => s.total)).toEqual(['350.00']);
+    expect(salesCursor2.body.nextCursor).toBeNull();
+
     // 3. Create 3 purchases & verify pagination/sort
     for (const [idx, amt] of ['50.00', '220.00', '120.00'].entries()) {
       const res = await apiJson<{ id: string }>(baseUrl, '/api/v1/purchases', tokenAdminA, {
@@ -272,7 +275,7 @@ describe('DataTable server-side pagination, sorting, totalCount, openOnly & RLS'
           amount: amt,
           includesIgv: true,
           paymentCondition: 'credit',
-          creditDueDate: `2026-12-2${idx + 1}`,
+          creditDueDate: addDaysIsoDate(today, idx + 1),
         }),
       });
       expect(res.status).toBe(201);

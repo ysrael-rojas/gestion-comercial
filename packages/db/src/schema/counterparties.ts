@@ -46,6 +46,7 @@ export const counterparties = pgTable(
     updatedBy: uuid('updated_by'),
   },
   (table) => [
+    unique('counterparties_org_id_unique').on(table.organizationId, table.id),
     unique('counterparties_org_doc_unique').on(
       table.organizationId,
       table.documentType,

@@ -1,20 +1,11 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import {
-  createDb,
-  ledgerEntries,
-  paymentReceipts,
-  type SeedResult,
-  seedDatabase,
-  withOrganization,
-} from '@gestion-comercial/db';
+import { createDb, ledgerEntries, paymentReceipts, withOrganization } from '@gestion-comercial/db';
+import { type SeedResult, seedDatabase } from '@gestion-comercial/db/seed';
 import { businessDate, computeRucCheckDigit } from '@gestion-comercial/domain';
 import type { INestApplication } from '@nestjs/common';
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { eq, sql } from 'drizzle-orm';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createConfiguredApp } from '../../src/app.factory.js';
+import { createIsolatedTestDb, type IsolatedTestDb } from './helpers/shared-pg.js';
 
 async function signInBearer(baseUrl: string, email: string, password: string): Promise<string> {
   const res = await fetch(`${baseUrl}/api/auth/sign-in/email`, {
@@ -74,7 +65,7 @@ interface ReceiptApiPayload {
 }
 
 describe('Slice 13 integration: Recibos de pago (RP-XXXXXX), vuelto, fecha histÃ³rica, PDF, RBAC y RLS', () => {
-  let container: StartedPostgreSqlContainer;
+  let testDb: IsolatedTestDb;
   let adminUrl: string;
   let appUserUrl: string;
   let seed: SeedResult;
@@ -86,28 +77,9 @@ describe('Slice 13 integration: Recibos de pago (RP-XXXXXX), vuelto, fecha histÃ
   let tokenAdminB: string;
 
   beforeAll(async () => {
-    container = await new PostgreSqlContainer('postgres:18')
-      .withDatabase('gestion_comercial')
-      .withUsername('postgres')
-      .withPassword('postgres_test_password')
-      .start();
-
-    adminUrl = container.getConnectionUri();
-    const host = container.getHost();
-    const port = container.getMappedPort(5432);
-    appUserUrl = `postgresql://app_user:app_dev_password@${host}:${port}/gestion_comercial`;
-
-    const initSqlPath = resolve(import.meta.dirname, '../../../../infra/scripts/init-db.sql');
-    const initSql = readFileSync(initSqlPath, 'utf8');
-
-    const { pool: adminPool, db: adminDb } = createDb(adminUrl);
-    try {
-      await adminPool.query(initSql);
-      const migrationsFolder = resolve(import.meta.dirname, '../../../../packages/db/drizzle');
-      await migrate(adminDb, { migrationsFolder });
-    } finally {
-      await adminPool.end();
-    }
+    testDb = await createIsolatedTestDb('payment-receipts-slice13');
+    adminUrl = testDb.adminUrl;
+    appUserUrl = testDb.appUserUrl;
 
     seed = await seedDatabase(adminUrl);
 
@@ -133,7 +105,7 @@ describe('Slice 13 integration: Recibos de pago (RP-XXXXXX), vuelto, fecha histÃ
 
   afterAll(async () => {
     await app?.close();
-    await container?.stop();
+    await testDb?.cleanup();
   });
 
   it('issues sequential receipts, computes change & FIFO, aligns historical ledger dates, generates PDF, voids on reversal, enforces RBAC & RLS', async () => {
@@ -660,5 +632,68 @@ describe('Slice 13 integration: Recibos de pago (RP-XXXXXX), vuelto, fecha histÃ
     } finally {
       await rlsPool.end();
     }
+  });
+
+  it('issues unique sequential RP-XXXXXX receipt numbers under concurrent payments', async () => {
+    const customersRes = await fetch(`${baseUrl}/api/v1/counterparties?role=customer&limit=10`, {
+      headers: { Authorization: `Bearer ${tokenAdminA}` },
+    });
+    expect(customersRes.status).toBe(200);
+    const customersList = (await customersRes.json()) as {
+      items: Array<{ id: string; documentType: string }>;
+    };
+    const customer = customersList.items.find((c) => c.documentType === '6');
+    expect(customer).toBeTruthy();
+
+    const saleIds: string[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      const saleRes = await fetch(`${baseUrl}/api/v1/sales`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${tokenAdminA}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          origin: 'this_system',
+          voucherType: '03',
+          counterpartyId: customer?.id,
+          amount: '50.00',
+          includesIgv: true,
+          currency: 'PEN',
+          paymentCondition: 'cash',
+        }),
+      });
+      expect(saleRes.status).toBe(201);
+      const saleData = (await saleRes.json()) as { id: string };
+      saleIds.push(saleData.id);
+    }
+
+    const payResponses = await Promise.all(
+      saleIds.map((saleId, idx) =>
+        fetch(`${baseUrl}/api/v1/payments`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${tokenAdminA}`,
+            'Content-Type': 'application/json',
+            'Idempotency-Key': `concurrent-receipt-${idx}-${saleId}`,
+          },
+          body: JSON.stringify({
+            saleId,
+            method: '008',
+            amount: '50.00',
+          }),
+        }),
+      ),
+    );
+
+    const receiptNumbers: string[] = [];
+    for (const res of payResponses) {
+      expect(res.status).toBe(201);
+      const payload = (await res.json()) as { receipt: ReceiptApiPayload };
+      expect(payload.receipt.receiptNumber).toMatch(/^RP-\d{6}$/);
+      receiptNumbers.push(payload.receipt.receiptNumber);
+    }
+
+    expect(new Set(receiptNumbers).size).toBe(3);
   });
 });
