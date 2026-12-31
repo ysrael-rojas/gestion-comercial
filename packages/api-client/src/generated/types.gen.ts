@@ -196,6 +196,55 @@ export type GetHealthResponses = {
 
 export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
 
+export type GetHealthLiveData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/health/live';
+};
+
+export type GetHealthLiveResponses = {
+    /**
+     * Proceso activo
+     */
+    200: {
+        status: 'ok';
+        timestamp: string;
+    };
+};
+
+export type GetHealthLiveResponse = GetHealthLiveResponses[keyof GetHealthLiveResponses];
+
+export type GetHealthReadyData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/health/ready';
+};
+
+export type GetHealthReadyErrors = {
+    /**
+     * Servicio aún no listo
+     */
+    503: ProblemDetails;
+};
+
+export type GetHealthReadyError = GetHealthReadyErrors[keyof GetHealthReadyErrors];
+
+export type GetHealthReadyResponses = {
+    /**
+     * Servicio listo para recibir tráfico
+     */
+    200: {
+        status: 'ok' | 'error';
+        db: 'up' | 'down';
+        jobs: 'up' | 'down';
+        timestamp: string;
+    };
+};
+
+export type GetHealthReadyResponse = GetHealthReadyResponses[keyof GetHealthReadyResponses];
+
 export type GetMeData = {
     body?: never;
     path?: never;

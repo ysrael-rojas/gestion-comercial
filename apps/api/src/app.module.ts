@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from '@thallesp/nestjs-better-auth';
 import { AccountsModule } from './accounts/accounts.module.js';
 import { AuthContextModule } from './auth/auth-context.module.js';
@@ -22,6 +24,16 @@ import { SetupModule } from './setup/setup.module.js';
 
 @Module({
   imports: [
+    ThrottlerModule.forRootAsync({
+      useFactory: () => [
+        {
+          ttl: Number(process.env.RATE_LIMIT_TTL_MS ?? 60_000),
+          limit: Number(process.env.RATE_LIMIT_MAX ?? 120),
+          skipIf: () =>
+            process.env.NODE_ENV === 'test' && process.env.ENABLE_RATE_LIMIT_IN_TEST !== 'true',
+        },
+      ],
+    }),
     DatabaseModule,
     AuthContextModule,
     ConfigModule,
@@ -49,5 +61,11 @@ import { SetupModule } from './setup/setup.module.js';
     }),
   ],
   controllers: [HealthController, MeController],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
+  ],
 })
 export class AppModule {}

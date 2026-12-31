@@ -6,11 +6,13 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_dev_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       POSTGRES_DB: ${POSTGRES_DB:-gestion_comercial}
+      APP_DB_USER: ${APP_DB_USER:-app_user}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD is required}
     volumes:
       - gc_prod_pgdata:/var/lib/postgresql
-      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/01-init-app-user.sql:ro
+      - ./scripts/init-db.prod.sh:/docker-entrypoint-initdb.d/01-init-app-user.sh:ro
     healthcheck:
       test:
         [
@@ -32,10 +34,14 @@ services:
     environment:
       NODE_ENV: production
       API_PORT: 3001
-      DATABASE_URL: postgresql://${APP_DB_USER:-app_user}:${APP_DB_PASSWORD:-app_dev_password}@postgres:5432/${POSTGRES_DB:-gestion_comercial}
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-prod-local-verification-secret-32chars}
-      BETTER_AUTH_URL: http://localhost:3000
-      WEB_URL: http://localhost:3000
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      RATE_LIMIT_TTL_MS: ${RATE_LIMIT_TTL_MS:-60000}
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-120}
+      REPORTS_ARTIFACT_DIR: ${REPORTS_ARTIFACT_DIR:-/var/lib/gestion-comercial/reports}
+      DATABASE_URL: postgresql://${APP_DB_USER:-app_user}:${APP_DB_PASSWORD:?APP_DB_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-gestion_comercial}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET is required}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?BETTER_AUTH_URL is required}
+      WEB_URL: ${WEB_URL:?WEB_URL is required}
     ports:
       - "3001:3001"
     healthcheck:
@@ -44,7 +50,7 @@ services:
           "CMD",
           "node",
           "-e",
-          "fetch('http://127.0.0.1:3001/api/v1/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+          "fetch('http://127.0.0.1:3001/api/v1/health/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
         ]
       interval: 10s
       timeout: 5s

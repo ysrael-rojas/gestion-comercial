@@ -16,7 +16,10 @@
     "db:generate": "pnpm --filter @gestion-comercial/db db:generate",
     "db:migrate": "pnpm --filter @gestion-comercial/db db:migrate",
     "db:seed": "pnpm --filter @gestion-comercial/db db:seed",
-    "openapi:export": "pnpm --filter @gestion-comercial/api openapi:export"
+    "openapi:export": "pnpm --filter @gestion-comercial/api openapi:export",
+    "check:openapi": "node scripts/check-openapi.mjs",
+    "test:integration": "pnpm --filter @gestion-comercial/api test:integration",
+    "test:e2e": "pnpm --filter @gestion-comercial/web exec playwright test"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

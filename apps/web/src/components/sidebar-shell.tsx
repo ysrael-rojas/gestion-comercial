@@ -259,7 +259,7 @@ export function SidebarShell({
                 size="sm"
                 onClick={onLogout}
                 disabled={isLoggingOut}
-                className="w-full justify-center"
+                className="min-h-11 w-full justify-center"
               >
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{UI_COPY.auth.logoutButton}</span>
@@ -273,7 +273,7 @@ export function SidebarShell({
                 onClick={onLogout}
                 disabled={isLoggingOut}
                 aria-label={UI_COPY.auth.logoutButton}
-                className="size-10"
+                className="size-11"
               >
                 <LogOut className="h-4 w-4" aria-hidden="true" />
               </Button>

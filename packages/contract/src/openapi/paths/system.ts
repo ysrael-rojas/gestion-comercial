@@ -1,4 +1,8 @@
-import { HealthResponseSchema } from '../../health.js';
+import {
+  HealthLiveResponseSchema,
+  HealthReadyResponseSchema,
+  HealthResponseSchema,
+} from '../../health.js';
 import { MeResponseSchema } from '../../me.js';
 import { CompleteSetupResponseSchema, SetupStatusResponseSchema } from '../../setup.js';
 import { commonErrorResponses, jsonResponse, problemResponse, secured } from '../helpers.js';
@@ -12,6 +16,27 @@ export const systemPaths = {
       responses: {
         '200': jsonResponse('Servicio operativo', HealthResponseSchema),
         '503': problemResponse('Servicio no disponible'),
+      },
+    },
+  },
+  '/api/v1/health/live': {
+    get: {
+      operationId: 'getHealthLive',
+      tags: ['Sistema'],
+      summary: 'Probe de liveness del proceso API',
+      responses: {
+        '200': jsonResponse('Proceso activo', HealthLiveResponseSchema),
+      },
+    },
+  },
+  '/api/v1/health/ready': {
+    get: {
+      operationId: 'getHealthReady',
+      tags: ['Sistema'],
+      summary: 'Probe de readiness del API (base de datos y cola de trabajos)',
+      responses: {
+        '200': jsonResponse('Servicio listo para recibir tráfico', HealthReadyResponseSchema),
+        '503': problemResponse('Servicio aún no listo'),
       },
     },
   },

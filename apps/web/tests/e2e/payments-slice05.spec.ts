@@ -138,7 +138,7 @@ test.describe('Slice 05 E2E: Formas de pago, pantalla Vendedor, cobro en 3 toque
 
     await page.getByLabel('Total', { exact: true }).fill('118');
     await page.getByPlaceholder('Buscar cliente por nombre, RUC o DNI').fill('Sin identificar');
-    await page.getByRole('button', { name: /Sin identificar/i }).click();
+    await page.getByTestId('quick-generic-customer-btn').click();
     await expect(page.getByTestId('cash-condition-notice')).toBeVisible();
     await page.getByTestId('sale-submit-button').click();
 
@@ -176,25 +176,33 @@ test.describe('Slice 05 E2E: Formas de pago, pantalla Vendedor, cobro en 3 toque
     await page.goto('/ventas/nueva');
     await page.getByLabel('Total', { exact: true }).fill('2500');
     await page.getByPlaceholder('Buscar cliente por nombre, RUC o DNI').fill('Sin identificar');
-    await page.getByRole('button', { name: /Sin identificar/i }).click();
+    await page.getByTestId('quick-generic-customer-btn').click();
     await expect(page.getByText(/700\.00/)).toBeVisible();
 
     await page.getByRole('button', { name: 'Cambiar' }).click();
     await page.getByPlaceholder('Buscar cliente por nombre, RUC o DNI').fill(`Luis Torres ${tag}`);
-    await page.getByRole('button', { name: new RegExp(`Luis Torres ${tag}`) }).click();
+    await page
+      .getByRole('listbox')
+      .getByRole('button', { name: new RegExp(`Luis Torres ${tag}`) })
+      .click();
     await page.getByTestId('sale-submit-button').click();
     await expect(page).toHaveURL(/\/ventas\/[0-9a-f-]+\?created=1$/, { timeout: 15_000 });
 
     await page.getByRole('button', { name: 'Registrar pago' }).click();
     await expect(page.getByTestId('detail-collect-method-008')).toBeDisabled();
-    await expect(page.getByText(/2,?000\.00/)).toBeVisible();
+    await expect(
+      page
+        .getByRole('dialog')
+        .getByRole('alert')
+        .getByText(/2,?000\.00/),
+    ).toBeVisible();
     await page.getByRole('button', { name: 'Cancelar' }).click();
 
     // Demo 4b: Simular fallo de red al registrar cobro, preservar Idempotency-Key y reintentar
     await page.goto('/ventas/nueva');
     await page.getByLabel('Total', { exact: true }).fill('85');
     await page.getByPlaceholder('Buscar cliente por nombre, RUC o DNI').fill('Sin identificar');
-    await page.getByRole('button', { name: /Sin identificar/i }).click();
+    await page.getByTestId('quick-generic-customer-btn').click();
     await page.getByTestId('sale-submit-button').click();
     await expect(page).toHaveURL(/\/ventas\/[0-9a-f-]+\?created=1$/, { timeout: 15_000 });
 

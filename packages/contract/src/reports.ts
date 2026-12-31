@@ -15,21 +15,44 @@ export const ReportExportFormatSchema = z.enum(REPORT_EXPORT_FORMATS);
 export const AgingBucketSchema = z.enum(AGING_BUCKETS);
 export const ReportJobStatusSchema = z.enum(['queued', 'processing', 'completed', 'failed']);
 
+export const MAX_CUSTOM_REPORT_RANGE_DAYS = 366;
+
+const MS_PER_DAY = 86_400_000;
+
+function validateReportDateRange(data: { from?: string; to?: string }, ctx: z.RefinementCtx): void {
+  if (!data.from || !data.to) {
+    return;
+  }
+  if (data.from > data.to) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['from'],
+      message: 'La fecha inicial no puede ser posterior a la fecha final.',
+    });
+    return;
+  }
+  const fromMs = Date.parse(`${data.from}T00:00:00Z`);
+  const toMs = Date.parse(`${data.to}T00:00:00Z`);
+  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs)) {
+    return;
+  }
+  const inclusiveDays = Math.floor((toMs - fromMs) / MS_PER_DAY) + 1;
+  if (inclusiveDays > MAX_CUSTOM_REPORT_RANGE_DAYS) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['to'],
+      message: `El rango de fechas no puede superar los ${MAX_CUSTOM_REPORT_RANGE_DAYS} días.`,
+    });
+  }
+}
+
 export const GetReportQuerySchema = z
   .object({
     preset: ReportDatePresetSchema.optional(),
     from: IsoDateSchema.optional(),
     to: IsoDateSchema.optional(),
   })
-  .superRefine((data, ctx) => {
-    if (data.from && data.to && data.from > data.to) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['from'],
-        message: 'La fecha inicial no puede ser posterior a la fecha final.',
-      });
-    }
-  });
+  .superRefine(validateReportDateRange);
 
 export const StartReportExportBodySchema = z
   .object({
@@ -38,15 +61,7 @@ export const StartReportExportBodySchema = z
     from: IsoDateSchema.optional(),
     to: IsoDateSchema.optional(),
   })
-  .superRefine((data, ctx) => {
-    if (data.from && data.to && data.from > data.to) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['from'],
-        message: 'La fecha inicial no puede ser posterior a la fecha final.',
-      });
-    }
-  });
+  .superRefine(validateReportDateRange);
 
 export const StartReportExportResponseSchema = z.object({
   jobId: z.string().uuid(),
