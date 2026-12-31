@@ -1,13 +1,11 @@
 'use client';
 
-import { OBLIGATION_STATUS_LABELS, PAYMENT_STATUS_LABELS, UI_COPY } from '@gestion-comercial/copy';
+import { OBLIGATION_STATUS_LABELS, UI_COPY } from '@gestion-comercial/copy';
 import { Money } from '@gestion-comercial/domain';
 import {
   Alert,
   Badge,
   Button,
-  Card,
-  CardContent,
   type ColumnDef,
   DataTable,
   Dialog,
@@ -20,16 +18,7 @@ import {
   Label,
 } from '@gestion-comercial/ui-web';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  CalendarClock,
-  Clock3,
-  FileText,
-  Info,
-  Layers,
-  RefreshCw,
-  RotateCcw,
-  Search,
-} from 'lucide-react';
+import { CalendarClock, Clock3, Info, Layers, RefreshCw, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -41,12 +30,16 @@ import {
   type PaymentReceipt,
   reversePaymentItem,
 } from '../../lib/api';
+import { formatLimaTime, formatMoney } from '../../lib/format';
+import { createIdempotencyKey } from '../../lib/idempotency';
 import { queryKeys } from '../../lib/query-keys';
 import { useDebouncedValue } from '../../lib/use-debounced-value';
 import { useUrlTableState } from '../../lib/use-url-table-state';
 import { BatchPaymentDialog } from '../payments/batch-payment-dialog';
 import { PaymentReceiptDialog } from '../payments/payment-receipt-dialog';
 import { RecordPaymentDialog } from '../payments/record-payment-dialog';
+import { ObligationAllocationsList } from './obligation-allocations-list';
+import { ObligationSummaryCards } from './obligation-summary-cards';
 
 type FilterTab = 'open' | 'overdue' | 'partial' | 'settled' | 'all';
 const OBLIGATION_SORT_KEYS = [
@@ -58,47 +51,29 @@ const OBLIGATION_SORT_KEYS = [
 ] as const;
 type ObligationSortKey = (typeof OBLIGATION_SORT_KEYS)[number];
 
-function createIdempotencyKey(prefix: string): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return `${prefix}-${crypto.randomUUID()}`;
-  }
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
-function formatMoney(currency: 'PEN' | 'USD', amount: string): string {
-  const symbol = currency === 'USD' ? 'US$' : 'S/';
-  const numeric = Number(amount);
-  if (!Number.isFinite(numeric)) {
-    return `${symbol} ${amount}`;
-  }
-  const formatted = new Intl.NumberFormat('es-PE', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(numeric);
-  return `${symbol} ${formatted}`;
-}
-
-function formatLimaHHMM(isoTimestamp: string): string {
-  const date = new Date(isoTimestamp);
-  if (Number.isNaN(date.getTime())) {
-    return '--:--';
-  }
-  return new Intl.DateTimeFormat('es-PE', {
-    timeZone: 'America/Lima',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(date);
-}
-
 interface ObligationsViewProps {
   me: MeResponse;
   kind: 'receivable' | 'payable';
 }
 
+function resolveStatusDisplay(item: ObligationListItem): {
+  variant: 'success' | 'destructive' | 'warning' | 'neutral';
+  label: string;
+} {
+  if (item.status === 'settled') {
+    return { variant: 'success', label: OBLIGATION_STATUS_LABELS.settled };
+  }
+  if (item.isOverdue) {
+    return { variant: 'destructive', label: OBLIGATION_STATUS_LABELS.overdue };
+  }
+  if (item.status === 'partial') {
+    return { variant: 'warning', label: OBLIGATION_STATUS_LABELS.partial };
+  }
+  return { variant: 'neutral', label: OBLIGATION_STATUS_LABELS[item.status] };
+}
+
 export function ObligationsView({ me, kind }: ObligationsViewProps) {
   const copy = UI_COPY.obligations;
-  const receiptCopy = UI_COPY.paymentReceipt;
   const queryClient = useQueryClient();
   const isReceivable = kind === 'receivable';
   const isReadOnly = me.role === 'accountant';
@@ -144,18 +119,30 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
     null,
   );
 
-  // Payment & receipt dialog state
   const [payTarget, setPayTarget] = useState<ObligationListItem | null>(null);
   const [batchDialogOpen, setBatchDialogOpen] = useState(false);
   const [activeReceipt, setActiveReceipt] = useState<PaymentReceipt | null>(null);
   const [receiptDialogOpen, setReceiptDialogOpen] = useState(false);
   const [loadingReceiptId, setLoadingReceiptId] = useState<string | null>(null);
 
-  // Reversal dialog state
   const [reverseTarget, setReverseTarget] = useState<ObligationPaymentSummary | null>(null);
   const [reverseReason, setReverseReason] = useState('');
   const [reverseIdempotencyKey, setReverseIdempotencyKey] = useState('');
   const [reverseError, setReverseError] = useState<string | null>(null);
+
+  const invalidatePaymentRelatedQueries = useCallback(async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.obligations }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.payments }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.cashSessions }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.accounts }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.ledger }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.sales }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.purchases }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.sellerToday }),
+    ]);
+  }, [queryClient]);
 
   const obligationsQuery = useQuery({
     queryKey: [
@@ -194,6 +181,13 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
     setFeedback(null);
   }, []);
 
+  const handleOpenReverse = useCallback((alloc: ObligationPaymentSummary) => {
+    setReverseTarget(alloc);
+    setReverseReason('');
+    setReverseError(null);
+    setReverseIdempotencyKey(createIdempotencyKey('rev'));
+  }, []);
+
   const handleViewReceipt = useCallback(async (receiptId: string) => {
     setLoadingReceiptId(receiptId);
     try {
@@ -230,16 +224,7 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
           .then(setActiveReceipt)
           .catch(() => {});
       }
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.obligations }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.dashboard }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.cashSessions }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.accounts }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.ledger }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.sales }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.purchases }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.sellerToday }),
-      ]);
+      await invalidatePaymentRelatedQueries();
     },
     onError: (err) => {
       setReverseError(err instanceof Error ? err.message : 'No pudimos revertir este abono.');
@@ -271,79 +256,14 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
                 ) : null}
               </div>
 
-              {item.allocations.length > 0 ? (
-                <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-2.5">
-                  <p className="mb-1.5 text-[10px] font-bold tracking-wide text-slate-600 uppercase">
-                    {copy.allocationsTitle}
-                  </p>
-                  <ul className="space-y-1.5 text-xs">
-                    {item.allocations.map((alloc) => (
-                      <li
-                        key={alloc.id}
-                        className="flex flex-wrap items-center justify-between gap-2"
-                      >
-                        <div className="min-w-0 space-x-1.5 text-slate-700">
-                          <span className="font-semibold text-slate-900">{alloc.methodLabel}</span>
-                          {alloc.receiptNumber ? (
-                            <Badge variant="neutral" className="font-mono text-[10px]">
-                              {alloc.receiptNumber}
-                            </Badge>
-                          ) : null}
-                          <span>· {alloc.paymentDate}</span>
-                          {alloc.status === 'reversed' ? (
-                            <Badge variant="neutral">{PAYMENT_STATUS_LABELS.reversed}</Badge>
-                          ) : null}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={`font-mono font-bold tabular-nums ${
-                              alloc.status === 'reversed'
-                                ? 'text-slate-400 line-through'
-                                : 'text-slate-900'
-                            }`}
-                          >
-                            {formatMoney(item.currency, alloc.allocatedAmount)}
-                          </span>
-                          {alloc.receiptId ? (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="xs"
-                              onClick={() => {
-                                if (alloc.receiptId) {
-                                  void handleViewReceipt(alloc.receiptId);
-                                }
-                              }}
-                              disabled={loadingReceiptId === alloc.receiptId}
-                              data-testid={`view-receipt-${alloc.receiptId}`}
-                            >
-                              <FileText className="h-3 w-3" aria-hidden="true" />
-                              <span>{receiptCopy.viewReceiptButton}</span>
-                            </Button>
-                          ) : null}
-                          {canReversePayment && alloc.status === 'settled' ? (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="xs"
-                              onClick={() => {
-                                setReverseTarget(alloc);
-                                setReverseReason('');
-                                setReverseError(null);
-                                setReverseIdempotencyKey(createIdempotencyKey('rev'));
-                              }}
-                              data-testid="reverse-allocation-btn"
-                            >
-                              <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                              <span>{copy.reverseAllocationButton}</span>
-                            </Button>
-                          ) : null}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
+              <ObligationAllocationsList
+                allocations={item.allocations}
+                currency={item.currency}
+                canReversePayment={canReversePayment}
+                loadingReceiptId={loadingReceiptId}
+                onViewReceipt={(id) => void handleViewReceipt(id)}
+                onReverseAllocation={handleOpenReverse}
+              />
             </div>
           );
         },
@@ -405,19 +325,8 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
         meta: { label: 'Estado', sortKey: 'status' },
         header: 'Estado',
         cell: ({ row }) => {
-          const item = row.original;
-          const statusVariant =
-            item.status === 'settled'
-              ? 'success'
-              : item.isOverdue
-                ? 'destructive'
-                : item.status === 'partial'
-                  ? 'warning'
-                  : 'neutral';
-          const statusLabel = item.isOverdue
-            ? OBLIGATION_STATUS_LABELS.overdue
-            : OBLIGATION_STATUS_LABELS[item.status];
-          return <Badge variant={statusVariant}>{statusLabel}</Badge>;
+          const status = resolveStatusDisplay(row.original);
+          return <Badge variant={status.variant}>{status.label}</Badge>;
         },
       },
       {
@@ -430,10 +339,10 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
           return (
             <div className="text-right">
               <p className="font-mono text-sm font-bold text-slate-900 tabular-nums">
-                {formatMoney(item.currency, item.remainingAmount)}
+                {formatMoney(item.remainingAmount, item.currency)}
               </p>
-              <p className="font-mono text-xs text-slate-500 tabular-nums">
-                {copy.paidAmountLabel}: {formatMoney(item.currency, item.paidAmount)}
+              <p className="font-mono text-xs text-slate-600 tabular-nums">
+                {copy.paidAmountLabel}: {formatMoney(item.paidAmount, item.currency)}
               </p>
             </div>
           );
@@ -446,7 +355,7 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
         header: 'Total',
         cell: ({ row }) => (
           <span className="font-mono text-sm font-semibold text-slate-700 tabular-nums">
-            {formatMoney(row.original.currency, row.original.expectedAmount)}
+            {formatMoney(row.original.expectedAmount, row.original.currency)}
           </span>
         ),
       },
@@ -464,6 +373,7 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
                   type="button"
                   size="sm"
                   onClick={() => openPayDialog(item)}
+                  className="min-h-11"
                   data-testid="obligation-pay-btn"
                 >
                   <span>{isReceivable ? copy.collectButton : copy.payButton}</span>
@@ -471,7 +381,7 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
               ) : (
                 <Link
                   href={item.documentHref}
-                  className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted"
+                  className="inline-flex min-h-11 items-center rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted"
                 >
                   {copy.viewDocumentButton}
                 </Link>
@@ -484,6 +394,103 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
     [
       canRecordPayment,
       canReversePayment,
+      handleOpenReverse,
+      handleViewReceipt,
+      isReceivable,
+      loadingReceiptId,
+      openPayDialog,
+    ],
+  );
+
+  const renderMobileCard = useCallback(
+    (item: ObligationListItem) => {
+      const status = resolveStatusDisplay(item);
+      return (
+        <div className="space-y-3" data-testid="obligation-card">
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-base font-bold text-slate-900">{item.counterpartyName}</span>
+              {item.counterpartyDocument ? (
+                <span className="font-mono text-xs font-medium text-slate-700 tabular-nums">
+                  {item.counterpartyDocument}
+                </span>
+              ) : null}
+              <Badge variant={status.variant}>{status.label}</Badge>
+              {item.totalInstallments > 1 ? (
+                <Badge variant="neutral">
+                  {copy.installmentOfPrefix} {item.installmentNumber} {copy.installmentOfConnector}{' '}
+                  {item.totalInstallments}
+                </Badge>
+              ) : null}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700">
+              <Link
+                href={item.documentHref}
+                className="font-mono font-semibold text-primary underline hover:text-primary/80 tabular-nums"
+              >
+                {item.voucherNumber}
+              </Link>
+              <span className="inline-flex items-center gap-1 font-medium tabular-nums">
+                <CalendarClock className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
+                <span>
+                  {copy.dueDatePrefix} {item.dueDate}
+                </span>
+              </span>
+              {item.isOverdue ? (
+                <span className="font-semibold text-rose-800">
+                  ({copy.overdueDaysPrefix} {item.daysOverdue}{' '}
+                  {item.daysOverdue === 1 ? copy.daysUnitSingular : copy.daysUnitPlural})
+                </span>
+              ) : null}
+            </div>
+
+            <div className="flex items-baseline justify-between gap-3 pt-1">
+              <span className="text-xs font-medium text-slate-700">
+                {copy.expectedAmountLabel}: {formatMoney(item.expectedAmount, item.currency)}
+              </span>
+              <span className="font-mono text-lg font-bold text-slate-900 tabular-nums">
+                {formatMoney(item.remainingAmount, item.currency)}
+              </span>
+            </div>
+          </div>
+
+          <ObligationAllocationsList
+            allocations={item.allocations}
+            currency={item.currency}
+            canReversePayment={canReversePayment}
+            loadingReceiptId={loadingReceiptId}
+            onViewReceipt={(id) => void handleViewReceipt(id)}
+            onReverseAllocation={handleOpenReverse}
+            touchMode
+          />
+
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Link
+              href={item.documentHref}
+              className="inline-flex min-h-11 items-center rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground hover:bg-muted"
+            >
+              {copy.viewDocumentButton}
+            </Link>
+
+            {canRecordPayment && item.status !== 'settled' ? (
+              <Button
+                type="button"
+                onClick={() => openPayDialog(item)}
+                className="min-h-11"
+                data-testid="obligation-pay-btn"
+              >
+                <span>{isReceivable ? copy.collectButton : copy.payButton}</span>
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      );
+    },
+    [
+      canRecordPayment,
+      canReversePayment,
+      handleOpenReverse,
       handleViewReceipt,
       isReceivable,
       loadingReceiptId,
@@ -498,6 +505,17 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
     { id: 'settled', label: copy.filterSettled },
     { id: 'all', label: copy.filterAll },
   ];
+
+  const emptyTitle = hasFilters
+    ? 'Sin resultados para tu búsqueda'
+    : isReceivable
+      ? copy.emptyReceivablesTitle
+      : copy.emptyPayablesTitle;
+  const emptyDescription = hasFilters
+    ? 'Prueba con otro término o limpia los filtros para ver todas las cuotas.'
+    : isReceivable
+      ? copy.emptyReceivablesDescription
+      : copy.emptyPayablesDescription;
 
   return (
     <div className="space-y-6">
@@ -517,7 +535,7 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
               <Clock3 className="h-4 w-4 text-slate-700" aria-hidden="true" />
               <span>
                 {copy.asOfPrefix}{' '}
-                <strong className="tabular-nums">{formatLimaHHMM(firstPage.asOf)}</strong>
+                <strong className="tabular-nums">{formatLimaTime(firstPage.asOf)}</strong>
               </span>
             </div>
           ) : null}
@@ -572,42 +590,15 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
         <Alert tone={feedback.tone === 'success' ? 'success' : 'error'}>{feedback.text}</Alert>
       ) : null}
 
-      {/* Summary metrics */}
       {firstPage ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Card>
-            <CardContent className="flex items-center justify-between gap-4 p-4">
-              <div>
-                <p className="text-sm font-semibold text-slate-700">{copy.summaryPendingLabel}</p>
-                <p className="text-xs font-medium text-slate-700">
-                  {firstPage.summary.pendingCount}{' '}
-                  {firstPage.summary.pendingCount === 1 ? 'cuota' : 'cuotas'}
-                </p>
-              </div>
-              <p className="text-right text-2xl font-bold text-slate-900 tabular-nums">
-                {formatMoney('PEN', firstPage.summary.pendingTotalPen)}
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="flex items-center justify-between gap-4 p-4">
-              <div>
-                <p className="text-sm font-semibold text-rose-800">{copy.summaryOverdueLabel}</p>
-                <p className="text-xs font-medium text-slate-700">
-                  {firstPage.summary.overdueCount}{' '}
-                  {firstPage.summary.overdueCount === 1 ? 'cuota vencida' : 'cuotas vencidas'}
-                </p>
-              </div>
-              <p className="text-right text-2xl font-bold text-rose-800 tabular-nums">
-                {formatMoney('PEN', firstPage.summary.overdueTotalPen)}
-              </p>
-            </CardContent>
-          </Card>
-        </div>
+        <ObligationSummaryCards
+          pendingCount={firstPage.summary.pendingCount}
+          pendingTotalPen={firstPage.summary.pendingTotalPen}
+          overdueCount={firstPage.summary.overdueCount}
+          overdueTotalPen={firstPage.summary.overdueTotalPen}
+        />
       ) : null}
 
-      {/* Search & Filters */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap gap-2">
           {filterButtons.map((btn) => (
@@ -647,7 +638,6 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
         </div>
       </div>
 
-      {/* Obligations table */}
       <DataTable
         tableId={`obligations-${kind}`}
         columns={columns}
@@ -673,6 +663,7 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
               : 'No pudimos cargar esta lista.'
             : null
         }
+        onRetry={() => void obligationsQuery.refetch()}
         hasActiveFilters={hasFilters}
         onResetFilters={() => {
           setSearchInput('');
@@ -683,172 +674,10 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
             {totalCount} {totalCount === 1 ? 'cuota' : 'cuotas'}
           </span>
         }
-        emptyTitle={isReceivable ? copy.emptyReceivablesTitle : copy.emptyPayablesTitle}
-        emptyDescription={
-          isReceivable ? copy.emptyReceivablesDescription : copy.emptyPayablesDescription
-        }
+        emptyTitle={emptyTitle}
+        emptyDescription={emptyDescription}
         labels={UI_COPY.dataTable}
-        renderMobileCard={(item) => {
-          const statusVariant =
-            item.status === 'settled'
-              ? 'success'
-              : item.isOverdue
-                ? 'destructive'
-                : item.status === 'partial'
-                  ? 'warning'
-                  : 'neutral';
-          const statusLabel = item.isOverdue
-            ? OBLIGATION_STATUS_LABELS.overdue
-            : OBLIGATION_STATUS_LABELS[item.status];
-
-          return (
-            <div className="space-y-3" data-testid="obligation-card">
-              <div className="flex flex-col gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-base font-bold text-slate-900">
-                    {item.counterpartyName}
-                  </span>
-                  {item.counterpartyDocument ? (
-                    <span className="font-mono text-xs font-medium text-slate-700 tabular-nums">
-                      {item.counterpartyDocument}
-                    </span>
-                  ) : null}
-                  <Badge variant={statusVariant}>{statusLabel}</Badge>
-                  {item.totalInstallments > 1 ? (
-                    <Badge variant="neutral">
-                      {copy.installmentOfPrefix} {item.installmentNumber}{' '}
-                      {copy.installmentOfConnector} {item.totalInstallments}
-                    </Badge>
-                  ) : null}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700">
-                  <Link
-                    href={item.documentHref}
-                    className="font-mono font-semibold text-primary underline hover:text-primary/80 tabular-nums"
-                  >
-                    {item.voucherNumber}
-                  </Link>
-                  <span className="inline-flex items-center gap-1 font-medium tabular-nums">
-                    <CalendarClock className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
-                    <span>
-                      {copy.dueDatePrefix} {item.dueDate}
-                    </span>
-                  </span>
-                  {item.isOverdue ? (
-                    <span className="font-semibold text-rose-800">
-                      ({copy.overdueDaysPrefix} {item.daysOverdue}{' '}
-                      {item.daysOverdue === 1 ? copy.daysUnitSingular : copy.daysUnitPlural})
-                    </span>
-                  ) : null}
-                </div>
-
-                <div className="flex items-baseline justify-between gap-3 pt-1">
-                  <span className="text-xs font-medium text-slate-700">
-                    {copy.expectedAmountLabel}: {formatMoney(item.currency, item.expectedAmount)}
-                  </span>
-                  <span className="font-mono text-lg font-bold text-slate-900 tabular-nums">
-                    {formatMoney(item.currency, item.remainingAmount)}
-                  </span>
-                </div>
-              </div>
-
-              {item.allocations.length > 0 ? (
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                  <p className="mb-2 text-xs font-bold tracking-wide text-slate-700 uppercase">
-                    {copy.allocationsTitle}
-                  </p>
-                  <ul className="space-y-2 text-xs">
-                    {item.allocations.map((alloc) => (
-                      <li
-                        key={alloc.id}
-                        className="flex flex-wrap items-center justify-between gap-2"
-                      >
-                        <div className="min-w-0 space-x-1.5 text-slate-800">
-                          <span className="font-semibold">{alloc.methodLabel}</span>
-                          {alloc.receiptNumber ? (
-                            <Badge variant="neutral" className="font-mono">
-                              {alloc.receiptNumber}
-                            </Badge>
-                          ) : null}
-                          <span>· {alloc.paymentDate}</span>
-                          {alloc.status === 'reversed' ? (
-                            <Badge variant="neutral">{PAYMENT_STATUS_LABELS.reversed}</Badge>
-                          ) : null}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`font-mono font-bold tabular-nums ${
-                              alloc.status === 'reversed'
-                                ? 'text-slate-500 line-through'
-                                : 'text-slate-900'
-                            }`}
-                          >
-                            {formatMoney(item.currency, alloc.allocatedAmount)}
-                          </span>
-                          {alloc.receiptId ? (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              onClick={() => {
-                                if (alloc.receiptId) {
-                                  void handleViewReceipt(alloc.receiptId);
-                                }
-                              }}
-                              disabled={loadingReceiptId === alloc.receiptId}
-                              className="min-h-11 px-3 text-xs"
-                              data-testid={`view-receipt-${alloc.receiptId}`}
-                            >
-                              <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-                              <span>{receiptCopy.viewReceiptButton}</span>
-                            </Button>
-                          ) : null}
-                          {canReversePayment && alloc.status === 'settled' ? (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              onClick={() => {
-                                setReverseTarget(alloc);
-                                setReverseReason('');
-                                setReverseError(null);
-                                setReverseIdempotencyKey(createIdempotencyKey('rev'));
-                              }}
-                              className="min-h-11 px-3 text-xs"
-                              data-testid="reverse-allocation-btn"
-                            >
-                              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                              <span>{copy.reverseAllocationButton}</span>
-                            </Button>
-                          ) : null}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <Link
-                  href={item.documentHref}
-                  className="inline-flex min-h-11 items-center rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground hover:bg-muted"
-                >
-                  {copy.viewDocumentButton}
-                </Link>
-
-                {canRecordPayment && item.status !== 'settled' ? (
-                  <Button
-                    type="button"
-                    onClick={() => openPayDialog(item)}
-                    className="min-h-11"
-                    data-testid="obligation-pay-btn"
-                  >
-                    <span>{isReceivable ? copy.collectButton : copy.payButton}</span>
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-          );
-        }}
+        renderMobileCard={renderMobileCard}
       />
 
       {payTarget ? (
@@ -881,17 +710,7 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
             });
             setActiveReceipt(receipt);
             setReceiptDialogOpen(true);
-            await Promise.all([
-              queryClient.invalidateQueries({ queryKey: queryKeys.obligations }),
-              queryClient.invalidateQueries({ queryKey: queryKeys.payments }),
-              queryClient.invalidateQueries({ queryKey: queryKeys.dashboard }),
-              queryClient.invalidateQueries({ queryKey: queryKeys.cashSessions }),
-              queryClient.invalidateQueries({ queryKey: queryKeys.accounts }),
-              queryClient.invalidateQueries({ queryKey: queryKeys.ledger }),
-              queryClient.invalidateQueries({ queryKey: queryKeys.sales }),
-              queryClient.invalidateQueries({ queryKey: queryKeys.purchases }),
-              queryClient.invalidateQueries({ queryKey: queryKeys.sellerToday }),
-            ]);
+            await invalidatePaymentRelatedQueries();
           }}
         />
       ) : null}
@@ -910,17 +729,7 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
           });
           setActiveReceipt(receipt);
           setReceiptDialogOpen(true);
-          await Promise.all([
-            queryClient.invalidateQueries({ queryKey: queryKeys.obligations }),
-            queryClient.invalidateQueries({ queryKey: queryKeys.payments }),
-            queryClient.invalidateQueries({ queryKey: queryKeys.dashboard }),
-            queryClient.invalidateQueries({ queryKey: queryKeys.cashSessions }),
-            queryClient.invalidateQueries({ queryKey: queryKeys.accounts }),
-            queryClient.invalidateQueries({ queryKey: queryKeys.ledger }),
-            queryClient.invalidateQueries({ queryKey: queryKeys.sales }),
-            queryClient.invalidateQueries({ queryKey: queryKeys.purchases }),
-            queryClient.invalidateQueries({ queryKey: queryKeys.sellerToday }),
-          ]);
+          await invalidatePaymentRelatedQueries();
         }}
       />
 
@@ -930,7 +739,6 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
         onOpenChange={setReceiptDialogOpen}
       />
 
-      {/* Admin reversal confirmation dialog */}
       <Dialog
         open={reverseTarget !== null}
         onOpenChange={(open) => !open && setReverseTarget(null)}
@@ -966,6 +774,7 @@ export function ObligationsView({ me, kind }: ObligationsViewProps) {
                   value={reverseReason}
                   onChange={(e) => setReverseReason(e.target.value)}
                   placeholder={copy.reverseReasonPlaceholder}
+                  className="min-h-11"
                 />
               </div>
 

@@ -28,7 +28,7 @@ import {
   Select,
 } from '@gestion-comercial/ui-web';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, ChevronUp } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
@@ -42,27 +42,16 @@ import {
   type VoucherSeries,
   voidGapSaleItem,
 } from '../../lib/api';
+import { createIdempotencyKey } from '../../lib/idempotency';
+import { queryKeys } from '../../lib/query-keys';
 import { CounterpartySelector } from '../counterparties/counterparty-selector';
+import { validateCreditSchedule } from '../documents/validate-credit-schedule';
+import { VoucherAmountSection } from '../documents/voucher-amount-section';
 import { CreditScheduleEditor } from '../payments/credit-schedule-editor';
 
 const HISTORICAL_SUNAT_STATUSES: readonly SunatStatus[] = SUNAT_STATUSES.filter(
   (s) => s !== 'not_applicable',
 );
-
-function formatIgvPercentageLabel(rate: string): string {
-  const numeric = Number.parseFloat(rate);
-  if (!Number.isFinite(numeric)) return '18%';
-  return `${(numeric * 100).toFixed(2).replace(/\.00$/, '')}%`;
-}
-
-function formatPenDisplay(amount: string): string {
-  const num = Number.parseFloat(amount);
-  if (!Number.isFinite(num)) return `S/ ${amount}`;
-  return `S/ ${num.toLocaleString('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
 
 export function NewSaleForm({ me }: { me: MeResponse }) {
   const router = useRouter();
@@ -97,17 +86,12 @@ export function NewSaleForm({ me }: { me: MeResponse }) {
   const [creditDueDate, setCreditDueDate] = useState('');
   const [installmentCount, setInstallmentCount] = useState(1);
   const [installmentRows, setInstallmentRows] = useState<InstallmentScheduleItem[]>([]);
-  const [idempotencyKey, setIdempotencyKey] = useState(() =>
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? `sale-${crypto.randomUUID()}`
-      : `sale-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-  );
+  const [idempotencyKey, setIdempotencyKey] = useState(() => createIdempotencyKey('sale'));
   const [formError, setFormError] = useState<string | null>(null);
   const [gapMessage, setGapMessage] = useState<string | null>(null);
 
   const ctx = contextQuery.data;
   const igvRate = ctx?.activeIgvRate ?? DEFAULT_IGV_RATE;
-  const igvPctLabel = formatIgvPercentageLabel(igvRate);
   const canLoadHistorical = ctx?.canLoadHistorical ?? false;
 
   useEffect(() => {
@@ -242,16 +226,12 @@ export function NewSaleForm({ me }: { me: MeResponse }) {
     mutationFn: (body: Parameters<typeof createSaleItem>[0]) =>
       createSaleItem(body, idempotencyKey),
     onSuccess: (created) => {
-      setIdempotencyKey(
-        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-          ? `sale-${crypto.randomUUID()}`
-          : `sale-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      );
-      queryClient.invalidateQueries({ queryKey: ['sales'] });
-      queryClient.invalidateQueries({ queryKey: ['obligations'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['seller', 'today'] });
-      queryClient.invalidateQueries({ queryKey: ['config', 'voucher-series'] });
+      setIdempotencyKey(createIdempotencyKey('sale'));
+      queryClient.invalidateQueries({ queryKey: queryKeys.sales });
+      queryClient.invalidateQueries({ queryKey: queryKeys.obligations });
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
+      queryClient.invalidateQueries({ queryKey: queryKeys.sellerToday });
+      queryClient.invalidateQueries({ queryKey: queryKeys.voucherSeries });
       router.push(`/ventas/${created.id}?created=1`);
     },
     onError: (err) => {
@@ -267,19 +247,33 @@ export function NewSaleForm({ me }: { me: MeResponse }) {
     mutationFn: async (missingNums: number[]) => {
       const results = [];
       for (const num of missingNums) {
-        results.push(
-          await voidGapSaleItem({
-            voucherType,
-            series: effectiveSeriesForCheck,
-            correlativo: num,
-            issueDate: issueDate || ctx?.today,
-          }),
-        );
+        try {
+          results.push(
+            await voidGapSaleItem({
+              voucherType,
+              series: effectiveSeriesForCheck,
+              correlativo: num,
+              issueDate: issueDate || ctx?.today,
+            }),
+          );
+        } catch (err) {
+          if (results.length > 0) {
+            queryClient.invalidateQueries({ queryKey: queryKeys.sales });
+            queryClient.invalidateQueries({
+              queryKey: ['sales', 'check-number', voucherType, effectiveSeriesForCheck],
+            });
+            const reason = err instanceof Error ? err.message : 'Error inesperado';
+            throw new Error(
+              `Se marcaron ${results.length} de ${missingNums.length} comprobantes como anulados. Falló en el #${num}: ${reason}`,
+            );
+          }
+          throw err;
+        }
       }
       return results;
     },
     onSuccess: (createdList) => {
-      queryClient.invalidateQueries({ queryKey: ['sales'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.sales });
       queryClient.invalidateQueries({
         queryKey: ['sales', 'check-number', voucherType, effectiveSeriesForCheck],
       });
@@ -289,7 +283,7 @@ export function NewSaleForm({ me }: { me: MeResponse }) {
       );
     },
     onError: (err) => {
-      if (err instanceof ApiError) {
+      if (err instanceof ApiError || err instanceof Error) {
         setFormError(err.message);
       } else {
         setFormError('No pudimos marcar el comprobante faltante como anulado.');
@@ -350,74 +344,24 @@ export function NewSaleForm({ me }: { me: MeResponse }) {
 
     const effectiveIssueDate = origin === 'this_system' ? (ctx?.today ?? issueDate) : issueDate;
 
-    let creditPayload:
-      | {
-          paymentCondition: 'credit';
-          creditDueDate: string;
-          installmentCount: number;
-          installments: Array<{ dueDate: string; amount: string }>;
-        }
-      | { paymentCondition: 'cash' };
-
-    if (paymentCondition === 'credit') {
-      if (selectedCustomer.documentType === '0') {
-        setFormError(copy.creditRequiresIdentifiedCustomer);
-        return;
-      }
-      if (!creditDueDate) {
-        setFormError('Ingresa la fecha límite de pago para ventas al crédito.');
-        return;
-      }
-      if (effectiveIssueDate && creditDueDate < effectiveIssueDate) {
-        setFormError('La fecha límite de pago no puede ser anterior a la fecha de emisión.');
-        return;
-      }
-      let sum = Money.zero();
-      const normalizedRows: Array<{ dueDate: string; amount: string }> = [];
-      for (let i = 0; i < installmentRows.length; i += 1) {
-        const row = installmentRows[i];
-        if (!row) continue;
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(row.dueDate)) {
-          setFormError(`La cuota #${i + 1} no tiene una fecha válida.`);
-          return;
-        }
-        if (
-          (effectiveIssueDate && row.dueDate < effectiveIssueDate) ||
-          row.dueDate > creditDueDate
-        ) {
-          setFormError(
-            `La cuota #${i + 1} debe vencer entre ${effectiveIssueDate} y ${creditDueDate}.`,
-          );
-          return;
-        }
-        try {
-          const m = Money.fromString(row.amount.trim());
-          if (!m.isPositive()) {
-            setFormError(`El monto de la cuota #${i + 1} debe ser mayor a cero.`);
-            return;
-          }
-          sum = sum.add(m);
-          normalizedRows.push({ dueDate: row.dueDate, amount: m.toFixed() });
-        } catch {
-          setFormError(`El monto de la cuota #${i + 1} no es válido.`);
-          return;
-        }
-      }
-      if (normalizedRows.length === 0 || !sum.equals(Money.fromString(derivedPreview.total))) {
-        setFormError(
-          `La suma de las cuotas debe coincidir exactamente con el total (${derivedPreview.total}).`,
-        );
-        return;
-      }
-      creditPayload = {
-        paymentCondition: 'credit',
-        creditDueDate,
-        installmentCount: normalizedRows.length,
-        installments: normalizedRows,
-      };
-    } else {
-      creditPayload = { paymentCondition: 'cash' };
+    if (paymentCondition === 'credit' && selectedCustomer.documentType === '0') {
+      setFormError(copy.creditRequiresIdentifiedCustomer);
+      return;
     }
+
+    const creditResult = validateCreditSchedule({
+      condition: paymentCondition,
+      creditDueDate,
+      effectiveIssueDate,
+      installmentRows,
+      expectedTotal: derivedPreview.total,
+      entityLabel: 'ventas',
+    });
+    if (!creditResult.ok) {
+      setFormError(creditResult.error);
+      return;
+    }
+    const creditPayload = creditResult.payload;
 
     if (origin === 'this_system') {
       if (!selectedSeriesObj) {
@@ -574,143 +518,48 @@ export function NewSaleForm({ me }: { me: MeResponse }) {
             <CardHeader>
               <CardTitle>Importe y moneda</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid gap-4 sm:grid-cols-3">
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="sale-amount">
-                    {includesIgv ? copy.totalInputLabel : copy.subtotalInputLabel}
-                  </Label>
-                  <div className="relative">
-                    <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 font-mono text-base font-bold text-muted-foreground">
-                      {currency === 'USD' ? 'US$' : 'S/'}
-                    </span>
-                    <Input
-                      id="sale-amount"
-                      type="text"
-                      inputMode="decimal"
-                      autoFocus
-                      value={amountInput}
-                      onChange={(e) => {
-                        setAmountInput(e.target.value);
-                        setFormError(null);
-                      }}
-                      placeholder="0.00"
-                      className="pl-12 font-mono text-xl font-bold tabular-nums"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="sale-currency">{copy.currencyLabel}</Label>
-                  <Select
-                    id="sale-currency"
-                    value={currency}
-                    onChange={(e) => setCurrency(e.target.value as 'PEN' | 'USD')}
-                  >
-                    <option value="PEN">Soles (PEN)</option>
-                    <option value="USD">Dólares (USD)</option>
-                  </Select>
-                </div>
-              </div>
-
-              {currency === 'USD' ? (
-                <div className="grid gap-4 rounded-lg border border-blue-200 bg-blue-50/50 p-3.5 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="sale-exchange-rate">{copy.exchangeRateLabel}</Label>
-                    <Input
-                      id="sale-exchange-rate"
-                      type="text"
-                      inputMode="decimal"
-                      value={exchangeRate}
-                      onChange={(e) => setExchangeRate(e.target.value)}
-                      placeholder={copy.exchangeRatePlaceholder}
-                      className="font-mono tabular-nums"
-                    />
-                  </div>
-                  <div className="flex flex-col justify-center">
-                    <span className="text-xs font-semibold text-muted-foreground uppercase">
-                      {copy.penEquivalentLabel}
-                    </span>
-                    <span
-                      data-testid="pen-equivalent"
-                      className="mt-1 font-mono text-lg font-bold text-foreground tabular-nums"
-                    >
-                      {penEquivalent ? formatPenDisplay(penEquivalent) : 'S/ —'}
-                    </span>
-                  </div>
-                </div>
-              ) : null}
-
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <label
-                  htmlFor="sale-includes-igv"
-                  className="inline-flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-semibold text-foreground"
-                >
-                  <input
-                    id="sale-includes-igv"
-                    type="checkbox"
-                    checked={includesIgv}
-                    onChange={(e) => setIncludesIgv(e.target.checked)}
-                    className="size-5 rounded border-input text-primary focus:ring-ring"
-                  />
-                  <span>{copy.includesIgvLabel}</span>
-                </label>
-
-                <button
-                  type="button"
-                  aria-expanded={showBreakdown}
-                  onClick={() => setShowBreakdown((prev) => !prev)}
-                  className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
-                >
-                  <span>{showBreakdown ? copy.hideBreakdownButton : copy.showBreakdownButton}</span>
-                  {showBreakdown ? (
-                    <ChevronUp className="h-4 w-4" aria-hidden="true" />
-                  ) : (
-                    <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                  )}
-                </button>
-              </div>
-
-              {showBreakdown ? (
-                <dl
-                  data-testid="igv-breakdown"
-                  className="grid grid-cols-3 gap-3 rounded-lg border border-border bg-muted/40 p-3.5 text-sm"
-                >
-                  <div>
-                    <dt className="text-xs font-semibold text-muted-foreground">
-                      {copy.breakdownSubtotalLabel}
-                    </dt>
-                    <dd
-                      data-testid="breakdown-subtotal"
-                      className="mt-1 font-mono font-bold text-foreground tabular-nums"
-                    >
-                      {derivedPreview ? derivedPreview.subtotal : '—'}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs font-semibold text-muted-foreground">
-                      {copy.breakdownIgvLabel} ({igvPctLabel})
-                    </dt>
-                    <dd
-                      data-testid="breakdown-igv"
-                      className="mt-1 font-mono font-bold text-foreground tabular-nums"
-                    >
-                      {derivedPreview ? derivedPreview.igvAmount : '—'}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs font-semibold text-muted-foreground">
-                      {copy.breakdownTotalLabel}
-                    </dt>
-                    <dd
-                      data-testid="breakdown-total"
-                      className="mt-1 font-mono font-bold text-foreground tabular-nums"
-                    >
-                      {derivedPreview ? derivedPreview.total : '—'}
-                    </dd>
-                  </div>
-                </dl>
-              ) : null}
+            <CardContent>
+              <VoucherAmountSection
+                idPrefix="sale"
+                amountInput={amountInput}
+                onAmountChange={(value) => {
+                  setAmountInput(value);
+                  setFormError(null);
+                }}
+                currency={currency}
+                onCurrencyChange={setCurrency}
+                exchangeRate={exchangeRate}
+                onExchangeRateChange={setExchangeRate}
+                penEquivalent={penEquivalent}
+                includesIgv={includesIgv}
+                onIncludesIgvChange={setIncludesIgv}
+                showBreakdown={showBreakdown}
+                onToggleBreakdown={() => setShowBreakdown((prev) => !prev)}
+                derivedPreview={derivedPreview}
+                igvRate={igvRate}
+                autoFocusAmount
+                labels={{
+                  totalInput: copy.totalInputLabel,
+                  subtotalInput: copy.subtotalInputLabel,
+                  currency: copy.currencyLabel,
+                  exchangeRate: copy.exchangeRateLabel,
+                  exchangeRatePlaceholder: copy.exchangeRatePlaceholder,
+                  penEquivalent: copy.penEquivalentLabel,
+                  includesIgv: copy.includesIgvLabel,
+                  showBreakdown: copy.showBreakdownButton,
+                  hideBreakdown: copy.hideBreakdownButton,
+                  breakdownSubtotal: copy.breakdownSubtotalLabel,
+                  breakdownIgv: copy.breakdownIgvLabel,
+                  breakdownTotal: copy.breakdownTotalLabel,
+                }}
+                testIds={{
+                  penEquivalent: 'pen-equivalent',
+                  breakdown: 'igv-breakdown',
+                  breakdownSubtotal: 'breakdown-subtotal',
+                  breakdownIgv: 'breakdown-igv',
+                  breakdownTotal: 'breakdown-total',
+                }}
+              />
             </CardContent>
           </Card>
 
@@ -823,16 +672,15 @@ export function NewSaleForm({ me }: { me: MeResponse }) {
                   <Label htmlFor="sale-manual-correlativo">{copy.numberLabel}</Label>
                   <Input
                     id="sale-manual-correlativo"
-                    type="number"
-                    min={1}
-                    max={99999999}
+                    type="text"
+                    inputMode="numeric"
                     value={manualCorrelativo}
                     onChange={(e) => {
-                      setManualCorrelativo(e.target.value);
+                      setManualCorrelativo(e.target.value.replace(/\D/g, ''));
                       setGapMessage(null);
                     }}
                     placeholder={copy.numberPlaceholder}
-                    className="font-mono tabular-nums"
+                    className="min-h-11 font-mono tabular-nums"
                   />
                 </div>
               ) : null}
@@ -877,16 +725,15 @@ export function NewSaleForm({ me }: { me: MeResponse }) {
                       <Label htmlFor="sale-external-number">{copy.numberLabel}</Label>
                       <Input
                         id="sale-external-number"
-                        type="number"
-                        min={1}
-                        max={99999999}
+                        type="text"
+                        inputMode="numeric"
                         value={externalCorrelativo}
                         onChange={(e) => {
-                          setExternalCorrelativo(e.target.value);
+                          setExternalCorrelativo(e.target.value.replace(/\D/g, ''));
                           setGapMessage(null);
                         }}
                         placeholder={copy.numberPlaceholder}
-                        className="font-mono tabular-nums"
+                        className="min-h-11 font-mono tabular-nums"
                       />
                     </div>
 
@@ -1023,7 +870,7 @@ export function NewSaleForm({ me }: { me: MeResponse }) {
                 creditNeedsIdentifiedCustomerError ||
                 (origin === 'this_system' && !selectedSeriesObj)
               }
-              className="text-base"
+              className="min-h-11 text-base"
             >
               {createMutation.isPending ? copy.submittingButton : copy.submitButton}
             </Button>

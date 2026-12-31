@@ -18,17 +18,11 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { type AccountWithBalance, createLedgerEntryItem } from '../../lib/api';
+import { formatMoney } from '../../lib/format';
+import { createIdempotencyKey } from '../../lib/idempotency';
 
 function formatMoneyDisplay(currency: 'PEN' | 'USD', amount: string): string {
-  const symbol = currency === 'USD' ? 'US$' : 'S/';
-  return `${symbol} ${amount}`;
-}
-
-function createIdempotencyKey(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `mov-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  return formatMoney(amount, currency);
 }
 
 interface NewMovementDialogProps {

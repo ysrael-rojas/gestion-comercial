@@ -45,6 +45,7 @@ import {
   type LedgerEntry,
   type MeResponse,
 } from '../../lib/api';
+import { formatLimaTime, formatMoney } from '../../lib/format';
 import { useUrlTableState } from '../../lib/use-url-table-state';
 
 const LEDGER_SORT_KEYS = ['occurredAt', 'businessDate', 'amount', 'direction'] as const;
@@ -76,14 +77,7 @@ function resolveEntrySourceLabel(entry: LedgerEntry): string {
 }
 
 function formatLimaTimeHHMM(isoTimestamp: string): string {
-  const date = new Date(isoTimestamp);
-  if (Number.isNaN(date.getTime())) return '--:--';
-  return new Intl.DateTimeFormat('es-PE', {
-    timeZone: 'America/Lima',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(date);
+  return formatLimaTime(isoTimestamp) || '--:--';
 }
 
 function formatLimaDateTime(isoTimestamp: string): { date: string; time: string } {
@@ -95,18 +89,11 @@ function formatLimaDateTime(isoTimestamp: string): { date: string; time: string 
     timeZone: 'America/Lima',
     dateStyle: 'short',
   }).format(d);
-  const time = new Intl.DateTimeFormat('es-PE', {
-    timeZone: 'America/Lima',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(d);
-  return { date, time };
+  return { date, time: formatLimaTime(isoTimestamp) };
 }
 
 function formatMoneyDisplay(currency: 'PEN' | 'USD', amount: string): string {
-  const symbol = currency === 'USD' ? 'US$' : 'S/';
-  return `${symbol} ${amount}`;
+  return formatMoney(amount, currency);
 }
 
 function MovementsContent({ me }: { me: MeResponse }) {

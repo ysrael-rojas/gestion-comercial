@@ -53,26 +53,12 @@ import {
   reversePaymentItem,
   voidPurchaseItem,
 } from '../../lib/api';
+import { formatIgvPercentageLabel, formatMoney } from '../../lib/format';
+import { createIdempotencyKey } from '../../lib/idempotency';
+import { queryKeys } from '../../lib/query-keys';
+import { VoidDocumentDialog } from '../documents/void-document-dialog';
 import { PaymentReceiptDialog } from '../payments/payment-receipt-dialog';
 import { RecordPaymentDialog } from '../payments/record-payment-dialog';
-
-function formatMoneyDisplay(amount: string, currency: 'PEN' | 'USD'): string {
-  const prefix = currency === 'USD' ? 'US$' : 'S/';
-  const parsed = Number.parseFloat(amount);
-  if (!Number.isFinite(parsed)) {
-    return `${prefix} ${amount}`;
-  }
-  return `${prefix} ${parsed.toLocaleString('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
-
-function formatIgvPct(rate: string): string {
-  const num = Number.parseFloat(rate);
-  if (!Number.isFinite(num)) return rate;
-  return `${(num * 100).toFixed(2).replace(/\.00$/, '')}%`;
-}
 
 function statusBadgeVariant(status: Purchase['status']): 'success' | 'destructive' | 'neutral' {
   if (status === 'confirmed') return 'success';
@@ -97,13 +83,6 @@ function paymentStatusVariant(
   }
 }
 
-function createIdempotencyKey(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `pay-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
 export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me: MeResponse }) {
   const copy = UI_COPY.purchases;
   const receiptCopy = UI_COPY.paymentReceipt;
@@ -123,7 +102,9 @@ export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me:
 
   const [reversingPayment, setReversingPayment] = useState<Payment | null>(null);
   const [reverseReason, setReverseReason] = useState('');
-  const [reverseIdempotencyKey, setReverseIdempotencyKey] = useState(() => createIdempotencyKey());
+  const [reverseIdempotencyKey, setReverseIdempotencyKey] = useState(() =>
+    createIdempotencyKey('rev'),
+  );
 
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -157,7 +138,7 @@ export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me:
       const reversedReceiptId = reversingPayment?.receiptId ?? null;
       setReversingPayment(null);
       setReverseReason('');
-      setReverseIdempotencyKey(createIdempotencyKey());
+      setReverseIdempotencyKey(createIdempotencyKey('rev'));
       setActionError(null);
       setActionMessage(copy.reverseSuccess);
       if (reversedReceiptId && activeReceipt?.id === reversedReceiptId) {
@@ -189,12 +170,12 @@ export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me:
     onSuccess: async (res) => {
       queryClient.setQueryData(['purchases', 'detail', purchaseId], res.purchase);
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['purchases'] }),
-        queryClient.invalidateQueries({ queryKey: ['obligations'] }),
-        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
-        queryClient.invalidateQueries({ queryKey: ['accounts'] }),
-        queryClient.invalidateQueries({ queryKey: ['ledger'] }),
-        queryClient.invalidateQueries({ queryKey: ['cash-sessions'] }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.purchases }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.obligations }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.dashboard }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.accounts }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.ledger }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.cashSessions }),
       ]);
       setVoidDialogOpen(false);
       setVoidReason('');
@@ -335,11 +316,11 @@ export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me:
                 data-testid="purchase-detail-total"
                 className="mt-1 font-mono text-xl font-bold text-foreground tabular-nums"
               >
-                {formatMoneyDisplay(purchase.total, purchase.currency)}
+                {formatMoney(purchase.total, purchase.currency)}
               </dd>
               {purchase.currency === 'USD' ? (
                 <dd className="mt-0.5 font-mono text-xs text-muted-foreground tabular-nums">
-                  {copy.penEquivalentPrefix}: {formatMoneyDisplay(purchase.totalPen, 'PEN')} (TC{' '}
+                  {copy.penEquivalentPrefix}: {formatMoney(purchase.totalPen, 'PEN')} (TC{' '}
                   {purchase.exchangeRate})
                 </dd>
               ) : null}
@@ -371,21 +352,21 @@ export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me:
                     {copy.subtotalLabel}
                   </dt>
                   <dd className="mt-1 font-mono font-bold text-foreground tabular-nums">
-                    {formatMoneyDisplay(purchase.subtotal, purchase.currency)}
+                    {formatMoney(purchase.subtotal, purchase.currency)}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-xs font-semibold text-muted-foreground">
-                    {copy.igvLabel} ({formatIgvPct(purchase.igvRate)})
+                    {copy.igvLabel} ({formatIgvPercentageLabel(purchase.igvRate)})
                   </dt>
                   <dd className="mt-1 font-mono font-bold text-foreground tabular-nums">
-                    {formatMoneyDisplay(purchase.igvAmount, purchase.currency)}
+                    {formatMoney(purchase.igvAmount, purchase.currency)}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-xs font-semibold text-muted-foreground">{copy.totalLabel}</dt>
                   <dd className="mt-1 font-mono font-bold text-foreground tabular-nums">
-                    {formatMoneyDisplay(purchase.total, purchase.currency)}
+                    {formatMoney(purchase.total, purchase.currency)}
                   </dd>
                 </div>
               </dl>
@@ -414,6 +395,7 @@ export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me:
               <Button
                 type="button"
                 variant="destructive"
+                className="min-h-11"
                 data-testid="void-purchase-button"
                 onClick={() => setVoidDialogOpen(true)}
               >
@@ -449,17 +431,15 @@ export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me:
                 </div>
                 <div className="flex flex-wrap items-center gap-4 font-mono text-xs tabular-nums">
                   <span>
-                    Esperado:{' '}
-                    <strong>{formatMoneyDisplay(ob.expectedAmount, purchase.currency)}</strong>
+                    Esperado: <strong>{formatMoney(ob.expectedAmount, purchase.currency)}</strong>
                   </span>
                   <span>
-                    Pagado:{' '}
-                    <strong>{formatMoneyDisplay(ob.settledAmount, purchase.currency)}</strong>
+                    Pagado: <strong>{formatMoney(ob.settledAmount, purchase.currency)}</strong>
                   </span>
                   <span>
                     Pendiente:{' '}
                     <strong className="text-foreground">
-                      {formatMoneyDisplay(ob.remainingAmount, purchase.currency)}
+                      {formatMoney(ob.remainingAmount, purchase.currency)}
                     </strong>
                   </span>
                 </div>
@@ -476,14 +456,14 @@ export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me:
             <span>
               {copy.paidTotalLabel}:{' '}
               <strong className="font-mono text-foreground tabular-nums">
-                {formatMoneyDisplay(purchase.paidAmount, purchase.currency)}
+                {formatMoney(purchase.paidAmount, purchase.currency)}
               </strong>
             </span>
             {purchase.status === 'confirmed' ? (
               <span>
                 {copy.pendingBalanceLabel}:{' '}
                 <strong className="font-mono text-foreground tabular-nums">
-                  {formatMoneyDisplay(purchase.remainingAmount, purchase.currency)}
+                  {formatMoney(purchase.remainingAmount, purchase.currency)}
                 </strong>
               </span>
             ) : null}
@@ -525,7 +505,7 @@ export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me:
 
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-base font-bold text-foreground tabular-nums">
-                      {formatMoneyDisplay(payment.amount, payment.currency)}
+                      {formatMoney(payment.amount, payment.currency)}
                     </span>
 
                     {payment.receiptId ? (
@@ -557,7 +537,7 @@ export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me:
                         onClick={() => {
                           setReversingPayment(payment);
                           setReverseReason('');
-                          setReverseIdempotencyKey(createIdempotencyKey());
+                          setReverseIdempotencyKey(createIdempotencyKey('rev'));
                         }}
                       >
                         <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -681,44 +661,22 @@ export function PurchaseDetailView({ purchaseId, me }: { purchaseId: string; me:
       </Dialog>
 
       {/* Void purchase dialog */}
-      <Dialog open={voidDialogOpen} onOpenChange={setVoidDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{copy.voidDialogTitle}</DialogTitle>
-            <DialogDescription>{copy.voidDialogDescription}</DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="void-purchase-reason">{copy.voidReasonLabel}</Label>
-            <Input
-              id="void-purchase-reason"
-              value={voidReason}
-              onChange={(e) => setVoidReason(e.target.value)}
-              placeholder={copy.voidReasonPlaceholder}
-            />
-          </div>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setVoidDialogOpen(false)}
-              disabled={voidMutation.isPending}
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              data-testid="confirm-void-purchase-button"
-              onClick={() => voidMutation.mutate()}
-              disabled={voidMutation.isPending}
-            >
-              {voidMutation.isPending ? copy.voidingButton : copy.voidConfirmButton}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <VoidDocumentDialog
+        open={voidDialogOpen}
+        onOpenChange={setVoidDialogOpen}
+        title={copy.voidDialogTitle}
+        description={copy.voidDialogDescription}
+        reasonInputId="void-purchase-reason"
+        reasonLabel={copy.voidReasonLabel}
+        reasonPlaceholder={copy.voidReasonPlaceholder}
+        reason={voidReason}
+        onReasonChange={setVoidReason}
+        confirmLabel={copy.voidConfirmButton}
+        pendingLabel={copy.voidingButton}
+        isPending={voidMutation.isPending}
+        onConfirm={() => voidMutation.mutate()}
+        confirmTestId="confirm-void-purchase-button"
+      />
     </div>
   );
 }

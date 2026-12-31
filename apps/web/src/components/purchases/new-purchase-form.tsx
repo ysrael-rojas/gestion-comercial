@@ -24,7 +24,7 @@ import {
   Select,
 } from '@gestion-comercial/ui-web';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react';
+import { AlertTriangle, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
@@ -37,24 +37,12 @@ import {
   fetchSupplierPurchaseSeries,
   type MeResponse,
 } from '../../lib/api';
+import { createIdempotencyKey } from '../../lib/idempotency';
+import { queryKeys } from '../../lib/query-keys';
 import { CounterpartySelector } from '../counterparties/counterparty-selector';
+import { validateCreditSchedule } from '../documents/validate-credit-schedule';
+import { VoucherAmountSection } from '../documents/voucher-amount-section';
 import { CreditScheduleEditor } from '../payments/credit-schedule-editor';
-
-function formatIgvPercentageLabel(rate: string): string {
-  const numeric = Number.parseFloat(rate);
-  if (!Number.isFinite(numeric)) return '18%';
-  return `${(numeric * 100).toFixed(2).replace(/\.00$/, '')}%`;
-}
-
-function formatMoney(amount: string, currency: 'PEN' | 'USD'): string {
-  const prefix = currency === 'USD' ? 'US$' : 'S/';
-  const num = Number.parseFloat(amount);
-  if (!Number.isFinite(num)) return `${prefix} ${amount}`;
-  return `${prefix} ${num.toLocaleString('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
 
 export function NewPurchaseForm({ me }: { me: MeResponse }) {
   const router = useRouter();
@@ -86,18 +74,13 @@ export function NewPurchaseForm({ me }: { me: MeResponse }) {
   const [creditDueDate, setCreditDueDate] = useState('');
   const [installmentCount, setInstallmentCount] = useState(1);
   const [installmentRows, setInstallmentRows] = useState<InstallmentScheduleItem[]>([]);
-  const [idempotencyKey, setIdempotencyKey] = useState(() =>
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? `purchase-${crypto.randomUUID()}`
-      : `purchase-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-  );
+  const [idempotencyKey, setIdempotencyKey] = useState(() => createIdempotencyKey('purchase'));
 
   const [formError, setFormError] = useState<string | null>(null);
   const [networkError, setNetworkError] = useState<string | null>(null);
 
   const ctx = contextQuery.data;
   const igvRate = ctx?.activeIgvRate ?? DEFAULT_IGV_RATE;
-  const igvPctLabel = formatIgvPercentageLabel(igvRate);
 
   useEffect(() => {
     if (ctx && !issueDate) {
@@ -202,18 +185,14 @@ export function NewPurchaseForm({ me }: { me: MeResponse }) {
     mutationFn: (body: Parameters<typeof createPurchaseItem>[0]) =>
       createPurchaseItem(body, idempotencyKey),
     onSuccess: async (result) => {
-      setIdempotencyKey(
-        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-          ? `purchase-${crypto.randomUUID()}`
-          : `purchase-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      );
+      setIdempotencyKey(createIdempotencyKey('purchase'));
       setFormError(null);
       setNetworkError(null);
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['purchases'] }),
-        queryClient.invalidateQueries({ queryKey: ['suppliers'] }),
-        queryClient.invalidateQueries({ queryKey: ['obligations'] }),
-        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.purchases }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.suppliers }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.obligations }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.dashboard }),
       ]);
       const gapMsg = result.warnings.find((w) => w.code === 'gap')?.message;
       const query = gapMsg ? `?created=1&gap=${encodeURIComponent(gapMsg)}` : '?created=1';
@@ -274,67 +253,19 @@ export function NewPurchaseForm({ me }: { me: MeResponse }) {
 
     const effectiveIssueDate = issueDate || ctx?.today || new Date().toISOString().slice(0, 10);
 
-    let creditPayload:
-      | {
-          paymentCondition: 'credit';
-          creditDueDate: string;
-          installmentCount: number;
-          installments: Array<{ dueDate: string; amount: string }>;
-        }
-      | { paymentCondition: 'cash' };
-
-    if (paymentCondition === 'credit') {
-      if (!creditDueDate) {
-        setFormError('Ingresa la fecha límite de pago para compras al crédito.');
-        return;
-      }
-      if (creditDueDate < effectiveIssueDate) {
-        setFormError('La fecha límite de pago no puede ser anterior a la fecha de emisión.');
-        return;
-      }
-      let sum = Money.zero();
-      const normalizedRows: Array<{ dueDate: string; amount: string }> = [];
-      for (let i = 0; i < installmentRows.length; i += 1) {
-        const row = installmentRows[i];
-        if (!row) continue;
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(row.dueDate)) {
-          setFormError(`La cuota #${i + 1} no tiene una fecha válida.`);
-          return;
-        }
-        if (row.dueDate < effectiveIssueDate || row.dueDate > creditDueDate) {
-          setFormError(
-            `La cuota #${i + 1} debe vencer entre ${effectiveIssueDate} y ${creditDueDate}.`,
-          );
-          return;
-        }
-        try {
-          const m = Money.fromString(row.amount.trim());
-          if (!m.isPositive()) {
-            setFormError(`El monto de la cuota #${i + 1} debe ser mayor a cero.`);
-            return;
-          }
-          sum = sum.add(m);
-          normalizedRows.push({ dueDate: row.dueDate, amount: m.toFixed() });
-        } catch {
-          setFormError(`El monto de la cuota #${i + 1} no es válido.`);
-          return;
-        }
-      }
-      if (normalizedRows.length === 0 || !sum.equals(Money.fromString(derivedPreview.total))) {
-        setFormError(
-          `La suma de las cuotas debe coincidir exactamente con el total (${derivedPreview.total}).`,
-        );
-        return;
-      }
-      creditPayload = {
-        paymentCondition: 'credit',
-        creditDueDate,
-        installmentCount: normalizedRows.length,
-        installments: normalizedRows,
-      };
-    } else {
-      creditPayload = { paymentCondition: 'cash' };
+    const creditResult = validateCreditSchedule({
+      condition: paymentCondition,
+      creditDueDate,
+      effectiveIssueDate,
+      installmentRows,
+      expectedTotal: derivedPreview.total,
+      entityLabel: 'compras',
+    });
+    if (!creditResult.ok) {
+      setFormError(creditResult.error);
+      return;
     }
+    const creditPayload = creditResult.payload;
 
     createMutation.mutate({
       supplierId: selectedSupplier.id,
@@ -539,137 +470,46 @@ export function NewPurchaseForm({ me }: { me: MeResponse }) {
             <CardTitle>Importe e IGV</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="purchase-amount">
-                  {includesIgv ? copy.totalLabel : copy.subtotalLabel}
-                </Label>
-                <div className="relative">
-                  <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 font-mono text-base font-bold text-muted-foreground">
-                    {currency === 'USD' ? 'US$' : 'S/'}
-                  </span>
-                  <Input
-                    id="purchase-amount"
-                    data-testid="purchase-total-input"
-                    type="text"
-                    inputMode="decimal"
-                    value={amountInput}
-                    onChange={(e) => {
-                      setAmountInput(e.target.value);
-                      setFormError(null);
-                    }}
-                    placeholder="0.00"
-                    className="pl-12 font-mono text-xl font-bold tabular-nums"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="purchase-currency">{copy.currencyLabel}</Label>
-                <Select
-                  id="purchase-currency"
-                  value={currency}
-                  onChange={(e) => setCurrency(e.target.value as 'PEN' | 'USD')}
-                >
-                  <option value="PEN">Soles (PEN)</option>
-                  <option value="USD">Dólares (USD)</option>
-                </Select>
-              </div>
-            </div>
-
-            {currency === 'USD' ? (
-              <div className="grid gap-4 rounded-lg border border-blue-200 bg-blue-50/50 p-3.5 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="purchase-exchange-rate">{copy.exchangeRateLabel}</Label>
-                  <Input
-                    id="purchase-exchange-rate"
-                    type="text"
-                    inputMode="decimal"
-                    value={exchangeRate}
-                    onChange={(e) => setExchangeRate(e.target.value)}
-                    placeholder={copy.exchangeRatePlaceholder}
-                    className="font-mono tabular-nums"
-                  />
-                </div>
-                <div className="flex flex-col justify-center">
-                  <span className="text-xs font-semibold text-muted-foreground uppercase">
-                    {copy.penEquivalentPrefix}
-                  </span>
-                  <span className="mt-1 font-mono text-lg font-bold text-foreground tabular-nums">
-                    {penEquivalent ? formatMoney(penEquivalent, 'PEN') : 'S/ —'}
-                  </span>
-                </div>
-              </div>
-            ) : null}
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <label
-                htmlFor="purchase-includes-igv"
-                className="inline-flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-semibold text-foreground"
-              >
-                <input
-                  id="purchase-includes-igv"
-                  type="checkbox"
-                  checked={includesIgv}
-                  onChange={(e) => setIncludesIgv(e.target.checked)}
-                  className="size-5 rounded border-input text-primary focus:ring-ring"
-                />
-                <span>{copy.includesIgvLabel}</span>
-              </label>
-
-              <button
-                type="button"
-                aria-expanded={showBreakdown}
-                onClick={() => setShowBreakdown((prev) => !prev)}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <span>{showBreakdown ? copy.hideBreakdownLabel : copy.showBreakdownLabel}</span>
-                {showBreakdown ? (
-                  <ChevronUp className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                )}
-              </button>
-            </div>
-
-            {showBreakdown ? (
-              <dl
-                data-testid="purchase-igv-breakdown"
-                className="grid grid-cols-3 gap-3 rounded-lg border border-border bg-muted/40 p-3.5 text-sm"
-              >
-                <div>
-                  <dt className="text-xs font-semibold text-muted-foreground">
-                    {copy.subtotalLabel}
-                  </dt>
-                  <dd
-                    data-testid="purchase-breakdown-subtotal"
-                    className="mt-1 font-mono font-bold text-foreground tabular-nums"
-                  >
-                    {derivedPreview ? derivedPreview.subtotal : '—'}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs font-semibold text-muted-foreground">
-                    {copy.igvLabel} ({igvPctLabel})
-                  </dt>
-                  <dd
-                    data-testid="purchase-breakdown-igv"
-                    className="mt-1 font-mono font-bold text-foreground tabular-nums"
-                  >
-                    {derivedPreview ? derivedPreview.igvAmount : '—'}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs font-semibold text-muted-foreground">{copy.totalLabel}</dt>
-                  <dd
-                    data-testid="purchase-breakdown-total"
-                    className="mt-1 font-mono font-bold text-foreground tabular-nums"
-                  >
-                    {derivedPreview ? derivedPreview.total : '—'}
-                  </dd>
-                </div>
-              </dl>
-            ) : null}
+            <VoucherAmountSection
+              idPrefix="purchase"
+              amountInput={amountInput}
+              onAmountChange={(value) => {
+                setAmountInput(value);
+                setFormError(null);
+              }}
+              currency={currency}
+              onCurrencyChange={setCurrency}
+              exchangeRate={exchangeRate}
+              onExchangeRateChange={setExchangeRate}
+              penEquivalent={penEquivalent}
+              includesIgv={includesIgv}
+              onIncludesIgvChange={setIncludesIgv}
+              showBreakdown={showBreakdown}
+              onToggleBreakdown={() => setShowBreakdown((prev) => !prev)}
+              derivedPreview={derivedPreview}
+              igvRate={igvRate}
+              labels={{
+                totalInput: copy.totalLabel,
+                subtotalInput: copy.subtotalLabel,
+                currency: copy.currencyLabel,
+                exchangeRate: copy.exchangeRateLabel,
+                exchangeRatePlaceholder: copy.exchangeRatePlaceholder,
+                penEquivalent: copy.penEquivalentPrefix,
+                includesIgv: copy.includesIgvLabel,
+                showBreakdown: copy.showBreakdownLabel,
+                hideBreakdown: copy.hideBreakdownLabel,
+                breakdownSubtotal: copy.subtotalLabel,
+                breakdownIgv: copy.igvLabel,
+                breakdownTotal: copy.totalLabel,
+              }}
+              testIds={{
+                amountInput: 'purchase-total-input',
+                breakdown: 'purchase-igv-breakdown',
+                breakdownSubtotal: 'purchase-breakdown-subtotal',
+                breakdownIgv: 'purchase-breakdown-igv',
+                breakdownTotal: 'purchase-breakdown-total',
+              }}
+            />
 
             <div className="rounded-lg border border-border/80 bg-muted/30 p-3.5">
               <label

@@ -4,6 +4,7 @@ import { UI_COPY } from '@gestion-comercial/copy';
 import type { ReportDatePreset, ReportExportFormat, ReportType } from '@gestion-comercial/domain';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { downloadReportJobFile, fetchReportJobStatus, startReportExportJob } from '../../lib/api';
+import { triggerBlobDownload } from '../../lib/download';
 
 export interface ExportState {
   phase: 'idle' | 'preparing' | 'ready' | 'error';
@@ -22,17 +23,6 @@ const INITIAL_STATE: ExportState = {
   fileName: null,
   message: null,
 };
-
-function triggerBrowserDownload(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = fileName;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 5_000);
-}
 
 export function useReportExport() {
   const [state, setState] = useState<ExportState>(INITIAL_STATE);
@@ -86,7 +76,7 @@ export function useReportExport() {
             const { blob, fileName } = await downloadReportJobFile(created.jobId, fallbackName);
             if (activeRunRef.current !== runId) return;
 
-            triggerBrowserDownload(blob, fileName);
+            triggerBlobDownload(blob, fileName);
             setState({
               phase: 'ready',
               reportType: input.reportType,
@@ -139,8 +129,16 @@ export function useReportExport() {
   const redownload = useCallback(async () => {
     if (!state.jobId || !state.format) return;
     const fallbackName = state.fileName ?? `reporte.${state.format}`;
-    const { blob, fileName } = await downloadReportJobFile(state.jobId, fallbackName);
-    triggerBrowserDownload(blob, fileName);
+    try {
+      const { blob, fileName } = await downloadReportJobFile(state.jobId, fallbackName);
+      triggerBlobDownload(blob, fileName);
+    } catch (err) {
+      setState((prev) => ({
+        ...prev,
+        phase: 'error',
+        message: err instanceof Error ? err.message : UI_COPY.reports.exportFailedMessage,
+      }));
+    }
   }, [state.fileName, state.format, state.jobId]);
 
   const reset = useCallback(() => {

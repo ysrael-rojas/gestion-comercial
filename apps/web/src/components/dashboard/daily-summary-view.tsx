@@ -39,31 +39,14 @@ import {
   fetchDashboardToday,
   type MeResponse,
 } from '../../lib/api';
+import { formatLimaTime, formatMoney as formatMoneyShared } from '../../lib/format';
 
 function formatMoney(currency: 'PEN' | 'USD', amount: string): string {
-  const symbol = currency === 'USD' ? 'US$' : 'S/';
-  const numeric = Number(amount);
-  if (!Number.isFinite(numeric)) {
-    return `${symbol} ${amount}`;
-  }
-  const formatted = new Intl.NumberFormat('es-PE', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(numeric);
-  return `${symbol} ${formatted}`;
+  return formatMoneyShared(amount, currency);
 }
 
 function formatLimaHHMM(isoTimestamp: string): string {
-  const date = new Date(isoTimestamp);
-  if (Number.isNaN(date.getTime())) {
-    return '--:--';
-  }
-  return new Intl.DateTimeFormat('es-PE', {
-    timeZone: 'America/Lima',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(date);
+  return formatLimaTime(isoTimestamp) || '--:--';
 }
 
 function formatLimaBusinessDate(isoDate: string): string {

@@ -55,21 +55,13 @@ import {
   type SaleDetail,
   voidSaleItem,
 } from '../../lib/api';
+import { formatIgvPercentageLabel, formatMoney } from '../../lib/format';
+import { createIdempotencyKey } from '../../lib/idempotency';
+import { queryKeys } from '../../lib/query-keys';
+import { VoidDocumentDialog } from '../documents/void-document-dialog';
 import { PaymentMethodIcon } from '../payments/payment-method-icon';
 import { PaymentReceiptDialog } from '../payments/payment-receipt-dialog';
 import { RecordPaymentDialog } from '../payments/record-payment-dialog';
-
-function formatMoneyDisplay(amount: string, currency: 'PEN' | 'USD'): string {
-  const prefix = currency === 'USD' ? 'US$' : 'S/';
-  const parsed = Number.parseFloat(amount);
-  if (!Number.isFinite(parsed)) {
-    return `${prefix} ${amount}`;
-  }
-  return `${prefix} ${parsed.toLocaleString('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
 
 function statusBadgeVariant(status: SaleDetail['status']): 'success' | 'destructive' | 'neutral' {
   if (status === 'confirmed') return 'success';
@@ -94,19 +86,6 @@ function paymentStatusVariant(
   }
 }
 
-function formatIgvPct(rate: string): string {
-  const num = Number.parseFloat(rate);
-  if (!Number.isFinite(num)) return rate;
-  return `${(num * 100).toFixed(2).replace(/\.00$/, '')}%`;
-}
-
-function createIdempotencyKey(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `pay-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
 export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse }) {
   const copy = UI_COPY.sales;
   const paymentsCopy = UI_COPY.salePayments;
@@ -120,7 +99,9 @@ export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse 
   const [voidReason, setVoidReason] = useState('');
   const [reversingPayment, setReversingPayment] = useState<Payment | null>(null);
   const [reverseReason, setReverseReason] = useState('');
-  const [reverseIdempotencyKey, setReverseIdempotencyKey] = useState(() => createIdempotencyKey());
+  const [reverseIdempotencyKey, setReverseIdempotencyKey] = useState(() =>
+    createIdempotencyKey('rev'),
+  );
   const [collectDialogOpen, setCollectDialogOpen] = useState(false);
   const [activeReceipt, setActiveReceipt] = useState<PaymentReceipt | null>(null);
   const [receiptDialogOpen, setReceiptDialogOpen] = useState(false);
@@ -159,9 +140,9 @@ export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse 
       queryClient.setQueryData<SaleDetail | undefined>(['sales', 'detail', saleId], (prev) =>
         prev ? { ...prev, ...updated } : { ...updated, obligations: [] },
       );
-      queryClient.invalidateQueries({ queryKey: ['sales'] });
-      queryClient.invalidateQueries({ queryKey: ['obligations'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.sales });
+      queryClient.invalidateQueries({ queryKey: queryKeys.obligations });
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
       setVoidDialogOpen(false);
       setVoidReason('');
       setActionError(null);
@@ -183,7 +164,7 @@ export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse 
       const reversedReceiptId = reversingPayment?.receiptId ?? null;
       setReversingPayment(null);
       setReverseReason('');
-      setReverseIdempotencyKey(createIdempotencyKey());
+      setReverseIdempotencyKey(createIdempotencyKey('rev'));
       setActionError(null);
       setActionMessage(paymentsCopy.reverseSuccess);
       if (reversedReceiptId && activeReceipt?.id === reversedReceiptId) {
@@ -358,11 +339,11 @@ export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse 
                 data-testid="sale-detail-total"
                 className="mt-1 font-mono text-xl font-bold text-foreground tabular-nums"
               >
-                {formatMoneyDisplay(sale.total, sale.currency)}
+                {formatMoney(sale.total, sale.currency)}
               </dd>
               {sale.currency === 'USD' ? (
                 <dd className="mt-0.5 font-mono text-xs text-muted-foreground tabular-nums">
-                  {copy.penEquivalentLabel}: {formatMoneyDisplay(sale.totalPen, 'PEN')} (TC{' '}
+                  {copy.penEquivalentLabel}: {formatMoney(sale.totalPen, 'PEN')} (TC{' '}
                   {sale.exchangeRate})
                 </dd>
               ) : null}
@@ -394,15 +375,15 @@ export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse 
                     {copy.breakdownSubtotalLabel}
                   </dt>
                   <dd className="mt-1 font-mono font-bold text-foreground tabular-nums">
-                    {formatMoneyDisplay(sale.subtotal, sale.currency)}
+                    {formatMoney(sale.subtotal, sale.currency)}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-xs font-semibold text-muted-foreground">
-                    {copy.breakdownIgvLabel} ({formatIgvPct(sale.igvRate)})
+                    {copy.breakdownIgvLabel} ({formatIgvPercentageLabel(sale.igvRate)})
                   </dt>
                   <dd className="mt-1 font-mono font-bold text-foreground tabular-nums">
-                    {formatMoneyDisplay(sale.igvAmount, sale.currency)}
+                    {formatMoney(sale.igvAmount, sale.currency)}
                   </dd>
                 </div>
                 <div>
@@ -410,7 +391,7 @@ export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse 
                     {copy.breakdownTotalLabel}
                   </dt>
                   <dd className="mt-1 font-mono font-bold text-foreground tabular-nums">
-                    {formatMoneyDisplay(sale.total, sale.currency)}
+                    {formatMoney(sale.total, sale.currency)}
                   </dd>
                 </div>
               </dl>
@@ -433,7 +414,12 @@ export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse 
             </div>
 
             {canVoid ? (
-              <Button type="button" variant="destructive" onClick={() => setVoidDialogOpen(true)}>
+              <Button
+                type="button"
+                variant="destructive"
+                className="min-h-11"
+                onClick={() => setVoidDialogOpen(true)}
+              >
                 <Ban className="h-4 w-4" aria-hidden="true" />
                 <span>{copy.voidButton}</span>
               </Button>
@@ -489,11 +475,11 @@ export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse 
 
                   <div className="text-right">
                     <p className="font-mono text-sm font-bold text-foreground tabular-nums">
-                      {formatMoneyDisplay(ob.expectedAmount, sale.currency)}
+                      {formatMoney(ob.expectedAmount, sale.currency)}
                     </p>
                     {ob.status !== 'settled' ? (
                       <p className="font-mono text-xs text-muted-foreground tabular-nums">
-                        Falta {formatMoneyDisplay(ob.remainingAmount, sale.currency)}
+                        Falta {formatMoney(ob.remainingAmount, sale.currency)}
                       </p>
                     ) : null}
                   </div>
@@ -511,14 +497,14 @@ export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse 
             <span>
               {paymentsCopy.settledTotalLabel}:{' '}
               <strong className="font-mono tabular-nums text-foreground">
-                {formatMoneyDisplay(settledTotal.toFixed(), sale.currency)}
+                {formatMoney(settledTotal.toFixed(), sale.currency)}
               </strong>
             </span>
             {sale.status === 'confirmed' ? (
               <span>
                 {paymentsCopy.pendingBalanceLabel}:{' '}
                 <strong className="font-mono tabular-nums text-foreground">
-                  {formatMoneyDisplay(remainingMoney.toFixed(), sale.currency)}
+                  {formatMoney(remainingMoney.toFixed(), sale.currency)}
                 </strong>
               </span>
             ) : null}
@@ -569,7 +555,7 @@ export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse 
 
                   <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
                     <span className="font-mono text-base font-bold text-foreground tabular-nums">
-                      {formatMoneyDisplay(payment.amount, payment.currency)}
+                      {formatMoney(payment.amount, payment.currency)}
                     </span>
 
                     {payment.receiptId ? (
@@ -597,7 +583,7 @@ export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse 
                         onClick={() => {
                           setActionError(null);
                           setReverseReason('');
-                          setReverseIdempotencyKey(createIdempotencyKey());
+                          setReverseIdempotencyKey(createIdempotencyKey('rev'));
                           setReversingPayment(payment);
                         }}
                       >
@@ -716,43 +702,21 @@ export function SaleDetailView({ saleId, me }: { saleId: string; me: MeResponse 
         onOpenChange={setReceiptDialogOpen}
       />
 
-      <Dialog open={voidDialogOpen} onOpenChange={setVoidDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{copy.voidDialogTitle}</DialogTitle>
-            <DialogDescription>{copy.voidDialogDescription}</DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-2 py-2">
-            <Label htmlFor="void-sale-reason">{copy.voidReasonLabel}</Label>
-            <Input
-              id="void-sale-reason"
-              value={voidReason}
-              onChange={(e) => setVoidReason(e.target.value)}
-              placeholder={copy.voidReasonPlaceholder}
-            />
-          </div>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setVoidDialogOpen(false)}
-              disabled={voidMutation.isPending}
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={() => voidMutation.mutate()}
-              disabled={voidMutation.isPending}
-            >
-              {voidMutation.isPending ? copy.voidingButton : copy.confirmVoidButton}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <VoidDocumentDialog
+        open={voidDialogOpen}
+        onOpenChange={setVoidDialogOpen}
+        title={copy.voidDialogTitle}
+        description={copy.voidDialogDescription}
+        reasonInputId="void-sale-reason"
+        reasonLabel={copy.voidReasonLabel}
+        reasonPlaceholder={copy.voidReasonPlaceholder}
+        reason={voidReason}
+        onReasonChange={setVoidReason}
+        confirmLabel={copy.confirmVoidButton}
+        pendingLabel={copy.voidingButton}
+        isPending={voidMutation.isPending}
+        onConfirm={() => voidMutation.mutate()}
+      />
     </div>
   );
 }
