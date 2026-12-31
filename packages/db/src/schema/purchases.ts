@@ -101,6 +101,15 @@ export const purchases = pgTable(
       .where(sql`${table.idempotencyKey} IS NOT NULL`),
     index('purchases_org_issue_date_idx').on(table.organizationId, table.issueDate.desc()),
     index('purchases_org_supplier_idx').on(table.organizationId, table.supplierId),
+    index('purchases_org_status_issue_date_idx').on(
+      table.organizationId,
+      table.status,
+      table.issueDate.desc(),
+    ),
+    check(
+      'purchases_discount_rates_check',
+      sql`${table.discountAmount} <= ${table.subtotal} AND ${table.igvRate} >= 0 AND ${table.igvRate} < 1 AND (${table.detraccionRate} IS NULL OR (${table.detraccionRate} >= 0 AND ${table.detraccionRate} < 1)) AND ${table.detraccionAmount} <= ${table.total}`,
+    ),
     check(
       'purchases_total_consistent',
       sql`${table.subtotal} - ${table.discountAmount} + ${table.igvAmount} + ${table.otherTaxesAmount} = ${table.total}`,

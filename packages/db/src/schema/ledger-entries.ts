@@ -53,6 +53,16 @@ export const ledgerEntries = pgTable(
       table.businessDate,
     ),
     index('ledger_entries_org_date_idx').on(table.organizationId, table.businessDate),
+    index('ledger_entries_org_occurred_at_idx').on(table.organizationId, table.occurredAt.desc()),
+    index('ledger_entries_org_source_payment_idx')
+      .on(table.organizationId, table.sourcePaymentId)
+      .where(sql`${table.sourcePaymentId} IS NOT NULL`),
+    index('ledger_entries_org_source_cash_session_idx')
+      .on(table.organizationId, table.sourceCashSessionId)
+      .where(sql`${table.sourceCashSessionId} IS NOT NULL`),
+    index('ledger_entries_org_source_adjustment_idx')
+      .on(table.organizationId, table.sourceAdjustmentId)
+      .where(sql`${table.sourceAdjustmentId} IS NOT NULL`),
     check('ledger_entries_amount_positive_check', sql`${table.amount} > 0`),
     check('ledger_entries_currency_check', sql`${table.currency} IN ('PEN', 'USD')`),
     check(

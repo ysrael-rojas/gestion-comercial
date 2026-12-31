@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import type {
   CheckPurchaseNumberQuery,
   CheckPurchaseNumberResponse,
@@ -6,10 +5,7 @@ import type {
   CreatePurchaseResponse,
   ListPurchasesQuery,
   ListPurchasesResponse,
-  Payment,
   PaymentObligation,
-  PaymentReceiptAllocationSnapshot,
-  PaymentReceiptPartSnapshot,
   PayPurchaseBody,
   PayPurchaseResponse,
   Purchase,
@@ -26,19 +22,14 @@ import {
   accounts,
   type CounterpartyRow,
   counterparties,
-  type LedgerEntryRow,
   ledgerEntries,
-  legalThresholds,
   type OrganizationTx,
-  type PaymentAllocationRow,
-  type PaymentObligationRow,
   type PurchaseRow,
   paymentAllocations,
   paymentMethodConfigs,
   paymentObligations,
   payments,
   purchases,
-  taxRates,
   user,
   withOrganization,
 } from '@gestion-comercial/db';
@@ -46,54 +37,56 @@ import {
   assertInstallmentsSumEqualsTotal,
   buildInstallmentScheduleByDueDate,
   businessDate,
-  type CounterpartyDocumentType,
-  calculateCashChange,
   convertToPen,
-  DEFAULT_IGV_RATE,
   deriveSaleAmounts,
-  evaluateBankingLaw,
   formatVoucherId,
-  getCompatibleAccountKinds,
   getEffectivePaymentMethodLabel,
-  type LegalThresholdRuleInput,
   Money,
   normalizeSeriesCode,
-  type PaymentMethod,
   parseExchangeRate,
   type VoucherType,
 } from '@gestion-comercial/domain';
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, desc, eq, gte, ilike, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  gte,
+  ilike,
+  inArray,
+  lt,
+  lte,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm';
 import type { TenantContext } from '../auth/tenant-context.js';
-import { isPgUniqueViolation } from '../config/config.mappers.js';
+import { ADVISORY_LOCK_DOMAIN, acquireDomainLock } from '../common/advisory-locks.js';
+import { decodeTypedCursor, encodeTypedCursor, isAfterCursor } from '../common/cursor.js';
 import {
-  PaymentMethodsConfigService,
-  pickCompatibleAccount,
-} from '../config/payment-methods.service.js';
+  assertInstallmentDatesWithinRange,
+  resolveIgvRateForDate,
+  sumSettledAllocationsByObligationIds,
+} from '../common/financial-helpers.js';
+import { normalizeOptionalIdempotencyKey, requireIdempotencyKey } from '../common/idempotency.js';
+import { isPgUniqueViolation } from '../common/pg-errors.js';
+import { PaymentMethodsConfigService } from '../config/payment-methods.service.js';
 import { DatabaseService } from '../db/database.service.js';
-import { mapLedgerEntryRow } from '../ledger/ledger.service.js';
 import { PaymentReceiptsService } from '../payment-receipts/payment-receipts.service.js';
+import { mapObligationRow, mapPaymentRow } from '../payments/payments.service.js';
 import {
-  mapAllocationRow,
-  mapObligationRow,
-  mapPaymentRow,
-  requireIdempotencyKey,
-} from '../payments/payments.service.js';
-
-const DOC_SHORT_LABELS: Record<CounterpartyDocumentType, string> = {
-  '1': 'DNI',
-  '6': 'RUC',
-  '4': 'CE',
-  '7': 'Pasaporte',
-  '0': 'Sin doc.',
-};
+  assertPayPurchaseReplayMatches,
+  findPurchasePayReplayByIdempotencyKey,
+  recordPurchasePaymentInTx,
+} from './purchases-payment.handler.js';
 
 const PURCHASE_VOUCHER_ARTICLE: Record<VoucherType, string> = {
   '01': 'la factura',
@@ -102,12 +95,6 @@ const PURCHASE_VOUCHER_ARTICLE: Record<VoucherType, string> = {
   '08': 'la nota de débito',
   '12': 'el ticket',
 };
-
-function formatDisplayDate(isoDate: string): string {
-  const parts = isoDate.split('-');
-  if (parts.length !== 3) return isoDate;
-  return `${parts[2]}/${parts[1]}/${parts[0]}`;
-}
 
 @Injectable()
 export class PurchasesService {
@@ -123,7 +110,7 @@ export class PurchasesService {
     const today = businessDate();
 
     return withOrganization(this.database.db, tenant.organizationId, async (tx) => {
-      const activeIgvRate = await this.resolveIgvRateForDate(tx, today, true);
+      const activeIgvRate = await resolveIgvRateForDate(tx, tenant.organizationId, today, true);
       return {
         today,
         activeIgvRate,
@@ -274,44 +261,112 @@ export class PurchasesService {
       }
 
       const isPageMode = query.page !== undefined;
+      const activeSortBy = query.sortBy ?? 'issueDate';
+      const activeSortDir = query.sortDir === 'asc' ? 'asc' : 'desc';
       const conditions = [...baseConditions];
+      const decodedCursor =
+        !isPageMode && query.cursor
+          ? decodeTypedCursor(query.cursor, activeSortBy, activeSortDir, {
+              sortBy: 'issueDate',
+              sortDir: 'desc',
+            })
+          : null;
 
-      if (!isPageMode && query.cursor) {
-        const pipeIdx = query.cursor.lastIndexOf('|');
-        if (pipeIdx > 0) {
-          const cursorDate = query.cursor.slice(0, pipeIdx);
-          const cursorId = query.cursor.slice(pipeIdx + 1);
-          if (/^\d{4}-\d{2}-\d{2}$/.test(cursorDate) && cursorId) {
-            const cursorClause = or(
-              lt(purchases.issueDate, cursorDate),
-              and(eq(purchases.issueDate, cursorDate), lt(purchases.id, cursorId)),
-            );
-            if (cursorClause) {
-              conditions.push(cursorClause);
+      const lowerSupplierExpr = sql<string>`lower(${counterparties.legalName})`;
+      const cmp = activeSortDir === 'asc' ? gt : lt;
+
+      if (decodedCursor && !query.paymentStatus) {
+        let cursorClause: SQL | undefined;
+        switch (activeSortBy) {
+          case 'voucherNumber': {
+            const colonIdx = decodedCursor.value.lastIndexOf(':');
+            const cursorSeries = colonIdx > 0 ? decodedCursor.value.slice(0, colonIdx) : '';
+            const cursorCorrelativo =
+              colonIdx > 0 ? Number.parseInt(decodedCursor.value.slice(colonIdx + 1), 10) : NaN;
+            if (cursorSeries && Number.isInteger(cursorCorrelativo)) {
+              cursorClause = or(
+                cmp(purchases.series, cursorSeries),
+                and(
+                  eq(purchases.series, cursorSeries),
+                  cmp(purchases.correlativo, cursorCorrelativo),
+                ),
+                and(
+                  eq(purchases.series, cursorSeries),
+                  eq(purchases.correlativo, cursorCorrelativo),
+                  cmp(purchases.id, decodedCursor.id),
+                ),
+              );
             }
+            break;
           }
+          case 'supplier':
+            cursorClause = or(
+              cmp(lowerSupplierExpr, decodedCursor.value),
+              and(eq(lowerSupplierExpr, decodedCursor.value), cmp(purchases.id, decodedCursor.id)),
+            );
+            break;
+          case 'total':
+            cursorClause = or(
+              cmp(purchases.total, decodedCursor.value),
+              and(eq(purchases.total, decodedCursor.value), cmp(purchases.id, decodedCursor.id)),
+            );
+            break;
+          case 'status':
+            cursorClause = or(
+              cmp(purchases.status, decodedCursor.value as 'draft' | 'confirmed' | 'voided'),
+              and(
+                eq(purchases.status, decodedCursor.value as 'draft' | 'confirmed' | 'voided'),
+                cmp(purchases.id, decodedCursor.id),
+              ),
+            );
+            break;
+          default:
+            if (/^\d{4}-\d{2}-\d{2}$/.test(decodedCursor.value)) {
+              cursorClause = or(
+                cmp(purchases.issueDate, decodedCursor.value),
+                and(
+                  eq(purchases.issueDate, decodedCursor.value),
+                  cmp(purchases.id, decodedCursor.id),
+                ),
+              );
+            }
+            break;
+        }
+        if (cursorClause) {
+          conditions.push(cursorClause);
         }
       }
 
-      const dirFn = query.sortDir === 'asc' ? asc : desc;
+      const dirFn = activeSortDir === 'asc' ? asc : desc;
       const orderByClauses = (() => {
-        switch (query.sortBy) {
+        switch (activeSortBy) {
           case 'voucherNumber':
-            return [dirFn(purchases.series), dirFn(purchases.correlativo), desc(purchases.id)];
+            return [dirFn(purchases.series), dirFn(purchases.correlativo), dirFn(purchases.id)];
           case 'supplier':
-            return [
-              dirFn(sql`lower(${counterparties.legalName})`),
-              desc(purchases.issueDate),
-              desc(purchases.id),
-            ];
+            return [dirFn(lowerSupplierExpr), dirFn(purchases.id)];
           case 'total':
-            return [dirFn(purchases.total), desc(purchases.issueDate), desc(purchases.id)];
+            return [dirFn(purchases.total), dirFn(purchases.id)];
           case 'status':
-            return [dirFn(purchases.status), desc(purchases.issueDate), desc(purchases.id)];
+            return [dirFn(purchases.status), dirFn(purchases.id)];
           default:
             return [dirFn(purchases.issueDate), dirFn(purchases.id)];
         }
       })();
+
+      const getPurchaseCursorValue = (item: Purchase): string => {
+        switch (activeSortBy) {
+          case 'voucherNumber':
+            return `${item.series}:${item.correlativo}`;
+          case 'supplier':
+            return item.supplier.legalName.toLowerCase();
+          case 'total':
+            return item.total;
+          case 'status':
+            return item.status;
+          default:
+            return item.issueDate;
+        }
+      };
 
       const offset = query.page !== undefined ? (query.page - 1) * query.limit : 0;
 
@@ -325,7 +380,7 @@ export class PurchasesService {
           .from(purchases)
           .innerJoin(counterparties, eq(purchases.supplierId, counterparties.id))
           .leftJoin(user, eq(purchases.createdBy, user.id))
-          .where(and(...conditions))
+          .where(and(...baseConditions))
           .orderBy(...orderByClauses);
 
         const summaryByPurchaseId = await this.loadPaymentSummariesForPurchases(
@@ -335,7 +390,7 @@ export class PurchasesService {
           today,
         );
 
-        const filtered = allRows
+        let filtered = allRows
           .map((r) => {
             const summary = summaryByPurchaseId.get(r.purchase.id);
             return mapPurchaseRow(
@@ -349,6 +404,21 @@ export class PurchasesService {
           .filter((item) => item.paymentStatus === query.paymentStatus);
 
         const totalCount = filtered.length;
+        if (decodedCursor) {
+          filtered = filtered.filter((item) => {
+            const val = getPurchaseCursorValue(item);
+            const primaryCmp =
+              activeSortBy === 'total'
+                ? Money.fromString(val).lt(Money.fromString(decodedCursor.value))
+                  ? -1
+                  : Money.fromString(val).gt(Money.fromString(decodedCursor.value))
+                    ? 1
+                    : 0
+                : val.localeCompare(decodedCursor.value);
+            return isAfterCursor(primaryCmp, item.id, decodedCursor.id, activeSortDir);
+          });
+        }
+
         const pageRows = isPageMode
           ? filtered.slice(offset, offset + query.limit)
           : filtered.slice(0, query.limit);
@@ -356,7 +426,10 @@ export class PurchasesService {
           ? offset + pageRows.length < totalCount
           : filtered.length > query.limit;
         const last = pageRows[pageRows.length - 1];
-        const nextCursor = hasMore && last ? `${last.issueDate}|${last.id}` : null;
+        const nextCursor =
+          hasMore && last
+            ? encodeTypedCursor(activeSortBy, activeSortDir, getPurchaseCursorValue(last), last.id)
+            : null;
 
         return {
           items: pageRows,
@@ -408,7 +481,10 @@ export class PurchasesService {
       const hasMore = mapped.length > query.limit;
       const items = hasMore ? mapped.slice(0, query.limit) : mapped;
       const last = items[items.length - 1];
-      const nextCursor = hasMore && last ? `${last.issueDate}|${last.id}` : null;
+      const nextCursor =
+        hasMore && last
+          ? encodeTypedCursor(activeSortBy, activeSortDir, getPurchaseCursorValue(last), last.id)
+          : null;
 
       return {
         items,
@@ -429,19 +505,14 @@ export class PurchasesService {
     body: CreatePurchaseBody,
     rawIdempotencyKey?: string,
   ): Promise<CreatePurchaseResponse> {
-    const idempotencyKey = rawIdempotencyKey?.trim() || null;
-    if (idempotencyKey && idempotencyKey.length > 128) {
-      throw new BadRequestException('La clave Idempotency-Key no puede exceder 128 caracteres.');
-    }
+    const idempotencyKey = normalizeOptionalIdempotencyKey(rawIdempotencyKey);
 
     const today = businessDate();
     const normalizedSeries = normalizeSeriesCode(body.series);
 
     try {
       return await withOrganization(this.database.db, tenant.organizationId, async (tx) => {
-        await tx.execute(
-          sql`SELECT pg_advisory_xact_lock(hashtextextended(${tenant.organizationId}, 4004))`,
-        );
+        await acquireDomainLock(tx, tenant.organizationId, ADVISORY_LOCK_DOMAIN.PURCHASES);
 
         if (idempotencyKey) {
           const replay = await this.findPurchaseReplayByIdempotencyKey(
@@ -493,7 +564,7 @@ export class PurchasesService {
           });
         }
 
-        const igvRate = await this.resolveIgvRateForDate(tx, issueDate);
+        const igvRate = await resolveIgvRateForDate(tx, tenant.organizationId, issueDate);
         const derived = deriveSaleAmounts({
           amount: body.amount,
           includesIgv: body.includesIgv,
@@ -578,22 +649,7 @@ export class PurchasesService {
                   : 'La suma de las cuotas debe coincidir con el total de la compra.',
               );
             }
-            for (let i = 0; i < body.installments.length; i += 1) {
-              const item = body.installments[i];
-              if (!item) continue;
-              if (item.dueDate < issueDate || item.dueDate > creditDueDate) {
-                throw new BadRequestException({
-                  error: 'Fecha de cuota fuera de rango',
-                  message: `La cuota #${i + 1} debe vencer entre ${issueDate} y ${creditDueDate}.`,
-                  errors: [
-                    {
-                      path: `installments.${i}.dueDate`,
-                      message: 'Fecha de cuota fuera del rango permitido.',
-                    },
-                  ],
-                });
-              }
-            }
+            assertInstallmentDatesWithinRange(body.installments, issueDate, creditDueDate);
             installmentSchedule = body.installments.map((item) => ({
               dueDate: item.dueDate,
               expectedAmount: Money.fromString(item.amount).toFixed(),
@@ -699,6 +755,14 @@ export class PurchasesService {
     }
   }
 
+  private get paymentHandlerDeps() {
+    return {
+      paymentReceiptsService: this.paymentReceiptsService,
+      loadPaymentSummariesForPurchases: this.loadPaymentSummariesForPurchases.bind(this),
+      mapPurchaseRow,
+    };
+  }
+
   async payPurchase(
     tenant: TenantContext,
     purchaseId: string,
@@ -716,14 +780,17 @@ export class PurchasesService {
 
     try {
       return await withOrganization(this.database.db, tenant.organizationId, async (tx) => {
-        await tx.execute(
-          sql`SELECT pg_advisory_xact_lock(hashtextextended(${tenant.organizationId}, 4004))`,
+        await acquireDomainLock(
+          tx,
+          tenant.organizationId,
+          ADVISORY_LOCK_DOMAIN.PAYMENTS_OBLIGATIONS,
         );
 
         await this.paymentMethodsConfig.ensureDefaults(tx, tenant.organizationId);
 
-        const existingReplay = await this.findPayReplayByIdempotencyKey(
+        const existingReplay = await findPurchasePayReplayByIdempotencyKey(
           tx,
+          this.paymentHandlerDeps,
           tenant.organizationId,
           idempotencyKey,
         );
@@ -800,8 +867,9 @@ export class PurchasesService {
           candidateObligations = [createdObligation];
         }
 
-        return this.recordPurchasePaymentInTx(
+        return recordPurchasePaymentInTx(
           tx,
+          this.paymentHandlerDeps,
           tenant,
           idempotencyKey,
           purchaseRow,
@@ -817,7 +885,12 @@ export class PurchasesService {
           this.database.db,
           tenant.organizationId,
           async (tx) =>
-            this.findPayReplayByIdempotencyKey(tx, tenant.organizationId, idempotencyKey),
+            findPurchasePayReplayByIdempotencyKey(
+              tx,
+              this.paymentHandlerDeps,
+              tenant.organizationId,
+              idempotencyKey,
+            ),
         );
         if (replayed) {
           assertPayPurchaseReplayMatches(replayed, purchaseId, body);
@@ -834,9 +907,7 @@ export class PurchasesService {
     body: VoidPurchaseBody,
   ): Promise<VoidPurchaseResponse> {
     return withOrganization(this.database.db, tenant.organizationId, async (tx) => {
-      await tx.execute(
-        sql`SELECT pg_advisory_xact_lock(hashtextextended(${tenant.organizationId}, 4004))`,
-      );
+      await acquireDomainLock(tx, tenant.organizationId, ADVISORY_LOCK_DOMAIN.PAYMENTS_OBLIGATIONS);
 
       const [existing] = await tx
         .select()
@@ -963,462 +1034,6 @@ export class PurchasesService {
     });
   }
 
-  private async recordPurchasePaymentInTx(
-    tx: OrganizationTx,
-    tenant: TenantContext,
-    idempotencyKey: string,
-    purchaseRow: PurchaseRow,
-    supplier: CounterpartyRow,
-    obligationRows: PaymentObligationRow[],
-    paymentInput: PayPurchaseBody,
-    today: string,
-  ): Promise<PayPurchaseResponse> {
-    let priorTotalSettled = Money.zero();
-    let totalRemainingMoney = Money.zero();
-    const obStates: Array<{
-      row: PaymentObligationRow;
-      priorSettled: Money;
-      remaining: Money;
-    }> = [];
-
-    for (const ob of obligationRows) {
-      const priorStr = await this.sumSettledAllocationsForObligation(tx, ob.id);
-      const prior = Money.fromString(priorStr);
-      const expected = Money.fromString(ob.expectedAmount);
-      const rem = expected.sub(prior);
-      const clampedRem = rem.isPositive() ? rem : Money.zero();
-      priorTotalSettled = priorTotalSettled.add(prior);
-      totalRemainingMoney = totalRemainingMoney.add(clampedRem);
-      obStates.push({ row: ob, priorSettled: prior, remaining: clampedRem });
-    }
-
-    if (!totalRemainingMoney.isPositive()) {
-      throw new ConflictException('Esta compra ya está pagada por completo.');
-    }
-
-    const normalizedParts =
-      paymentInput.parts && paymentInput.parts.length > 0
-        ? paymentInput.parts
-        : paymentInput.method
-          ? [
-              {
-                method: paymentInput.method,
-                amount: paymentInput.amount ?? totalRemainingMoney.toFixed(),
-                referenceNumber: paymentInput.referenceNumber ?? null,
-                accountId: paymentInput.accountId,
-              },
-            ]
-          : [];
-
-    if (normalizedParts.length === 0) {
-      throw new BadRequestException('Agrega al menos una forma de pago válida.');
-    }
-
-    let requestedMoney = Money.zero();
-    for (const part of normalizedParts) {
-      if (part.method === '013') {
-        throw new BadRequestException(
-          'Elige un medio de pago real (efectivo, Yape, Plin, transferencia o tarjeta) para registrar el pago.',
-        );
-      }
-      requestedMoney = requestedMoney.add(Money.fromString(part.amount));
-    }
-    const normalizedAmount = requestedMoney.toFixed();
-
-    if (!requestedMoney.isPositive()) {
-      throw new BadRequestException('El monto del pago debe ser mayor a cero.');
-    }
-
-    if (requestedMoney.gt(totalRemainingMoney)) {
-      throw new ConflictException(
-        `El monto (${normalizedAmount}) supera el saldo pendiente (${totalRemainingMoney.toFixed()}) de esta compra.`,
-      );
-    }
-
-    const paymentDate = paymentInput.paymentDate ?? today;
-    if (paymentDate > today) {
-      throw new BadRequestException({
-        error: 'Fecha inválida',
-        message: `La fecha del pago (${paymentDate}) no puede ser posterior a hoy (${today}).`,
-        errors: [{ path: 'paymentDate', message: 'La fecha del pago no puede ser futura.' }],
-      });
-    }
-    if (paymentDate < purchaseRow.issueDate) {
-      throw new BadRequestException({
-        error: 'Fecha inválida',
-        message: `La fecha del pago (${paymentDate}) no puede ser anterior a la emisión del documento (${purchaseRow.issueDate}).`,
-        errors: [
-          { path: 'paymentDate', message: 'La fecha del pago no puede ser anterior a la emisión.' },
-        ],
-      });
-    }
-
-    const methodConfigRows = await tx
-      .select()
-      .from(paymentMethodConfigs)
-      .where(eq(paymentMethodConfigs.organizationId, tenant.organizationId));
-    const methodConfigMap = new Map(methodConfigRows.map((cfg) => [cfg.method, cfg]));
-
-    const purchaseCurrency = purchaseRow.currency.trim() === 'USD' ? 'USD' : 'PEN';
-    const thresholds = await this.loadActiveThresholds(tx, purchaseRow.issueDate);
-
-    const preparedParts: Array<{
-      paymentId: string;
-      partKey: string;
-      method: PaymentMethod;
-      methodLabel: string;
-      referenceNumber: string | null;
-      amountMoney: Money;
-      amountText: string;
-      account: Awaited<ReturnType<PurchasesService['resolveTargetAccount']>>;
-    }> = [];
-    let cashPartsTotal = Money.zero();
-
-    for (let idx = 0; idx < normalizedParts.length; idx += 1) {
-      const part = normalizedParts[idx];
-      if (!part) continue;
-
-      const methodConfig = methodConfigMap.get(part.method);
-      if (!methodConfig?.isEnabled || methodConfig.method === '013') {
-        throw new BadRequestException(
-          'La forma de pago elegida no está habilitada en Configuración.',
-        );
-      }
-
-      const referenceNumber = part.referenceNumber?.trim() || null;
-      if (methodConfig.requiresReference && !referenceNumber) {
-        throw new BadRequestException({
-          error: 'Número de operación requerido',
-          message: `Ingresa el número de operación para ${getEffectivePaymentMethodLabel(part.method, methodConfig.labelOverride)}.`,
-          errors: [{ path: 'referenceNumber', message: 'Ingresa el número de operación.' }],
-        });
-      }
-
-      const bankingCheck = evaluateBankingLaw({
-        amount: purchaseRow.total,
-        currency: purchaseCurrency,
-        method: part.method,
-        thresholds,
-        issueDate: purchaseRow.issueDate,
-      });
-
-      if (!bankingCheck.isMethodAllowed) {
-        const prefix = purchaseCurrency === 'USD' ? 'US$' : 'S/';
-        throw new BadRequestException({
-          error: 'Bancarización obligatoria',
-          message: `Como esta compra es desde ${prefix} ${bankingCheck.thresholdAmount}, el pago debe salir por banco, Yape, Plin o tarjeta.`,
-          errors: [{ path: 'method', message: 'Usa un medio de pago bancarizado.' }],
-        });
-      }
-
-      const account = await this.resolveTargetAccount(
-        tx,
-        tenant,
-        part.method,
-        purchaseCurrency,
-        part.accountId,
-      );
-      const amountMoney = Money.fromString(part.amount);
-      if (part.method === '008') {
-        cashPartsTotal = cashPartsTotal.add(amountMoney);
-      }
-
-      preparedParts.push({
-        paymentId: randomUUID(),
-        partKey: normalizedParts.length === 1 ? idempotencyKey : `${idempotencyKey}:part:${idx}`,
-        method: part.method,
-        methodLabel: getEffectivePaymentMethodLabel(part.method, methodConfig.labelOverride),
-        referenceNumber,
-        amountMoney,
-        amountText: amountMoney.toFixed(),
-        account,
-      });
-    }
-
-    let cashTendered: string | null = null;
-    let cashChange: string | null = null;
-    if (paymentInput.cashTendered !== undefined) {
-      if (!cashPartsTotal.isPositive()) {
-        throw new BadRequestException(
-          'El efectivo recibido solo aplica cuando al menos una parte se paga en Efectivo.',
-        );
-      }
-      try {
-        const computedChange = calculateCashChange(
-          cashPartsTotal.toFixed(),
-          paymentInput.cashTendered,
-        );
-        cashTendered = computedChange.tendered;
-        cashChange = computedChange.change;
-      } catch (err) {
-        throw new BadRequestException(
-          err instanceof Error ? err.message : 'Efectivo recibido insuficiente.',
-        );
-      }
-    }
-
-    // Compute deterministic FIFO allocation plan before inserting receipt & payments
-    const obRemainingMutable = obStates.map((s) => s.remaining);
-    const obDeltaAlloc = obStates.map(() => Money.zero());
-    const allocPlan: Array<{
-      paymentId: string;
-      obligationIndex: number;
-      obligationId: string;
-      allocatedMoney: Money;
-    }> = [];
-
-    for (const p of preparedParts) {
-      let partLeft = p.amountMoney;
-      for (let obIdx = 0; obIdx < obStates.length; obIdx += 1) {
-        if (!partLeft.isPositive()) break;
-        const obRem = obRemainingMutable[obIdx];
-        const obState = obStates[obIdx];
-        if (!obRem || !obState || !obRem.isPositive()) continue;
-
-        const allocMoney = partLeft.lte(obRem) ? partLeft : obRem;
-        obRemainingMutable[obIdx] = obRem.sub(allocMoney);
-        obDeltaAlloc[obIdx] = (obDeltaAlloc[obIdx] ?? Money.zero()).add(allocMoney);
-        allocPlan.push({
-          paymentId: p.paymentId,
-          obligationIndex: obIdx,
-          obligationId: obState.row.id,
-          allocatedMoney: allocMoney,
-        });
-        partLeft = partLeft.sub(allocMoney);
-      }
-    }
-
-    const totalInstallments = obStates.length;
-    const receiptAllocations: PaymentReceiptAllocationSnapshot[] = [];
-    for (let i = 0; i < obStates.length; i += 1) {
-      const obState = obStates[i];
-      const delta = obDeltaAlloc[i];
-      const remAfter = obRemainingMutable[i];
-      if (!obState || !delta || !remAfter || !delta.isPositive()) continue;
-      receiptAllocations.push({
-        obligationId: obState.row.id,
-        installmentNumber: i + 1,
-        totalInstallments,
-        dueDate: obState.row.dueDate,
-        allocatedAmount: delta.toFixed(),
-        remainingAfter: remAfter.toFixed(),
-      });
-    }
-
-    const voucherNumber = formatVoucherId(purchaseRow.series.trim(), purchaseRow.correlativo);
-    const receiptPartsSnapshot: PaymentReceiptPartSnapshot[] = preparedParts.map((p) => ({
-      paymentId: p.paymentId,
-      method: p.method,
-      methodLabel: p.methodLabel,
-      accountName: p.account.name,
-      amount: p.amountText,
-      referenceNumber: p.referenceNumber,
-    }));
-
-    const remainingBalanceAfter = totalRemainingMoney.sub(requestedMoney);
-    const createdReceipt = await this.paymentReceiptsService.issueReceiptInTx(tx, {
-      organizationId: tenant.organizationId,
-      direction: 'out',
-      saleId: null,
-      purchaseId: purchaseRow.id,
-      paymentDate,
-      currency: purchaseCurrency,
-      totalAmount: normalizedAmount,
-      voucherType: purchaseRow.voucherType,
-      voucherNumber,
-      counterpartyName: supplier.tradeName?.trim() || supplier.legalName,
-      counterpartyDocument:
-        supplier.documentType !== '0'
-          ? `${DOC_SHORT_LABELS[supplier.documentType]} ${supplier.documentNumber}`
-          : null,
-      recordedByName: tenant.userName,
-      cashTendered,
-      cashChange,
-      remainingBalanceAfter: remainingBalanceAfter.isPositive()
-        ? remainingBalanceAfter.toFixed()
-        : '0.00',
-      note: paymentInput.note?.trim() || null,
-      parts: receiptPartsSnapshot,
-      allocations: receiptAllocations,
-      idempotencyKey,
-      createdBy: tenant.userId,
-    });
-
-    const mappedPayments: Payment[] = [];
-    let firstLedger: LedgerEntryRow | null = null;
-    let firstLedgerPart: (typeof preparedParts)[number] | null = null;
-
-    for (const p of preparedParts) {
-      const [createdPayment] = await tx
-        .insert(payments)
-        .values({
-          id: p.paymentId,
-          organizationId: tenant.organizationId,
-          direction: 'out',
-          kind: 'purchase',
-          saleId: null,
-          purchaseId: purchaseRow.id,
-          receiptId: createdReceipt.id,
-          accountId: p.account.id,
-          method: p.method,
-          referenceNumber: p.referenceNumber,
-          amount: p.amountText,
-          currency: purchaseCurrency,
-          exchangeRate: purchaseRow.exchangeRate ?? null,
-          paymentDate,
-          status: 'settled',
-          idempotencyKey: p.partKey,
-          note: paymentInput.note?.trim() || null,
-          createdBy: tenant.userId,
-        })
-        .returning();
-
-      if (!createdPayment) {
-        throw new Error('Failed to insert purchase payment');
-      }
-
-      mappedPayments.push(
-        mapPaymentRow(
-          createdPayment,
-          p.account.name,
-          p.methodLabel,
-          tenant.userName,
-          createdReceipt.receiptNumber,
-        ),
-      );
-
-      const occurredAt = new Date();
-      const [createdLedger] = await tx
-        .insert(ledgerEntries)
-        .values({
-          organizationId: tenant.organizationId,
-          accountId: p.account.id,
-          direction: 'out',
-          amount: p.amountText,
-          currency: p.account.currency.trim(),
-          occurredAt,
-          businessDate: paymentDate,
-          sourceType: 'payment',
-          sourcePaymentId: createdPayment.id,
-          sourceCashSessionId: null,
-          sourceAdjustmentId: null,
-          idempotencyKey: `payment:${p.partKey}`,
-          note: `Pago compra ${voucherNumber} - ${supplier.legalName}`,
-          createdBy: tenant.userId,
-        })
-        .returning();
-
-      if (!createdLedger) {
-        throw new Error('Failed to insert ledger entry for purchase payment');
-      }
-
-      if (!firstLedger) {
-        firstLedger = createdLedger;
-        firstLedgerPart = p;
-      }
-    }
-
-    let firstAllocation: PaymentAllocationRow | null = null;
-    for (const item of allocPlan) {
-      const [insertedAlloc] = await tx
-        .insert(paymentAllocations)
-        .values({
-          organizationId: tenant.organizationId,
-          paymentId: item.paymentId,
-          obligationId: item.obligationId,
-          allocatedAmount: item.allocatedMoney.toFixed(),
-        })
-        .returning();
-
-      if (!insertedAlloc) {
-        throw new Error('Failed to insert purchase payment allocation');
-      }
-      if (!firstAllocation) {
-        firstAllocation = insertedAlloc;
-      }
-    }
-
-    let primaryUpdatedObligation: PaymentObligationRow | null = null;
-    let primarySettledText = '0.00';
-    let hasOverdueAfter = false;
-
-    for (let i = 0; i < obStates.length; i += 1) {
-      const obState = obStates[i];
-      const delta = obDeltaAlloc[i];
-      if (!obState) continue;
-
-      if (!delta?.isPositive()) {
-        if (obState.row.status !== 'settled' && obState.row.dueDate < today) {
-          hasOverdueAfter = true;
-        }
-        continue;
-      }
-
-      const newObSettled = obState.priorSettled.add(delta);
-      const nextStatus = newObSettled.gte(Money.fromString(obState.row.expectedAmount))
-        ? 'settled'
-        : 'partial';
-
-      const [updatedOb] = await tx
-        .update(paymentObligations)
-        .set({ status: nextStatus })
-        .where(eq(paymentObligations.id, obState.row.id))
-        .returning();
-
-      if (!updatedOb) {
-        throw new Error('Failed to update purchase obligation status');
-      }
-
-      if (!primaryUpdatedObligation) {
-        primaryUpdatedObligation = updatedOb;
-        primarySettledText = newObSettled.toFixed();
-      }
-      if (updatedOb.status !== 'settled' && updatedOb.dueDate < today) {
-        hasOverdueAfter = true;
-      }
-    }
-
-    const primaryPayment = mappedPayments[0];
-    if (
-      !primaryPayment ||
-      !firstAllocation ||
-      !primaryUpdatedObligation ||
-      !firstLedger ||
-      !firstLedgerPart
-    ) {
-      throw new Error('Failed to allocate purchase payment');
-    }
-
-    const [purchaseAuthor] = await tx
-      .select({ name: user.name })
-      .from(user)
-      .where(eq(user.id, purchaseRow.createdBy))
-      .limit(1);
-
-    const newTotalPaidText = priorTotalSettled.add(requestedMoney).toFixed();
-
-    return {
-      purchase: mapPurchaseRow(
-        purchaseRow,
-        supplier,
-        purchaseAuthor?.name,
-        newTotalPaidText,
-        hasOverdueAfter,
-      ),
-      payment: primaryPayment,
-      payments: mappedPayments,
-      obligation: mapObligationRow(primaryUpdatedObligation, primarySettledText),
-      allocation: mapAllocationRow(firstAllocation),
-      ledgerEntry: mapLedgerEntryRow(
-        firstLedger,
-        firstLedgerPart.account.name,
-        firstLedgerPart.account.kind,
-        tenant.userName,
-      ),
-      receipt: createdReceipt,
-    };
-  }
-
   private async getDetailInTx(
     tx: OrganizationTx,
     organizationId: string,
@@ -1452,17 +1067,21 @@ export class PurchasesService {
       )
       .orderBy(asc(paymentObligations.dueDate), asc(paymentObligations.id));
 
+    const settledByObligation = await sumSettledAllocationsByObligationIds(
+      tx,
+      obligationRows.map((obRow) => obRow.id),
+    );
     const mappedObligations: PaymentObligation[] = [];
     let totalPaid = Money.zero();
     let hasOverdue = false;
 
     for (const obRow of obligationRows) {
-      const settledStr = await this.sumSettledAllocationsForObligation(tx, obRow.id);
-      totalPaid = totalPaid.add(Money.fromString(settledStr));
+      const settledMoney = settledByObligation.get(obRow.id) ?? Money.zero();
+      totalPaid = totalPaid.add(settledMoney);
       if (obRow.status !== 'settled' && obRow.dueDate < today) {
         hasOverdue = true;
       }
-      mappedObligations.push(mapObligationRow(obRow, settledStr));
+      mappedObligations.push(mapObligationRow(obRow, settledMoney.toFixed()));
     }
 
     const paymentRows = await tx
@@ -1653,81 +1272,6 @@ export class PurchasesService {
     };
   }
 
-  private async resolveTargetAccount(
-    tx: OrganizationTx,
-    tenant: TenantContext,
-    method: PaymentMethod,
-    currency: 'PEN' | 'USD',
-    explicitAccountId?: string,
-  ) {
-    const allowedKinds = getCompatibleAccountKinds(method);
-
-    if (explicitAccountId) {
-      const [explicit] = await tx
-        .select()
-        .from(accounts)
-        .where(
-          and(
-            eq(accounts.id, explicitAccountId),
-            eq(accounts.organizationId, tenant.organizationId),
-          ),
-        )
-        .limit(1);
-
-      if (!explicit) {
-        throw new NotFoundException('No encontramos la cuenta seleccionada.');
-      }
-      if (!explicit.isActive) {
-        throw new ConflictException('La cuenta seleccionada está desactivada.');
-      }
-      if (explicit.currency.trim() !== currency) {
-        throw new BadRequestException(
-          `La cuenta elegida está en ${explicit.currency.trim()} y la compra es en ${currency}.`,
-        );
-      }
-      if (tenant.role === 'cashier' && explicit.kind !== 'cash_box') {
-        throw new ForbiddenException(
-          'Tu perfil de Cajero solo puede registrar salidas desde cajas físicas.',
-        );
-      }
-      if (allowedKinds.length > 0 && !allowedKinds.includes(explicit.kind)) {
-        throw new BadRequestException('La cuenta elegida no corresponde a esta forma de pago.');
-      }
-      return explicit;
-    }
-
-    const orgAccounts = await tx
-      .select()
-      .from(accounts)
-      .where(and(eq(accounts.organizationId, tenant.organizationId), eq(accounts.isActive, true)))
-      .orderBy(asc(accounts.name));
-
-    const roleFiltered =
-      tenant.role === 'cashier'
-        ? orgAccounts.filter((acc) => acc.kind === 'cash_box')
-        : orgAccounts;
-    const currencyAccounts = roleFiltered.filter((acc) => acc.currency.trim() === currency);
-    const chosen = pickCompatibleAccount(method, currencyAccounts);
-
-    if (!chosen) {
-      if (tenant.role === 'cashier' && !allowedKinds.includes('cash_box')) {
-        throw new ForbiddenException(
-          'Tu perfil de Cajero solo puede pagar desde cajas físicas. Pídele al Administrador pagar por banco o billetera.',
-        );
-      }
-      if (allowedKinds.includes('cash_box')) {
-        throw new ConflictException(
-          `Te falta crear tu caja en ${currency} para poder pagar en efectivo.`,
-        );
-      }
-      throw new ConflictException(
-        `Te falta crear una cuenta compatible en ${currency} (billetera Yape/Plin o banco) en Cajas y bancos.`,
-      );
-    }
-
-    return chosen;
-  }
-
   private async findPurchaseReplayByIdempotencyKey(
     tx: OrganizationTx,
     tenant: TenantContext,
@@ -1806,59 +1350,6 @@ export class PurchasesService {
     };
   }
 
-  private async loadActiveThresholds(
-    tx: OrganizationTx,
-    onDate: string,
-  ): Promise<LegalThresholdRuleInput[]> {
-    const rows = await tx
-      .select()
-      .from(legalThresholds)
-      .where(
-        and(
-          lte(legalThresholds.validFrom, onDate),
-          or(isNull(legalThresholds.validTo), gte(legalThresholds.validTo, onDate)),
-        ),
-      )
-      .orderBy(desc(legalThresholds.validFrom));
-
-    return rows.map((row) => ({
-      kind: row.kind,
-      amount: row.amount,
-      currency: row.currency.trim() === 'USD' ? 'USD' : 'PEN',
-      validFrom: row.validFrom,
-      validTo: row.validTo ?? null,
-      legalReference: row.legalReference,
-    }));
-  }
-
-  private async resolveIgvRateForDate(
-    tx: OrganizationTx,
-    issueDate: string,
-    allowDefaultFallback = false,
-  ): Promise<string> {
-    const [rateRow] = await tx
-      .select({ rate: taxRates.rate })
-      .from(taxRates)
-      .where(
-        and(
-          eq(taxRates.kind, 'igv'),
-          lte(taxRates.validFrom, issueDate),
-          or(isNull(taxRates.validTo), gte(taxRates.validTo, issueDate)),
-        ),
-      )
-      .orderBy(desc(taxRates.validFrom))
-      .limit(1);
-
-    if (!rateRow) {
-      if (allowDefaultFallback) return DEFAULT_IGV_RATE;
-      throw new BadRequestException(
-        `No encontramos una tasa de IGV vigente para la fecha ${formatDisplayDate(issueDate)}. Regístrala en Configuración → Impuestos y límites.`,
-      );
-    }
-
-    return rateRow.rate;
-  }
-
   private async nextInternalNumber(tx: OrganizationTx, organizationId: string): Promise<number> {
     const [row] = await tx
       .select({
@@ -1868,23 +1359,6 @@ export class PurchasesService {
       .where(eq(purchases.organizationId, organizationId));
 
     return Number(row?.maxInternal ?? 0) + 1;
-  }
-
-  private async sumSettledAllocationsForObligation(
-    tx: OrganizationTx,
-    obligationId: string,
-  ): Promise<string> {
-    const [row] = await tx
-      .select({
-        total: sql<string>`COALESCE(SUM(${paymentAllocations.allocatedAmount}), 0)::numeric(16,2)::text`,
-      })
-      .from(paymentAllocations)
-      .innerJoin(payments, eq(paymentAllocations.paymentId, payments.id))
-      .where(
-        and(eq(paymentAllocations.obligationId, obligationId), eq(payments.status, 'settled')),
-      );
-
-    return Money.fromString(row?.total ?? '0.00').toFixed();
   }
 
   private async loadPaymentSummariesForPurchases(
@@ -1937,189 +1411,6 @@ export class PurchasesService {
     }
 
     return result;
-  }
-
-  private async findPayReplayByIdempotencyKey(
-    tx: OrganizationTx,
-    organizationId: string,
-    idempotencyKey: string,
-  ): Promise<PayPurchaseResponse | null> {
-    const existingReceipt = await this.paymentReceiptsService.findByIdempotencyKeyInTx(
-      tx,
-      organizationId,
-      idempotencyKey,
-    );
-
-    const matchingPayments = existingReceipt
-      ? await tx
-          .select()
-          .from(payments)
-          .where(
-            and(
-              eq(payments.organizationId, organizationId),
-              eq(payments.receiptId, existingReceipt.id),
-            ),
-          )
-          .orderBy(asc(payments.createdAt), asc(payments.idempotencyKey))
-      : await tx
-          .select()
-          .from(payments)
-          .where(
-            and(
-              eq(payments.organizationId, organizationId),
-              eq(payments.idempotencyKey, idempotencyKey),
-            ),
-          )
-          .limit(1);
-
-    const firstPayment = matchingPayments[0];
-    if (!firstPayment?.purchaseId) {
-      return null;
-    }
-
-    const receipt =
-      existingReceipt ??
-      (firstPayment.receiptId
-        ? await this.paymentReceiptsService.findByIdInTx(tx, organizationId, firstPayment.receiptId)
-        : null);
-    if (!receipt) return null;
-
-    const [purchaseJoined] = await tx
-      .select({
-        purchase: purchases,
-        supplier: counterparties,
-        createdByName: user.name,
-      })
-      .from(purchases)
-      .innerJoin(counterparties, eq(purchases.supplierId, counterparties.id))
-      .leftJoin(user, eq(purchases.createdBy, user.id))
-      .where(eq(purchases.id, firstPayment.purchaseId))
-      .limit(1);
-
-    const paymentIds = matchingPayments.map((p) => p.id);
-    const allocRows = await tx
-      .select()
-      .from(paymentAllocations)
-      .where(
-        and(
-          eq(paymentAllocations.organizationId, organizationId),
-          inArray(paymentAllocations.paymentId, paymentIds),
-        ),
-      )
-      .orderBy(asc(paymentAllocations.createdAt), asc(paymentAllocations.id));
-
-    const firstAlloc = allocRows[0];
-    if (!purchaseJoined || !firstAlloc) return null;
-
-    const [obligationRow] = await tx
-      .select()
-      .from(paymentObligations)
-      .where(eq(paymentObligations.id, firstAlloc.obligationId))
-      .limit(1);
-
-    const [ledgerRow] = await tx
-      .select()
-      .from(ledgerEntries)
-      .where(
-        and(
-          eq(ledgerEntries.organizationId, organizationId),
-          eq(ledgerEntries.sourcePaymentId, firstPayment.id),
-          eq(ledgerEntries.direction, firstPayment.direction),
-        ),
-      )
-      .limit(1);
-
-    if (!obligationRow || !ledgerRow) {
-      return null;
-    }
-
-    const accountIds = [...new Set(matchingPayments.map((p) => p.accountId))];
-    const accountRows = await tx.select().from(accounts).where(inArray(accounts.id, accountIds));
-    const accountMap = new Map(accountRows.map((a) => [a.id, a]));
-
-    const configRows = await tx
-      .select()
-      .from(paymentMethodConfigs)
-      .where(eq(paymentMethodConfigs.organizationId, organizationId));
-    const configMap = new Map(configRows.map((c) => [c.method, c.labelOverride]));
-
-    const [author] = await tx
-      .select({ name: user.name })
-      .from(user)
-      .where(eq(user.id, firstPayment.createdBy))
-      .limit(1);
-    const authorName = author?.name ?? 'Usuario';
-
-    const mappedPayments = matchingPayments.map((p) => {
-      const acc = accountMap.get(p.accountId);
-      const methodLabel = getEffectivePaymentMethodLabel(p.method, configMap.get(p.method) ?? null);
-      return mapPaymentRow(
-        p,
-        acc?.name ?? 'Cuenta',
-        methodLabel,
-        authorName,
-        receipt.receiptNumber,
-      );
-    });
-
-    const firstAccount = accountMap.get(firstPayment.accountId);
-    const firstMappedPayment = mappedPayments[0];
-    if (!firstAccount || !firstMappedPayment) return null;
-
-    const today = businessDate();
-    const summaryMap = await this.loadPaymentSummariesForPurchases(
-      tx,
-      organizationId,
-      [purchaseJoined.purchase.id],
-      today,
-    );
-    const purchaseSummary = summaryMap.get(purchaseJoined.purchase.id);
-    const obSettledAmount = await this.sumSettledAllocationsForObligation(tx, obligationRow.id);
-
-    return {
-      purchase: mapPurchaseRow(
-        purchaseJoined.purchase,
-        purchaseJoined.supplier,
-        purchaseJoined.createdByName,
-        purchaseSummary?.paidAmount ?? obSettledAmount,
-        purchaseSummary?.hasOverdue ?? false,
-      ),
-      payment: firstMappedPayment,
-      payments: mappedPayments,
-      obligation: mapObligationRow(obligationRow, obSettledAmount),
-      allocation: mapAllocationRow(firstAlloc),
-      ledgerEntry: mapLedgerEntryRow(ledgerRow, firstAccount.name, firstAccount.kind, authorName),
-      receipt,
-    };
-  }
-}
-
-function assertPayPurchaseReplayMatches(
-  existing: PayPurchaseResponse,
-  purchaseId: string,
-  body: PayPurchaseBody,
-): void {
-  const samePurchase = existing.payment.purchaseId === purchaseId;
-  const sameParts =
-    body.parts && body.parts.length > 0
-      ? existing.payments.length === body.parts.length &&
-        body.parts.every(
-          (p, i) =>
-            existing.payments[i]?.method === p.method &&
-            Money.fromString(existing.payments[i]?.amount ?? '0.00').equals(
-              Money.fromString(p.amount),
-            ),
-        )
-      : existing.payments.length === 1 &&
-        existing.payment.method === body.method &&
-        (body.amount
-          ? Money.fromString(existing.payment.amount).equals(Money.fromString(body.amount))
-          : true);
-
-  if (!samePurchase || !sameParts) {
-    throw new ConflictException(
-      'Ya existe otro pago distinto registrado con la misma clave de idempotencia.',
-    );
   }
 }
 

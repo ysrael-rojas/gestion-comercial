@@ -94,5 +94,13 @@ describe('installments exact splitting & schedule', () => {
         finalDueDate: '2026-12-14',
       }),
     ).toThrow(RangeError);
+
+    expect(() =>
+      buildInstallmentSchedule({
+        total: '100.00',
+        count: 1,
+        firstDueDate: '2026-02-31',
+      }),
+    ).toThrow(RangeError);
   });
 });

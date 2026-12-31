@@ -2,6 +2,7 @@ import {
   isValidRuc,
   isValidSeriesCodeForType,
   MAX_CORRELATIVO,
+  Money,
   NUMBERING_MODES,
   normalizeSeriesCode,
   VOUCHER_TYPES,
@@ -236,10 +237,13 @@ export const LegalThresholdListResponseSchema = z.object({
 
 export const CreateLegalThresholdBodySchema = z.object({
   kind: LegalThresholdKindSchema,
-  amount: MoneyStringSchema.refine(
-    (value) => Number(value) > 0,
-    'El monto del tope debe ser mayor a cero.',
-  ),
+  amount: MoneyStringSchema.refine((value) => {
+    try {
+      return Money.fromString(value).isPositive();
+    } catch {
+      return false;
+    }
+  }, 'El monto del tope debe ser mayor a cero.'),
   currency: z.enum(['PEN', 'USD']).default('PEN'),
   validFrom: IsoDateSchema,
   legalReference: z

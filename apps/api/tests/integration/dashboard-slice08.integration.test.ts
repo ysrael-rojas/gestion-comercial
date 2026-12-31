@@ -1,12 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import {
-  createDb,
-  paymentObligations,
-  type SeedResult,
-  seedDatabase,
-  withOrganization,
-} from '@gestion-comercial/db';
+import { createDb, paymentObligations, withOrganization } from '@gestion-comercial/db';
+import { type SeedResult, seedDatabase } from '@gestion-comercial/db/seed';
 import { businessDate, computeRucCheckDigit } from '@gestion-comercial/domain';
 import type { INestApplication } from '@nestjs/common';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';

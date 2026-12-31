@@ -56,6 +56,10 @@ export const cashSessions = pgTable(
     index('cash_sessions_org_opened_at_idx').on(table.organizationId, table.openedAt),
     check('cash_sessions_opening_amount_non_negative_check', sql`${table.openingAmount} >= 0`),
     check(
+      'cash_sessions_counted_difference_check',
+      sql`${table.status} = 'open' OR (${table.countedAmount} >= 0 AND ${table.differenceAmount} = ${table.countedAmount} - ${table.expectedAmount})`,
+    ),
+    check(
       'cash_sessions_closed_fields_consistent_check',
       sql`(${table.status} = 'open' AND ${table.closedAt} IS NULL) OR (${table.status} = 'closed' AND ${table.closedAt} IS NOT NULL AND ${table.closedBy} IS NOT NULL AND ${table.expectedAmount} IS NOT NULL AND ${table.countedAmount} IS NOT NULL AND ${table.differenceAmount} IS NOT NULL)`,
     ),

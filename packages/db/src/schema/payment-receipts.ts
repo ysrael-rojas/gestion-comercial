@@ -56,6 +56,17 @@ export const paymentReceipts = pgTable(
     index('payment_receipts_org_sale_idx').on(table.organizationId, table.saleId),
     index('payment_receipts_org_purchase_idx').on(table.organizationId, table.purchaseId),
     index('payment_receipts_org_counterparty_idx').on(table.organizationId, table.counterpartyId),
+    index('payment_receipts_org_created_at_idx').on(table.organizationId, table.createdAt.desc()),
+    index('payment_receipts_org_dir_status_date_idx').on(
+      table.organizationId,
+      table.direction,
+      table.status,
+      table.paymentDate.desc(),
+    ),
+    check(
+      'payment_receipts_voided_and_ref_check',
+      sql`(${table.status} <> 'voided' OR ${table.voidedAt} IS NOT NULL) AND (${table.saleId} IS NOT NULL OR ${table.purchaseId} IS NOT NULL OR ${table.counterpartyId} IS NOT NULL)`,
+    ),
     check('payment_receipts_total_positive_check', sql`${table.totalAmount} > 0`),
     check('payment_receipts_seq_positive_check', sql`${table.sequenceNumber} >= 1`),
     check('payment_receipts_currency_check', sql`${table.currency} IN ('PEN', 'USD')`),

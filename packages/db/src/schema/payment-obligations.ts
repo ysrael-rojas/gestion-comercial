@@ -32,6 +32,16 @@ export const paymentObligations = pgTable(
       table.status,
       table.dueDate,
     ),
+    index('payment_obligations_org_kind_status_due_idx').on(
+      table.organizationId,
+      table.kind,
+      table.status,
+      table.dueDate,
+    ),
+    check(
+      'payment_obligations_kind_doc_consistent_check',
+      sql`(${table.kind} = 'receivable' AND ${table.saleId} IS NOT NULL AND ${table.purchaseId} IS NULL) OR (${table.kind} = 'payable' AND ${table.purchaseId} IS NOT NULL AND ${table.saleId} IS NULL)`,
+    ),
     check(
       'payment_obligations_exactly_one_doc_check',
       sql`(${table.saleId} IS NULL) <> (${table.purchaseId} IS NULL)`,

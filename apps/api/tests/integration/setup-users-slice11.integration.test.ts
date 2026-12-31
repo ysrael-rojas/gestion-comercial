@@ -1,12 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import {
-  configAuditLog,
-  createDb,
-  type SeedResult,
-  seedDatabase,
-  withOrganization,
-} from '@gestion-comercial/db';
+import { configAuditLog, createDb, withOrganization } from '@gestion-comercial/db';
+import { type SeedResult, seedDatabase } from '@gestion-comercial/db/seed';
 import type { INestApplication } from '@nestjs/common';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { desc, eq } from 'drizzle-orm';

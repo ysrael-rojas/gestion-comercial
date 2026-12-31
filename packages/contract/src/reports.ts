@@ -169,6 +169,8 @@ export const CashFlowReportSchema = BaseReportHeaderSchema.extend({
   totalInUsd: MoneyStringSchema,
   totalOutUsd: MoneyStringSchema,
   netFlowUsd: MoneyStringSchema,
+  movementsTruncated: z.boolean(),
+  totalMovementsCount: z.number().int().nonnegative(),
   accounts: z.array(CashFlowAccountRowSchema),
   movements: z.array(CashFlowMovementRowSchema),
 });

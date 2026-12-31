@@ -1,14 +1,5 @@
 import { sql } from 'drizzle-orm';
-import {
-  check,
-  index,
-  numeric,
-  pgTable,
-  text,
-  timestamp,
-  uniqueIndex,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { check, numeric, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { cashSessions } from './cash-sessions.js';
 import { ledgerDirectionEnum } from './ledger-enums.js';
 import { organizations } from './organizations.js';
@@ -37,7 +28,6 @@ export const cashAdjustments = pgTable(
       table.organizationId,
       table.cashSessionId,
     ),
-    index('cash_adjustments_org_session_idx').on(table.organizationId, table.cashSessionId),
   ],
 );
 

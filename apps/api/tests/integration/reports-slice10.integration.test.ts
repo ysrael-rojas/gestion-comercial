@@ -1,12 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import {
-  createDb,
-  paymentObligations,
-  type SeedResult,
-  seedDatabase,
-  withOrganization,
-} from '@gestion-comercial/db';
+import { createDb, paymentObligations, withOrganization } from '@gestion-comercial/db';
+import { type SeedResult, seedDatabase } from '@gestion-comercial/db/seed';
 import {
   businessDate,
   computeRucCheckDigit,
@@ -549,6 +544,9 @@ describe('Slice 10 integration: 9 reports numeric accuracy, pg-boss async PDF/Ex
     expect(cashFlow.totalOutPen).toBe('40.00');
     expect(cashFlow.netFlowPen).toBe('328.00');
     expect(cashFlow.accounts.length).toBe(2);
+    expect(cashFlow.movementsTruncated).toBe(false);
+    expect(cashFlow.totalMovementsCount).toBe(cashFlow.movements.length);
+    expect(cashFlow.totalMovementsCount).toBeGreaterThanOrEqual(0);
 
     const receivablesAging = reportResults.get('receivables-aging') as Extract<
       ReportDataResponse,

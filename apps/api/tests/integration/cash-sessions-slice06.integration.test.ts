@@ -5,10 +5,9 @@ import {
   cashSessions,
   createDb,
   ledgerEntries,
-  type SeedResult,
-  seedDatabase,
   withOrganization,
 } from '@gestion-comercial/db';
+import { type SeedResult, seedDatabase } from '@gestion-comercial/db/seed';
 import type { INestApplication } from '@nestjs/common';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { and, eq } from 'drizzle-orm';

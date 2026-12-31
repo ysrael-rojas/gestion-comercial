@@ -1,7 +1,7 @@
 import { PAYMENT_DIRECTIONS, PAYMENT_METHODS } from '@gestion-comercial/domain';
 import { z } from 'zod';
 import { CurrencySchema } from './accounts.js';
-import { CursorPageQuerySchema } from './common.js';
+import { CursorPageQuerySchema, MoneyStringSchema } from './common.js';
 import { IsoDateSchema, VoucherTypeSchema } from './config.js';
 
 export const PaymentReceiptStatusSchema = z.enum(['issued', 'voided']);
@@ -11,7 +11,7 @@ export const PaymentReceiptPartSnapshotSchema = z.object({
   method: z.enum(PAYMENT_METHODS),
   methodLabel: z.string(),
   accountName: z.string(),
-  amount: z.string(),
+  amount: MoneyStringSchema,
   referenceNumber: z.string().nullable(),
 });
 
@@ -22,8 +22,8 @@ export const PaymentReceiptAllocationSnapshotSchema = z.object({
   installmentNumber: z.number().int().positive(),
   totalInstallments: z.number().int().positive(),
   dueDate: IsoDateSchema,
-  allocatedAmount: z.string(),
-  remainingAfter: z.string(),
+  allocatedAmount: MoneyStringSchema,
+  remainingAfter: MoneyStringSchema,
 });
 
 export const PaymentReceiptSnapshotSchema = z.object({
@@ -35,9 +35,9 @@ export const PaymentReceiptSnapshotSchema = z.object({
   counterpartyName: z.string().nullable(),
   counterpartyDocument: z.string().nullable(),
   recordedByName: z.string(),
-  cashTendered: z.string().nullable(),
-  cashChange: z.string().nullable(),
-  remainingBalanceAfter: z.string(),
+  cashTendered: MoneyStringSchema.nullable(),
+  cashChange: MoneyStringSchema.nullable(),
+  remainingBalanceAfter: MoneyStringSchema,
   note: z.string().nullable(),
   parts: z.array(PaymentReceiptPartSnapshotSchema),
   allocations: z.array(PaymentReceiptAllocationSnapshotSchema),
@@ -54,7 +54,7 @@ export const PaymentReceiptSchema = z.object({
   counterpartyId: z.string().uuid().nullable().optional(),
   paymentDate: IsoDateSchema,
   currency: CurrencySchema,
-  totalAmount: z.string(),
+  totalAmount: MoneyStringSchema,
   status: PaymentReceiptStatusSchema,
   voidedAt: z.string().nullable(),
   voidedReason: z.string().nullable(),

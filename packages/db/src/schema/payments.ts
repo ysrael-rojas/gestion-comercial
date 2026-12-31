@@ -68,6 +68,16 @@ export const payments = pgTable(
       table.createdBy,
       table.paymentDate.desc(),
     ),
+    index('payments_org_account_date_idx').on(
+      table.organizationId,
+      table.accountId,
+      table.paymentDate.desc(),
+    ),
+    index('payments_org_created_at_idx').on(table.organizationId, table.createdAt.desc()),
+    check(
+      'payments_direction_kind_consistent_check',
+      sql`(${table.direction} = 'in' AND ${table.kind} = 'sale' AND ${table.purchaseId} IS NULL) OR (${table.direction} = 'out' AND ${table.kind} = 'purchase' AND ${table.saleId} IS NULL)`,
+    ),
     check(
       'payments_at_most_one_doc_check',
       sql`NOT (${table.saleId} IS NOT NULL AND ${table.purchaseId} IS NOT NULL)`,

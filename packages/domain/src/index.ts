@@ -28,6 +28,17 @@ export {
   type PenCoinDenomination,
 } from './cash/denominations.js';
 export {
+  addDaysIsoDate,
+  documentSign,
+  formatDisplayDate,
+  type IsoDateParts,
+  limaDayEndUtc,
+  limaDayStartUtc,
+  parseIsoDateParts,
+  parseValidIsoDateUtc,
+  signedMoney,
+} from './date-utils.js';
+export {
   assertInstallmentsSumEqualsTotal,
   type BuildInstallmentScheduleByDueDateInput,
   type BuildInstallmentScheduleInput,

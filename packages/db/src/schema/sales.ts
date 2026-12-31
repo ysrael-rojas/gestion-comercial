@@ -89,6 +89,21 @@ export const sales = pgTable(
       .on(table.organizationId, table.idempotencyKey)
       .where(sql`${table.idempotencyKey} IS NOT NULL`),
     index('sales_org_issue_date_idx').on(table.organizationId, table.issueDate.desc()),
+    index('sales_org_counterparty_idx').on(table.organizationId, table.counterpartyId),
+    index('sales_org_status_issue_date_idx').on(
+      table.organizationId,
+      table.status,
+      table.issueDate.desc(),
+    ),
+    index('sales_org_created_by_issue_date_idx').on(
+      table.organizationId,
+      table.createdBy,
+      table.issueDate.desc(),
+    ),
+    check(
+      'sales_discount_rate_series_check',
+      sql`${table.discountAmount} <= ${table.subtotal} AND ${table.igvRate} >= 0 AND ${table.igvRate} < 1 AND ((${table.series} IS NULL) = (${table.correlativo} IS NULL))`,
+    ),
     check(
       'sales_total_consistent',
       sql`${table.subtotal} - ${table.discountAmount} + ${table.igvAmount} + ${table.otherTaxesAmount} = ${table.total}`,

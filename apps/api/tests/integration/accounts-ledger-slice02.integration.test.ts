@@ -1,12 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import {
-  createDb,
-  ledgerEntries,
-  type SeedResult,
-  seedDatabase,
-  withOrganization,
-} from '@gestion-comercial/db';
+import { createDb, ledgerEntries, withOrganization } from '@gestion-comercial/db';
+import { type SeedResult, seedDatabase } from '@gestion-comercial/db/seed';
 import type { INestApplication } from '@nestjs/common';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
@@ -361,7 +356,7 @@ describe('Slice 02 integration: Cajas, bancos y ledger append-only', () => {
     });
     expect(crossTenantPatch.status).toBe(404);
 
-    // 6. DB-level append-only immutability on ledger_entries
+    // 6. DB-level append-only immutability on ledger_entries (app_user + superuser trigger)
     const { pool, db } = createDb(appUserUrl);
     try {
       await expect(
@@ -371,6 +366,20 @@ describe('Slice 02 integration: Cajas, bancos y ledger append-only', () => {
       ).rejects.toThrow();
     } finally {
       await pool.end();
+    }
+
+    const { pool: adminPool } = createDb(adminUrl);
+    try {
+      await expect(
+        adminPool.query(`UPDATE ledger_entries SET amount = '999.00' WHERE organization_id = $1`, [
+          seed.orgA.id,
+        ]),
+      ).rejects.toThrow();
+      await expect(
+        adminPool.query(`DELETE FROM ledger_entries WHERE organization_id = $1`, [seed.orgA.id]),
+      ).rejects.toThrow();
+    } finally {
+      await adminPool.end();
     }
   });
 });

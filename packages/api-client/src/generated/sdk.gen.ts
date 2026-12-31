@@ -37,6 +37,32 @@ export const getMe = <ThrowOnError extends boolean = false>(options?: Options<Ge
 });
 
 /**
+ * Obtener el estado de los 5 pasos del asistente de primera vez
+ */
+export const getSetupStatus = <ThrowOnError extends boolean = false>(options?: Options<GetSetupStatusData, ThrowOnError>): RequestResult<GetSetupStatusResponses, GetSetupStatusErrors, ThrowOnError> => (options?.client ?? client).get<GetSetupStatusResponses, GetSetupStatusErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/setup/status',
+    ...options
+});
+
+/**
+ * Validar requisitos mínimos y marcar la empresa como configurada (is_setup_complete = true)
+ */
+export const completeSetup = <ThrowOnError extends boolean = false>(options?: Options<CompleteSetupData, ThrowOnError>): RequestResult<CompleteSetupResponses, CompleteSetupErrors, ThrowOnError> => (options?.client ?? client).post<CompleteSetupResponses, CompleteSetupErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/setup/complete',
+    ...options
+});
+
+/**
  * Obtener datos fiscales y generales de la empresa activa
  */
 export const getOrganizationConfig = <ThrowOnError extends boolean = false>(options?: Options<GetOrganizationConfigData, ThrowOnError>): RequestResult<GetOrganizationConfigResponses, GetOrganizationConfigErrors, ThrowOnError> => (options?.client ?? client).get<GetOrganizationConfigResponses, GetOrganizationConfigErrors, ThrowOnError>({
@@ -213,6 +239,83 @@ export const revertConfigAuditLog = <ThrowOnError extends boolean = false>(optio
             type: 'apiKey'
         }, { scheme: 'bearer', type: 'http' }],
     url: '/api/v1/config/audit-log/{id}/revert',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Listar formas de pago configuradas por orden visual, requisitos y topes legales vigentes
+ */
+export const getPaymentMethodsConfig = <ThrowOnError extends boolean = false>(options?: Options<GetPaymentMethodsConfigData, ThrowOnError>): RequestResult<GetPaymentMethodsConfigResponses, GetPaymentMethodsConfigErrors, ThrowOnError> => (options?.client ?? client).get<GetPaymentMethodsConfigResponses, GetPaymentMethodsConfigErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/config/payment-methods',
+    ...options
+});
+
+/**
+ * Actualizar activación, orden, exigencia de número de operación y etiqueta visual de formas de pago
+ */
+export const updatePaymentMethodsConfig = <ThrowOnError extends boolean = false>(options: Options<UpdatePaymentMethodsConfigData, ThrowOnError>): RequestResult<UpdatePaymentMethodsConfigResponses, UpdatePaymentMethodsConfigErrors, ThrowOnError> => (options.client ?? client).put<UpdatePaymentMethodsConfigResponses, UpdatePaymentMethodsConfigErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/config/payment-methods',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Listar los usuarios y perfiles asignados en la empresa activa
+ */
+export const listOrganizationUsers = <ThrowOnError extends boolean = false>(options?: Options<ListOrganizationUsersData, ThrowOnError>): RequestResult<ListOrganizationUsersResponses, ListOrganizationUsersErrors, ThrowOnError> => (options?.client ?? client).get<ListOrganizationUsersResponses, ListOrganizationUsersErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/config/users',
+    ...options
+});
+
+/**
+ * Crear un usuario y asignarlo a la empresa con uno de los 4 perfiles fijos
+ */
+export const createOrganizationUser = <ThrowOnError extends boolean = false>(options: Options<CreateOrganizationUserData, ThrowOnError>): RequestResult<CreateOrganizationUserResponses, CreateOrganizationUserErrors, ThrowOnError> => (options.client ?? client).post<CreateOrganizationUserResponses, CreateOrganizationUserErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/config/users',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Cambiar el perfil o activar/desactivar el acceso de un miembro de la empresa
+ */
+export const updateOrganizationUser = <ThrowOnError extends boolean = false>(options: Options<UpdateOrganizationUserData, ThrowOnError>): RequestResult<UpdateOrganizationUserResponses, UpdateOrganizationUserErrors, ThrowOnError> => (options.client ?? client).patch<UpdateOrganizationUserResponses, UpdateOrganizationUserErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/config/users/{id}',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -461,28 +564,114 @@ export const voidSale = <ThrowOnError extends boolean = false>(options: Options<
 });
 
 /**
- * Listar formas de pago configuradas por orden visual, requisitos y topes legales vigentes
+ * Obtener tasa IGV vigente, umbrales y permisos para registrar compras
  */
-export const getPaymentMethodsConfig = <ThrowOnError extends boolean = false>(options?: Options<GetPaymentMethodsConfigData, ThrowOnError>): RequestResult<GetPaymentMethodsConfigResponses, GetPaymentMethodsConfigErrors, ThrowOnError> => (options?.client ?? client).get<GetPaymentMethodsConfigResponses, GetPaymentMethodsConfigErrors, ThrowOnError>({
+export const getPurchaseFormContext = <ThrowOnError extends boolean = false>(options?: Options<GetPurchaseFormContextData, ThrowOnError>): RequestResult<GetPurchaseFormContextResponses, GetPurchaseFormContextErrors, ThrowOnError> => (options?.client ?? client).get<GetPurchaseFormContextResponses, GetPurchaseFormContextErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
             name: 'better-auth.session_token',
             type: 'apiKey'
         }, { scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/config/payment-methods',
+    url: '/api/v1/purchases/form-context',
     ...options
 });
 
 /**
- * Actualizar activación, orden, exigencia de número de operación y etiqueta visual de formas de pago
+ * Pre-validar serie y número de compra por proveedor detectando duplicados o saltos en la secuencia
  */
-export const updatePaymentMethodsConfig = <ThrowOnError extends boolean = false>(options: Options<UpdatePaymentMethodsConfigData, ThrowOnError>): RequestResult<UpdatePaymentMethodsConfigResponses, UpdatePaymentMethodsConfigErrors, ThrowOnError> => (options.client ?? client).put<UpdatePaymentMethodsConfigResponses, UpdatePaymentMethodsConfigErrors, ThrowOnError>({
+export const checkPurchaseNumber = <ThrowOnError extends boolean = false>(options: Options<CheckPurchaseNumberData, ThrowOnError>): RequestResult<CheckPurchaseNumberResponses, CheckPurchaseNumberErrors, ThrowOnError> => (options.client ?? client).get<CheckPurchaseNumberResponses, CheckPurchaseNumberErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
             name: 'better-auth.session_token',
             type: 'apiKey'
         }, { scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/config/payment-methods',
+    url: '/api/v1/purchases/check-number',
+    ...options
+});
+
+/**
+ * Listar series ya registradas anteriormente para un proveedor (autocompletado)
+ */
+export const listSupplierPurchaseSeries = <ThrowOnError extends boolean = false>(options: Options<ListSupplierPurchaseSeriesData, ThrowOnError>): RequestResult<ListSupplierPurchaseSeriesResponses, ListSupplierPurchaseSeriesErrors, ThrowOnError> => (options.client ?? client).get<ListSupplierPurchaseSeriesResponses, ListSupplierPurchaseSeriesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/suppliers/{id}/purchase-series',
+    ...options
+});
+
+/**
+ * Listar compras paginadas por cursor con filtros de fecha, proveedor y estado
+ */
+export const listPurchases = <ThrowOnError extends boolean = false>(options?: Options<ListPurchasesData, ThrowOnError>): RequestResult<ListPurchasesResponses, ListPurchasesErrors, ThrowOnError> => (options?.client ?? client).get<ListPurchasesResponses, ListPurchasesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/purchases',
+    ...options
+});
+
+/**
+ * Registrar una compra de proveedor al contado o crédito (validando unicidad por proveedor e IGV)
+ */
+export const createPurchase = <ThrowOnError extends boolean = false>(options: Options<CreatePurchaseData, ThrowOnError>): RequestResult<CreatePurchaseResponses, CreatePurchaseErrors, ThrowOnError> => (options.client ?? client).post<CreatePurchaseResponses, CreatePurchaseErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/purchases',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Obtener el detalle de una compra y su estado de pago
+ */
+export const getPurchase = <ThrowOnError extends boolean = false>(options: Options<GetPurchaseData, ThrowOnError>): RequestResult<GetPurchaseResponses, GetPurchaseErrors, ThrowOnError> => (options.client ?? client).get<GetPurchaseResponses, GetPurchaseErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/purchases/{id}',
+    ...options
+});
+
+/**
+ * Registrar un pago de salida idempotente para una compra
+ */
+export const payPurchase = <ThrowOnError extends boolean = false>(options: Options<PayPurchaseData, ThrowOnError>): RequestResult<PayPurchaseResponses, PayPurchaseErrors, ThrowOnError> => (options.client ?? client).post<PayPurchaseResponses, PayPurchaseErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/purchases/{id}/pay',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Anular una compra y revertir sus pagos activos en el historial de movimientos
+ */
+export const voidPurchase = <ThrowOnError extends boolean = false>(options: Options<VoidPurchaseData, ThrowOnError>): RequestResult<VoidPurchaseResponses, VoidPurchaseErrors, ThrowOnError> => (options.client ?? client).post<VoidPurchaseResponses, VoidPurchaseErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/purchases/{id}/void',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -650,148 +839,6 @@ export const closeCashSession = <ThrowOnError extends boolean = false>(options: 
 });
 
 /**
- * Obtener tasa IGV vigente, fecha del negocio y permisos para registrar compras
- */
-export const getPurchaseFormContext = <ThrowOnError extends boolean = false>(options?: Options<GetPurchaseFormContextData, ThrowOnError>): RequestResult<GetPurchaseFormContextResponses, GetPurchaseFormContextErrors, ThrowOnError> => (options?.client ?? client).get<GetPurchaseFormContextResponses, GetPurchaseFormContextErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'better-auth.session_token',
-            type: 'apiKey'
-        }, { scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/purchases/form-context',
-    ...options
-});
-
-/**
- * Pre-validar serie y número de compra por proveedor detectando duplicados o saltos en la secuencia
- */
-export const checkPurchaseNumber = <ThrowOnError extends boolean = false>(options: Options<CheckPurchaseNumberData, ThrowOnError>): RequestResult<CheckPurchaseNumberResponses, CheckPurchaseNumberErrors, ThrowOnError> => (options.client ?? client).get<CheckPurchaseNumberResponses, CheckPurchaseNumberErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'better-auth.session_token',
-            type: 'apiKey'
-        }, { scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/purchases/check-number',
-    ...options
-});
-
-/**
- * Listar series ya registradas anteriormente para un proveedor (autocompletado)
- */
-export const listSupplierPurchaseSeries = <ThrowOnError extends boolean = false>(options: Options<ListSupplierPurchaseSeriesData, ThrowOnError>): RequestResult<ListSupplierPurchaseSeriesResponses, ListSupplierPurchaseSeriesErrors, ThrowOnError> => (options.client ?? client).get<ListSupplierPurchaseSeriesResponses, ListSupplierPurchaseSeriesErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'better-auth.session_token',
-            type: 'apiKey'
-        }, { scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/suppliers/{id}/purchase-series',
-    ...options
-});
-
-/**
- * Listar compras paginadas por cursor con filtros de fecha, proveedor y estado
- */
-export const listPurchases = <ThrowOnError extends boolean = false>(options?: Options<ListPurchasesData, ThrowOnError>): RequestResult<ListPurchasesResponses, ListPurchasesErrors, ThrowOnError> => (options?.client ?? client).get<ListPurchasesResponses, ListPurchasesErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'better-auth.session_token',
-            type: 'apiKey'
-        }, { scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/purchases',
-    ...options
-});
-
-/**
- * Registrar una compra de proveedor al contado o crédito (validando unicidad por proveedor e IGV)
- */
-export const createPurchase = <ThrowOnError extends boolean = false>(options: Options<CreatePurchaseData, ThrowOnError>): RequestResult<CreatePurchaseResponses, CreatePurchaseErrors, ThrowOnError> => (options.client ?? client).post<CreatePurchaseResponses, CreatePurchaseErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'better-auth.session_token',
-            type: 'apiKey'
-        }, { scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/purchases',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Obtener el detalle de una compra y su estado de pago
- */
-export const getPurchase = <ThrowOnError extends boolean = false>(options: Options<GetPurchaseData, ThrowOnError>): RequestResult<GetPurchaseResponses, GetPurchaseErrors, ThrowOnError> => (options.client ?? client).get<GetPurchaseResponses, GetPurchaseErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'better-auth.session_token',
-            type: 'apiKey'
-        }, { scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/purchases/{id}',
-    ...options
-});
-
-/**
- * Registrar un pago de salida idempotente para una compra
- */
-export const payPurchase = <ThrowOnError extends boolean = false>(options: Options<PayPurchaseData, ThrowOnError>): RequestResult<PayPurchaseResponses, PayPurchaseErrors, ThrowOnError> => (options.client ?? client).post<PayPurchaseResponses, PayPurchaseErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'better-auth.session_token',
-            type: 'apiKey'
-        }, { scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/purchases/{id}/pay',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Anular una compra y revertir sus pagos activos en el historial de movimientos
- */
-export const voidPurchase = <ThrowOnError extends boolean = false>(options: Options<VoidPurchaseData, ThrowOnError>): RequestResult<VoidPurchaseResponses, VoidPurchaseErrors, ThrowOnError> => (options.client ?? client).post<VoidPurchaseResponses, VoidPurchaseErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'better-auth.session_token',
-            type: 'apiKey'
-        }, { scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/purchases/{id}/void',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Obtener las 5 tarjetas accionables del Resumen del día con hora de corte
- */
-export const getDashboardToday = <ThrowOnError extends boolean = false>(options?: Options<GetDashboardTodayData, ThrowOnError>): RequestResult<GetDashboardTodayResponses, GetDashboardTodayErrors, ThrowOnError> => (options?.client ?? client).get<GetDashboardTodayResponses, GetDashboardTodayErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'better-auth.session_token',
-            type: 'apiKey'
-        }, { scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/dashboard/today',
-    ...options
-});
-
-/**
- * Listar el feed plano de movimientos recientes en lenguaje humano
- */
-export const listDashboardMovements = <ThrowOnError extends boolean = false>(options?: Options<ListDashboardMovementsData, ThrowOnError>): RequestResult<ListDashboardMovementsResponses, ListDashboardMovementsErrors, ThrowOnError> => (options?.client ?? client).get<ListDashboardMovementsResponses, ListDashboardMovementsErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'better-auth.session_token',
-            type: 'apiKey'
-        }, { scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/dashboard/movements',
-    ...options
-});
-
-/**
  * Listar cuotas Por cobrar o Por pagar con vencimiento dinámico y desglose de abonos
  */
 export const listObligations = <ThrowOnError extends boolean = false>(options: Options<ListObligationsData, ThrowOnError>): RequestResult<ListObligationsResponses, ListObligationsErrors, ThrowOnError> => (options.client ?? client).get<ListObligationsResponses, ListObligationsErrors, ThrowOnError>({
@@ -836,6 +883,32 @@ export const batchPayObligations = <ThrowOnError extends boolean = false>(option
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * Obtener las 5 tarjetas accionables del Resumen del día con hora de corte
+ */
+export const getDashboardToday = <ThrowOnError extends boolean = false>(options?: Options<GetDashboardTodayData, ThrowOnError>): RequestResult<GetDashboardTodayResponses, GetDashboardTodayErrors, ThrowOnError> => (options?.client ?? client).get<GetDashboardTodayResponses, GetDashboardTodayErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/dashboard/today',
+    ...options
+});
+
+/**
+ * Listar el feed plano de movimientos recientes en lenguaje humano
+ */
+export const listDashboardMovements = <ThrowOnError extends boolean = false>(options?: Options<ListDashboardMovementsData, ThrowOnError>): RequestResult<ListDashboardMovementsResponses, ListDashboardMovementsErrors, ThrowOnError> => (options?.client ?? client).get<ListDashboardMovementsResponses, ListDashboardMovementsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'better-auth.session_token',
+            type: 'apiKey'
+        }, { scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/dashboard/movements',
+    ...options
 });
 
 /**
@@ -892,77 +965,4 @@ export const downloadReportJob = <ThrowOnError extends boolean = false>(options:
         }, { scheme: 'bearer', type: 'http' }],
     url: '/api/v1/reports/jobs/{jobId}/download',
     ...options
-});
-
-/**
- * Obtener el estado de los 5 pasos del asistente de primera vez
- */
-export const getSetupStatus = <ThrowOnError extends boolean = false>(options?: Options<GetSetupStatusData, ThrowOnError>): RequestResult<GetSetupStatusResponses, GetSetupStatusErrors, ThrowOnError> => (options?.client ?? client).get<GetSetupStatusResponses, GetSetupStatusErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'better-auth.session_token',
-            type: 'apiKey'
-        }, { scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/setup/status',
-    ...options
-});
-
-/**
- * Validar requisitos mínimos y marcar la empresa como configurada (is_setup_complete = true)
- */
-export const completeSetup = <ThrowOnError extends boolean = false>(options?: Options<CompleteSetupData, ThrowOnError>): RequestResult<CompleteSetupResponses, CompleteSetupErrors, ThrowOnError> => (options?.client ?? client).post<CompleteSetupResponses, CompleteSetupErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'better-auth.session_token',
-            type: 'apiKey'
-        }, { scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/setup/complete',
-    ...options
-});
-
-/**
- * Listar los usuarios y perfiles asignados en la empresa activa
- */
-export const listOrganizationUsers = <ThrowOnError extends boolean = false>(options?: Options<ListOrganizationUsersData, ThrowOnError>): RequestResult<ListOrganizationUsersResponses, ListOrganizationUsersErrors, ThrowOnError> => (options?.client ?? client).get<ListOrganizationUsersResponses, ListOrganizationUsersErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'better-auth.session_token',
-            type: 'apiKey'
-        }, { scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/config/users',
-    ...options
-});
-
-/**
- * Crear un usuario y asignarlo a la empresa con uno de los 4 perfiles fijos
- */
-export const createOrganizationUser = <ThrowOnError extends boolean = false>(options: Options<CreateOrganizationUserData, ThrowOnError>): RequestResult<CreateOrganizationUserResponses, CreateOrganizationUserErrors, ThrowOnError> => (options.client ?? client).post<CreateOrganizationUserResponses, CreateOrganizationUserErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'better-auth.session_token',
-            type: 'apiKey'
-        }, { scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/config/users',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Cambiar el perfil o activar/desactivar el acceso de un miembro de la empresa
- */
-export const updateOrganizationUser = <ThrowOnError extends boolean = false>(options: Options<UpdateOrganizationUserData, ThrowOnError>): RequestResult<UpdateOrganizationUserResponses, UpdateOrganizationUserErrors, ThrowOnError> => (options.client ?? client).patch<UpdateOrganizationUserResponses, UpdateOrganizationUserErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'better-auth.session_token',
-            type: 'apiKey'
-        }, { scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/config/users/{id}',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
 });

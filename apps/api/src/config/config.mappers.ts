@@ -92,14 +92,4 @@ export function previousCalendarDay(isoDate: string): string {
   return date.toISOString().slice(0, 10);
 }
 
-export function isPgUniqueViolation(err: unknown): boolean {
-  if (typeof err !== 'object' || err === null) {
-    return false;
-  }
-  const direct = (err as { code?: unknown }).code;
-  if (direct === '23505') {
-    return true;
-  }
-  const cause = (err as { cause?: { code?: unknown } }).cause;
-  return cause?.code === '23505';
-}
+export { isPgUniqueViolation } from '../common/pg-errors.js';

@@ -26,26 +26,18 @@ import {
   payments,
   type SaleRow,
   sales,
-  taxRates,
   user,
   type VoucherSeriesRow,
   voucherSeries,
   withOrganization,
 } from '@gestion-comercial/db';
 import {
-  assertInstallmentsSumEqualsTotal,
-  buildInstallmentScheduleByDueDate,
   businessDate,
   convertToPen,
-  DEFAULT_IGV_RATE,
-  deriveSaleAmounts,
-  evaluateUnidentifiedBoleta,
+  formatDisplayDate,
   formatVoucherId,
-  type LegalThresholdRuleInput,
   Money,
-  nextCorrelativo,
   normalizeSeriesCode,
-  parseExchangeRate,
   type VoucherType,
 } from '@gestion-comercial/domain';
 import {
@@ -56,10 +48,30 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, desc, eq, gte, ilike, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  gte,
+  ilike,
+  inArray,
+  isNull,
+  lt,
+  lte,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm';
 import type { TenantContext } from '../auth/tenant-context.js';
-import { isPgUniqueViolation, mapVoucherSeries } from '../config/config.mappers.js';
+import { ADVISORY_LOCK_DOMAIN, acquireDomainLock } from '../common/advisory-locks.js';
+import { decodeTypedCursor, encodeTypedCursor, isAfterCursor } from '../common/cursor.js';
+import { resolveIgvRateForDate } from '../common/financial-helpers.js';
+import { isPgUniqueViolation } from '../common/pg-errors.js';
+import { mapVoucherSeries } from '../config/config.mappers.js';
 import { DatabaseService } from '../db/database.service.js';
+import { executeCreateSale } from './sales-create.handler.js';
 
 const VOUCHER_DUPLICATE_ARTICLE: Record<VoucherType, string> = {
   '01': 'una factura',
@@ -68,12 +80,6 @@ const VOUCHER_DUPLICATE_ARTICLE: Record<VoucherType, string> = {
   '08': 'una nota de débito',
   '12': 'un ticket',
 };
-
-function formatDisplayDate(isoDate: string): string {
-  const parts = isoDate.split('-');
-  if (parts.length !== 3) return isoDate;
-  return `${parts[2]}/${parts[1]}/${parts[0]}`;
-}
 
 @Injectable()
 export class SalesService {
@@ -89,13 +95,14 @@ export class SalesService {
         .where(eq(organizations.id, tenant.organizationId))
         .limit(1);
 
-      const activeIgvRate = await this.resolveIgvRateForDate(tx, today, true);
+      const activeIgvRate = await resolveIgvRateForDate(tx, tenant.organizationId, today, true);
 
       const [boletaThreshold] = await tx
         .select({ amount: legalThresholds.amount })
         .from(legalThresholds)
         .where(
           and(
+            eq(legalThresholds.organizationId, tenant.organizationId),
             eq(legalThresholds.kind, 'unidentified_boleta'),
             eq(legalThresholds.currency, 'PEN'),
             lte(legalThresholds.validFrom, today),
@@ -233,44 +240,106 @@ export class SalesService {
       }
 
       const isPageMode = query.page !== undefined;
+      const activeSortBy = query.sortBy ?? 'issueDate';
+      const activeSortDir = query.sortDir === 'asc' ? 'asc' : 'desc';
       const conditions = [...baseConditions];
+      const decodedCursor =
+        !isPageMode && query.cursor
+          ? decodeTypedCursor(query.cursor, activeSortBy, activeSortDir, {
+              sortBy: 'issueDate',
+              sortDir: 'desc',
+            })
+          : null;
 
-      if (!isPageMode && query.cursor) {
-        const pipeIdx = query.cursor.lastIndexOf('|');
-        if (pipeIdx > 0) {
-          const cursorDate = query.cursor.slice(0, pipeIdx);
-          const cursorId = query.cursor.slice(pipeIdx + 1);
-          if (/^\d{4}-\d{2}-\d{2}$/.test(cursorDate) && cursorId) {
-            const cursorClause = or(
-              lt(sales.issueDate, cursorDate),
-              and(eq(sales.issueDate, cursorDate), lt(sales.id, cursorId)),
-            );
-            if (cursorClause) {
-              conditions.push(cursorClause);
+      const lowerCounterpartyExpr = sql<string>`coalesce(lower(${counterparties.legalName}), '')`;
+      const cmp = activeSortDir === 'asc' ? gt : lt;
+
+      if (decodedCursor && !query.paymentStatus) {
+        let cursorClause: SQL | undefined;
+        switch (activeSortBy) {
+          case 'voucherNumber': {
+            const colonIdx = decodedCursor.value.lastIndexOf(':');
+            const cursorSeries = colonIdx > 0 ? decodedCursor.value.slice(0, colonIdx) : '';
+            const cursorCorrelativo =
+              colonIdx > 0 ? Number.parseInt(decodedCursor.value.slice(colonIdx + 1), 10) : NaN;
+            if (cursorSeries && Number.isInteger(cursorCorrelativo)) {
+              cursorClause = or(
+                cmp(sales.series, cursorSeries),
+                and(eq(sales.series, cursorSeries), cmp(sales.correlativo, cursorCorrelativo)),
+                and(
+                  eq(sales.series, cursorSeries),
+                  eq(sales.correlativo, cursorCorrelativo),
+                  cmp(sales.id, decodedCursor.id),
+                ),
+              );
             }
+            break;
           }
+          case 'counterparty':
+            cursorClause = or(
+              cmp(lowerCounterpartyExpr, decodedCursor.value),
+              and(eq(lowerCounterpartyExpr, decodedCursor.value), cmp(sales.id, decodedCursor.id)),
+            );
+            break;
+          case 'total':
+            cursorClause = or(
+              cmp(sales.total, decodedCursor.value),
+              and(eq(sales.total, decodedCursor.value), cmp(sales.id, decodedCursor.id)),
+            );
+            break;
+          case 'status':
+            cursorClause = or(
+              cmp(sales.status, decodedCursor.value as 'draft' | 'confirmed' | 'voided'),
+              and(
+                eq(sales.status, decodedCursor.value as 'draft' | 'confirmed' | 'voided'),
+                cmp(sales.id, decodedCursor.id),
+              ),
+            );
+            break;
+          default:
+            if (/^\d{4}-\d{2}-\d{2}$/.test(decodedCursor.value)) {
+              cursorClause = or(
+                cmp(sales.issueDate, decodedCursor.value),
+                and(eq(sales.issueDate, decodedCursor.value), cmp(sales.id, decodedCursor.id)),
+              );
+            }
+            break;
+        }
+        if (cursorClause) {
+          conditions.push(cursorClause);
         }
       }
 
-      const dirFn = query.sortDir === 'asc' ? asc : desc;
+      const dirFn = activeSortDir === 'asc' ? asc : desc;
       const orderByClauses = (() => {
-        switch (query.sortBy) {
+        switch (activeSortBy) {
           case 'voucherNumber':
-            return [dirFn(sales.series), dirFn(sales.correlativo), desc(sales.id)];
+            return [dirFn(sales.series), dirFn(sales.correlativo), dirFn(sales.id)];
           case 'counterparty':
-            return [
-              dirFn(sql`coalesce(lower(${counterparties.legalName}), '')`),
-              desc(sales.issueDate),
-              desc(sales.id),
-            ];
+            return [dirFn(lowerCounterpartyExpr), dirFn(sales.id)];
           case 'total':
-            return [dirFn(sales.total), desc(sales.issueDate), desc(sales.id)];
+            return [dirFn(sales.total), dirFn(sales.id)];
           case 'status':
-            return [dirFn(sales.status), desc(sales.issueDate), desc(sales.id)];
+            return [dirFn(sales.status), dirFn(sales.id)];
           default:
             return [dirFn(sales.issueDate), dirFn(sales.id)];
         }
       })();
+
+      const getSaleCursorValue = (item: Sale): string => {
+        switch (activeSortBy) {
+          case 'voucherNumber':
+            return `${item.series ?? ''}:${item.correlativo ?? 0}`;
+          case 'counterparty':
+            return (item.counterparty?.legalName ?? '').toLowerCase();
+          case 'total':
+            return item.total;
+          case 'status':
+            return item.status;
+          default:
+            return item.issueDate;
+        }
+      };
 
       const offset = query.page !== undefined ? (query.page - 1) * query.limit : 0;
 
@@ -284,7 +353,7 @@ export class SalesService {
           .from(sales)
           .leftJoin(counterparties, eq(sales.counterpartyId, counterparties.id))
           .leftJoin(user, eq(sales.createdBy, user.id))
-          .where(and(...conditions))
+          .where(and(...baseConditions))
           .orderBy(...orderByClauses);
 
         const summaries = await this.loadPaymentSummariesForSales(
@@ -294,11 +363,26 @@ export class SalesService {
           today,
         );
 
-        const filtered = allRows
+        let filtered = allRows
           .map((r) => mapSaleRow(r.sale, r.counterparty, r.createdByName, summaries.get(r.sale.id)))
           .filter((item) => item.paymentStatus === query.paymentStatus);
 
         const totalCount = filtered.length;
+        if (decodedCursor) {
+          filtered = filtered.filter((item) => {
+            const val = getSaleCursorValue(item);
+            const primaryCmp =
+              activeSortBy === 'total'
+                ? Money.fromString(val).lt(Money.fromString(decodedCursor.value))
+                  ? -1
+                  : Money.fromString(val).gt(Money.fromString(decodedCursor.value))
+                    ? 1
+                    : 0
+                : val.localeCompare(decodedCursor.value);
+            return isAfterCursor(primaryCmp, item.id, decodedCursor.id, activeSortDir);
+          });
+        }
+
         const pageRows = isPageMode
           ? filtered.slice(offset, offset + query.limit)
           : filtered.slice(0, query.limit);
@@ -306,7 +390,10 @@ export class SalesService {
           ? offset + pageRows.length < totalCount
           : filtered.length > query.limit;
         const last = pageRows[pageRows.length - 1];
-        const nextCursor = hasMore && last ? `${last.issueDate}|${last.id}` : null;
+        const nextCursor =
+          hasMore && last
+            ? encodeTypedCursor(activeSortBy, activeSortDir, getSaleCursorValue(last), last.id)
+            : null;
 
         return {
           items: pageRows,
@@ -351,7 +438,10 @@ export class SalesService {
       const hasMore = mapped.length > query.limit;
       const items = hasMore ? mapped.slice(0, query.limit) : mapped;
       const last = items[items.length - 1];
-      const nextCursor = hasMore && last ? `${last.issueDate}|${last.id}` : null;
+      const nextCursor =
+        hasMore && last
+          ? encodeTypedCursor(activeSortBy, activeSortDir, getSaleCursorValue(last), last.id)
+          : null;
 
       return {
         items,
@@ -404,456 +494,18 @@ export class SalesService {
     body: CreateSaleBody,
     rawIdempotencyKey?: string,
   ): Promise<CreateSaleResponse> {
-    if (body.origin === 'external' && !tenant.ability.can('create', 'HistoricalSale')) {
-      throw new ForbiddenException(
-        'Tu perfil no tiene permiso para cargar comprobantes históricos.',
-      );
-    }
-
-    const idempotencyKey = rawIdempotencyKey?.trim() || null;
-    if (idempotencyKey && idempotencyKey.length > 128) {
-      throw new BadRequestException('La clave Idempotency-Key no puede exceder 128 caracteres.');
-    }
-
-    const today = businessDate();
-
-    try {
-      return await withOrganization(this.database.db, tenant.organizationId, async (tx) => {
-        await tx.execute(
-          sql`SELECT pg_advisory_xact_lock(hashtextextended(${tenant.organizationId}, 4004))`,
-        );
-
-        if (idempotencyKey) {
-          const replay = await this.findSaleReplayByIdempotencyKey(
-            tx,
-            tenant,
-            idempotencyKey,
-            body,
-            today,
-          );
-          if (replay) {
-            return replay;
-          }
-        }
-
-        const [customer] = await tx
-          .select()
-          .from(counterparties)
-          .where(
-            and(
-              eq(counterparties.id, body.counterpartyId),
-              eq(counterparties.organizationId, tenant.organizationId),
-            ),
-          )
-          .limit(1);
-
-        if (!customer?.isCustomer) {
-          throw new BadRequestException({
-            error: 'Cliente inválido',
-            message: 'Selecciona un cliente válido registrado en tu empresa.',
-            errors: [{ path: 'counterpartyId', message: 'Selecciona un cliente válido.' }],
-          });
-        }
-
-        if (body.origin === 'this_system' && !customer.isActive) {
-          throw new BadRequestException({
-            error: 'Cliente inactivo',
-            message: 'El cliente elegido está desactivado. Actívalo o elige otro cliente.',
-            errors: [{ path: 'counterpartyId', message: 'El cliente está desactivado.' }],
-          });
-        }
-
-        if (body.voucherType === '01' && customer.documentType !== '6') {
-          throw new BadRequestException({
-            error: 'Cliente sin RUC',
-            message: 'Para emitir una factura, el cliente debe tener un RUC válido.',
-            errors: [
-              {
-                path: 'counterpartyId',
-                message: 'Para emitir una factura, el cliente debe tener RUC.',
-              },
-            ],
-          });
-        }
-
-        if (body.paymentCondition === 'credit' && customer.documentType === '0') {
-          throw new BadRequestException({
-            error: 'Cliente requerido para crédito',
-            message:
-              'Para emitir un comprobante al crédito debes seleccionar un cliente identificado con DNI, RUC, carné o pasaporte.',
-            errors: [
-              {
-                path: 'counterpartyId',
-                message: 'Elige un cliente identificado para vender al crédito.',
-              },
-            ],
-          });
-        }
-
-        const issueDate = body.origin === 'this_system' ? today : (body.issueDate ?? today);
-        if (issueDate > today) {
-          throw new BadRequestException({
-            error: 'Fecha inválida',
-            message: `La fecha de emisión (${issueDate}) no puede ser posterior a hoy (${today}).`,
-            errors: [{ path: 'issueDate', message: 'La fecha no puede ser futura.' }],
-          });
-        }
-
-        const igvRate = await this.resolveIgvRateForDate(tx, issueDate);
-        const derived = deriveSaleAmounts({
-          amount: body.amount,
-          includesIgv: body.includesIgv,
-          igvRate,
-        });
-
-        let normalizedExchangeRate: string | null = null;
-        if (body.currency === 'USD') {
-          if (!body.exchangeRate) {
-            throw new BadRequestException('Ingresa el tipo de cambio para ventas en dólares.');
-          }
-          normalizedExchangeRate = parseExchangeRate(body.exchangeRate);
-        }
-
-        const totalPen =
-          body.currency === 'USD' && normalizedExchangeRate
-            ? convertToPen(derived.total, normalizedExchangeRate).toFixed()
-            : derived.total;
-
-        if (
-          body.origin === 'this_system' &&
-          body.voucherType === '03' &&
-          customer.documentType === '0'
-        ) {
-          const thresholds = await this.loadActiveThresholds(tx, issueDate);
-          const boletaCheck = evaluateUnidentifiedBoleta({
-            amountPen: totalPen,
-            documentType: customer.documentType,
-            thresholds,
-            issueDate,
-          });
-          if (!boletaCheck.isAllowed) {
-            throw new BadRequestException({
-              error: 'Cliente requerido',
-              message: `Para boletas desde S/ ${boletaCheck.thresholdAmount} elige o registra un cliente con DNI o RUC.`,
-              errors: [
-                {
-                  path: 'counterpartyId',
-                  message: `Identifica al cliente con DNI o RUC desde S/ ${boletaCheck.thresholdAmount}.`,
-                },
-              ],
-            });
-          }
-        }
-
-        let effectiveCreditDueDate: string | null = null;
-        let effectiveInstallmentCount = 1;
-        let installmentSchedule: Array<{ dueDate: string; amount: string }>;
-
-        if (body.paymentCondition === 'cash') {
-          if (body.creditDueDate || (body.installmentCount ?? 1) > 1) {
-            throw new BadRequestException(
-              'Las ventas al contado no tienen fecha límite de crédito ni cuotas.',
-            );
-          }
-          if (body.installments && body.installments.length > 1) {
-            throw new BadRequestException('Las ventas al contado no se dividen en cuotas.');
-          }
-          installmentSchedule = [{ dueDate: issueDate, amount: derived.total }];
-        } else {
-          const creditDueDate = body.creditDueDate ?? null;
-          if (!creditDueDate) {
-            throw new BadRequestException({
-              error: 'Fecha límite requerida',
-              message: 'Ingresa la fecha límite de pago para ventas al crédito.',
-              errors: [{ path: 'creditDueDate', message: 'Ingresa la fecha límite de pago.' }],
-            });
-          }
-          if (creditDueDate < issueDate) {
-            throw new BadRequestException({
-              error: 'Fecha límite inválida',
-              message: 'La fecha límite de pago no puede ser anterior a la fecha de emisión.',
-              errors: [
-                {
-                  path: 'creditDueDate',
-                  message: 'La fecha límite debe ser igual o posterior a la emisión.',
-                },
-              ],
-            });
-          }
-
-          if (body.installments && body.installments.length > 0) {
-            if (
-              body.installmentCount !== undefined &&
-              body.installments.length !== body.installmentCount
-            ) {
-              throw new BadRequestException(
-                'La cantidad de cuotas no coincide con el número indicado.',
-              );
-            }
-            try {
-              assertInstallmentsSumEqualsTotal(derived.total, body.installments);
-            } catch (err) {
-              throw new BadRequestException(
-                err instanceof Error
-                  ? err.message
-                  : 'La suma de las cuotas debe coincidir con el total.',
-              );
-            }
-            for (let i = 0; i < body.installments.length; i += 1) {
-              const item = body.installments[i];
-              if (!item) continue;
-              if (item.dueDate < issueDate || item.dueDate > creditDueDate) {
-                throw new BadRequestException({
-                  error: 'Fecha de cuota fuera de rango',
-                  message: `La cuota #${i + 1} debe vencer entre ${issueDate} y ${creditDueDate}.`,
-                  errors: [
-                    {
-                      path: `installments.${i}.dueDate`,
-                      message: 'Fecha de cuota fuera del rango permitido.',
-                    },
-                  ],
-                });
-              }
-            }
-            installmentSchedule = body.installments.map((item) => ({
-              dueDate: item.dueDate,
-              amount: Money.fromString(item.amount).toFixed(),
-            }));
-          } else {
-            const count = body.installmentCount ?? 1;
-            try {
-              installmentSchedule = buildInstallmentScheduleByDueDate({
-                total: derived.total,
-                count,
-                issueDate,
-                finalDueDate: creditDueDate,
-              }).map((item) => ({ dueDate: item.dueDate, amount: item.amount }));
-            } catch (err) {
-              throw new BadRequestException(
-                err instanceof Error ? err.message : 'No pudimos calcular el cronograma de cuotas.',
-              );
-            }
-          }
-
-          effectiveCreditDueDate = creditDueDate;
-          effectiveInstallmentCount = installmentSchedule.length;
-        }
-
-        let assignedSeries: string;
-        let assignedCorrelativo: number;
-        let warnings: SaleNumberWarning[] = [];
-
-        if (body.origin === 'this_system') {
-          const seriesCondition = body.voucherSeriesId
-            ? and(
-                eq(voucherSeries.id, body.voucherSeriesId),
-                eq(voucherSeries.organizationId, tenant.organizationId),
-                eq(voucherSeries.voucherType, body.voucherType),
-              )
-            : and(
-                eq(voucherSeries.organizationId, tenant.organizationId),
-                eq(voucherSeries.voucherType, body.voucherType),
-                eq(voucherSeries.isDefault, true),
-                isNull(voucherSeries.validTo),
-              );
-
-          const [seriesRow] = await tx
-            .select()
-            .from(voucherSeries)
-            .where(seriesCondition)
-            .for('update')
-            .limit(1);
-
-          if (!seriesRow) {
-            throw new ConflictException(
-              'No tienes una serie activa predeterminada para este tipo de comprobante. Configúrala en Configuración → Comprobantes.',
-            );
-          }
-
-          if (seriesRow.validTo !== null) {
-            throw new ConflictException(
-              `La serie ${seriesRow.series.trim()} está cerrada y no permite emitir ventas nuevas.`,
-            );
-          }
-
-          assignedSeries = seriesRow.series.trim();
-
-          if (seriesRow.numberingMode === 'auto') {
-            assignedCorrelativo = nextCorrelativo(
-              seriesRow.lastUsedCorrelativo,
-              seriesRow.startingCorrelativo,
-            );
-            await tx
-              .update(voucherSeries)
-              .set({
-                lastUsedCorrelativo: assignedCorrelativo,
-                updatedAt: new Date(),
-                updatedBy: tenant.userId,
-              })
-              .where(eq(voucherSeries.id, seriesRow.id));
-          } else {
-            if (body.correlativo === undefined) {
-              throw new BadRequestException({
-                error: 'Número requerido',
-                message: 'La serie seleccionada usa numeración manual. Ingresa el número.',
-                errors: [{ path: 'correlativo', message: 'Ingresa el número del comprobante.' }],
-              });
-            }
-            const check = await this.evaluateNumber(
-              tx,
-              tenant.organizationId,
-              body.voucherType,
-              assignedSeries,
-              body.correlativo,
-              seriesRow,
-            );
-            if (check.isDuplicate) {
-              throw new ConflictException(check.blockingError ?? 'Este número ya está registrado.');
-            }
-            assignedCorrelativo = body.correlativo;
-            warnings = check.warnings;
-
-            if (assignedCorrelativo > seriesRow.lastUsedCorrelativo) {
-              await tx
-                .update(voucherSeries)
-                .set({
-                  lastUsedCorrelativo: assignedCorrelativo,
-                  updatedAt: new Date(),
-                  updatedBy: tenant.userId,
-                })
-                .where(eq(voucherSeries.id, seriesRow.id));
-            }
-          }
-        } else {
-          if (!body.series || body.correlativo === undefined) {
-            throw new BadRequestException(
-              'Los comprobantes históricos requieren serie, número y fecha de emisión.',
-            );
-          }
-          assignedSeries = normalizeSeriesCode(body.series);
-          assignedCorrelativo = body.correlativo;
-
-          const [seriesRow] = await tx
-            .select()
-            .from(voucherSeries)
-            .where(
-              and(
-                eq(voucherSeries.organizationId, tenant.organizationId),
-                eq(voucherSeries.voucherType, body.voucherType),
-                eq(voucherSeries.series, assignedSeries),
-              ),
-            )
-            .for('update')
-            .limit(1);
-
-          const check = await this.evaluateNumber(
-            tx,
-            tenant.organizationId,
-            body.voucherType,
-            assignedSeries,
-            assignedCorrelativo,
-            seriesRow,
-          );
-          if (check.isDuplicate) {
-            throw new ConflictException(check.blockingError ?? 'Este número ya está registrado.');
-          }
-          warnings = check.warnings;
-
-          if (seriesRow && assignedCorrelativo > seriesRow.lastUsedCorrelativo) {
-            await tx
-              .update(voucherSeries)
-              .set({
-                lastUsedCorrelativo: assignedCorrelativo,
-                updatedAt: new Date(),
-                updatedBy: tenant.userId,
-              })
-              .where(eq(voucherSeries.id, seriesRow.id));
-          }
-        }
-
-        const nextInternalNumber = await this.nextInternalNumber(tx, tenant.organizationId);
-        const sunatStatus =
-          body.origin === 'this_system' ? 'not_applicable' : (body.sunatStatus ?? 'accepted');
-        const status = sunatStatus === 'voided' ? 'voided' : 'confirmed';
-
-        const [created] = await tx
-          .insert(sales)
-          .values({
-            organizationId: tenant.organizationId,
-            internalNumber: nextInternalNumber,
-            voucherType: body.voucherType,
-            series: assignedSeries,
-            correlativo: assignedCorrelativo,
-            issueDate,
-            counterpartyId: customer.id,
-            currency: body.currency,
-            exchangeRate: normalizedExchangeRate,
-            subtotal: derived.subtotal,
-            discountAmount: derived.discountAmount,
-            igvRate: derived.igvRate,
-            igvAmount: derived.igvAmount,
-            otherTaxesAmount: derived.otherTaxesAmount,
-            total: derived.total,
-            paymentCondition: body.paymentCondition,
-            creditDueDate: effectiveCreditDueDate,
-            installmentCount: effectiveInstallmentCount,
-            status,
-            idempotencyKey,
-            notes: body.notes ?? null,
-            origin: body.origin,
-            sunatStatus,
-            createdBy: tenant.userId,
-          })
-          .returning();
-
-        if (!created) {
-          throw new Error('Failed to insert sale');
-        }
-
-        let createdObligations: PaymentObligation[] = [];
-        if (status !== 'voided') {
-          const insertedObligations = await tx
-            .insert(paymentObligations)
-            .values(
-              installmentSchedule.map((item) => ({
-                organizationId: tenant.organizationId,
-                kind: 'receivable' as const,
-                saleId: created.id,
-                purchaseId: null,
-                dueDate: item.dueDate,
-                expectedAmount: item.amount,
-                status: 'pending' as const,
-                createdBy: tenant.userId,
-              })),
-            )
-            .returning();
-
-          createdObligations = insertedObligations.map((ob) => mapSaleObligationRow(ob, '0.00'));
-        }
-
-        const saleDto = mapSaleRow(created, customer, tenant.userName, {
-          paidAmount: '0.00',
-          paymentStatus:
-            status === 'voided'
-              ? 'voided'
-              : createdObligations.some((ob) => ob.dueDate < today)
-                ? 'overdue'
-                : 'pending',
-        });
-        return {
-          ...saleDto,
-          obligations: createdObligations,
-          warnings,
-        };
-      });
-    } catch (error) {
-      if (isPgUniqueViolation(error)) {
-        throw new ConflictException(
-          'Ya existe un comprobante registrado con esa serie y número. Revisa el número e inténtalo de nuevo.',
-        );
-      }
-      throw error;
-    }
+    return executeCreateSale(
+      {
+        database: this.database,
+        evaluateNumber: this.evaluateNumber.bind(this),
+        nextInternalNumber: this.nextInternalNumber.bind(this),
+        mapSaleRow,
+        mapSaleObligationRow,
+      },
+      tenant,
+      body,
+      rawIdempotencyKey,
+    );
   }
 
   async voidGap(tenant: TenantContext, body: VoidGapSaleBody): Promise<Sale> {
@@ -869,9 +521,7 @@ export class SalesService {
 
     try {
       return await withOrganization(this.database.db, tenant.organizationId, async (tx) => {
-        await tx.execute(
-          sql`SELECT pg_advisory_xact_lock(hashtextextended(${tenant.organizationId}, 4004))`,
-        );
+        await acquireDomainLock(tx, tenant.organizationId, ADVISORY_LOCK_DOMAIN.SALES_SEQUENCE);
 
         const [seriesRow] = await tx
           .select()
@@ -900,7 +550,7 @@ export class SalesService {
           );
         }
 
-        const igvRate = await this.resolveIgvRateForDate(tx, issueDate, true);
+        const igvRate = await resolveIgvRateForDate(tx, tenant.organizationId, issueDate, true);
         const nextInternalNumber = await this.nextInternalNumber(tx, tenant.organizationId);
 
         if (seriesRow && body.correlativo > seriesRow.lastUsedCorrelativo) {
@@ -959,6 +609,8 @@ export class SalesService {
 
   async voidSale(tenant: TenantContext, id: string, body: VoidSaleBody): Promise<Sale> {
     return withOrganization(this.database.db, tenant.organizationId, async (tx) => {
+      await acquireDomainLock(tx, tenant.organizationId, ADVISORY_LOCK_DOMAIN.SALES_SEQUENCE);
+
       const [existing] = await tx
         .select()
         .from(sales)
@@ -1044,119 +696,6 @@ export class SalesService {
         paymentStatus: 'voided',
       });
     });
-  }
-
-  private async findSaleReplayByIdempotencyKey(
-    tx: OrganizationTx,
-    tenant: TenantContext,
-    idempotencyKey: string,
-    body: CreateSaleBody,
-    today: string,
-  ): Promise<CreateSaleResponse | null> {
-    const [existing] = await tx
-      .select()
-      .from(sales)
-      .where(
-        and(
-          eq(sales.organizationId, tenant.organizationId),
-          eq(sales.idempotencyKey, idempotencyKey),
-        ),
-      )
-      .limit(1);
-
-    if (!existing) {
-      return null;
-    }
-
-    const derived = deriveSaleAmounts({
-      amount: body.amount,
-      includesIgv: body.includesIgv,
-      igvRate: existing.igvRate,
-    });
-    const seriesMatches =
-      body.origin !== 'external' ||
-      ((body.series ? normalizeSeriesCode(body.series) : null) === existing.series &&
-        (body.correlativo ?? null) === existing.correlativo);
-
-    if (
-      existing.voucherType !== body.voucherType ||
-      existing.counterpartyId !== body.counterpartyId ||
-      existing.currency.trim() !== body.currency ||
-      existing.total !== derived.total ||
-      existing.paymentCondition !== body.paymentCondition ||
-      existing.origin !== body.origin ||
-      !seriesMatches
-    ) {
-      throw new ConflictException(
-        'Esta clave de idempotencia ya fue usada para registrar otra venta distinta.',
-      );
-    }
-
-    const [customer] = existing.counterpartyId
-      ? await tx
-          .select()
-          .from(counterparties)
-          .where(
-            and(
-              eq(counterparties.id, existing.counterpartyId),
-              eq(counterparties.organizationId, tenant.organizationId),
-            ),
-          )
-          .limit(1)
-      : [];
-
-    const existingObligations = await tx
-      .select()
-      .from(paymentObligations)
-      .where(
-        and(
-          eq(paymentObligations.organizationId, tenant.organizationId),
-          eq(paymentObligations.saleId, existing.id),
-        ),
-      )
-      .orderBy(asc(paymentObligations.dueDate), asc(paymentObligations.id));
-
-    const mappedObligations = existingObligations.map((ob) => mapSaleObligationRow(ob, '0.00'));
-    const saleDto = mapSaleRow(existing, customer ?? null, tenant.userName, {
-      paidAmount: '0.00',
-      paymentStatus:
-        existing.status === 'voided'
-          ? 'voided'
-          : mappedObligations.some((ob) => ob.dueDate < today)
-            ? 'overdue'
-            : 'pending',
-    });
-
-    return {
-      ...saleDto,
-      obligations: mappedObligations,
-      warnings: [],
-    };
-  }
-
-  private async loadActiveThresholds(
-    tx: OrganizationTx,
-    onDate: string,
-  ): Promise<LegalThresholdRuleInput[]> {
-    const rows = await tx
-      .select()
-      .from(legalThresholds)
-      .where(
-        and(
-          lte(legalThresholds.validFrom, onDate),
-          or(isNull(legalThresholds.validTo), gte(legalThresholds.validTo, onDate)),
-        ),
-      )
-      .orderBy(desc(legalThresholds.validFrom));
-
-    return rows.map((row) => ({
-      kind: row.kind,
-      amount: row.amount,
-      currency: row.currency.trim() === 'USD' ? 'USD' : 'PEN',
-      validFrom: row.validFrom,
-      validTo: row.validTo ?? null,
-      legalReference: row.legalReference,
-    }));
   }
 
   private async loadPaymentSummariesForSales(
@@ -1269,36 +808,6 @@ export class SalesService {
 
     const currentMax = Number(row?.maxInternal ?? 0);
     return currentMax + 1;
-  }
-
-  private async resolveIgvRateForDate(
-    tx: OrganizationTx,
-    issueDate: string,
-    allowDefaultFallback = false,
-  ): Promise<string> {
-    const [rateRow] = await tx
-      .select({ rate: taxRates.rate })
-      .from(taxRates)
-      .where(
-        and(
-          eq(taxRates.kind, 'igv'),
-          lte(taxRates.validFrom, issueDate),
-          or(isNull(taxRates.validTo), gte(taxRates.validTo, issueDate)),
-        ),
-      )
-      .orderBy(desc(taxRates.validFrom))
-      .limit(1);
-
-    if (!rateRow) {
-      if (allowDefaultFallback) {
-        return DEFAULT_IGV_RATE;
-      }
-      throw new BadRequestException(
-        `No encontramos una tasa de IGV vigente para la fecha ${formatDisplayDate(issueDate)}. Regístrala en Configuración → Impuestos y límites.`,
-      );
-    }
-
-    return rateRow.rate;
   }
 
   private async evaluateNumber(

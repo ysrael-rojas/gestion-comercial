@@ -1,13 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import {
-  createDb,
-  ledgerEntries,
-  paymentReceipts,
-  type SeedResult,
-  seedDatabase,
-  withOrganization,
-} from '@gestion-comercial/db';
+import { createDb, ledgerEntries, paymentReceipts, withOrganization } from '@gestion-comercial/db';
+import { type SeedResult, seedDatabase } from '@gestion-comercial/db/seed';
 import { businessDate, computeRucCheckDigit } from '@gestion-comercial/domain';
 import type { INestApplication } from '@nestjs/common';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
@@ -660,5 +654,68 @@ describe('Slice 13 integration: Recibos de pago (RP-XXXXXX), vuelto, fecha histÃ
     } finally {
       await rlsPool.end();
     }
+  });
+
+  it('issues unique sequential RP-XXXXXX receipt numbers under concurrent payments', async () => {
+    const customersRes = await fetch(`${baseUrl}/api/v1/counterparties?role=customer&limit=10`, {
+      headers: { Authorization: `Bearer ${tokenAdminA}` },
+    });
+    expect(customersRes.status).toBe(200);
+    const customersList = (await customersRes.json()) as {
+      items: Array<{ id: string; documentType: string }>;
+    };
+    const customer = customersList.items.find((c) => c.documentType === '6');
+    expect(customer).toBeTruthy();
+
+    const saleIds: string[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      const saleRes = await fetch(`${baseUrl}/api/v1/sales`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${tokenAdminA}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          origin: 'this_system',
+          voucherType: '03',
+          counterpartyId: customer?.id,
+          amount: '50.00',
+          includesIgv: true,
+          currency: 'PEN',
+          paymentCondition: 'cash',
+        }),
+      });
+      expect(saleRes.status).toBe(201);
+      const saleData = (await saleRes.json()) as { id: string };
+      saleIds.push(saleData.id);
+    }
+
+    const payResponses = await Promise.all(
+      saleIds.map((saleId, idx) =>
+        fetch(`${baseUrl}/api/v1/payments`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${tokenAdminA}`,
+            'Content-Type': 'application/json',
+            'Idempotency-Key': `concurrent-receipt-${idx}-${saleId}`,
+          },
+          body: JSON.stringify({
+            saleId,
+            method: '008',
+            amount: '50.00',
+          }),
+        }),
+      ),
+    );
+
+    const receiptNumbers: string[] = [];
+    for (const res of payResponses) {
+      expect(res.status).toBe(201);
+      const payload = (await res.json()) as { receipt: ReceiptApiPayload };
+      expect(payload.receipt.receiptNumber).toMatch(/^RP-\d{6}$/);
+      receiptNumbers.push(payload.receipt.receiptNumber);
+    }
+
+    expect(new Set(receiptNumbers).size).toBe(3);
   });
 });

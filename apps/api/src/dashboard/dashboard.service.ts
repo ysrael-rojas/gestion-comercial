@@ -26,6 +26,7 @@ import {
 } from '@gestion-comercial/db';
 import {
   type AccountKind,
+  addDaysIsoDate,
   businessDate,
   type Currency,
   convertToPenStrict,
@@ -83,12 +84,6 @@ interface ObligationAggregationRow {
   status: 'pending' | 'partial' | 'settled';
   currency: string;
   exchangeRate: string | null;
-}
-
-function addDaysIsoDate(isoDate: string, days: number): string {
-  const [yearPart, monthPart, dayPart] = isoDate.split('-').map((segment) => Number(segment));
-  const date = new Date(Date.UTC(yearPart ?? 2026, (monthPart ?? 1) - 1, (dayPart ?? 1) + days));
-  return date.toISOString().slice(0, 10);
 }
 
 function toPenAmount(amount: Money, currency: string, exchangeRate: string | null): Money {
@@ -226,6 +221,12 @@ export class DashboardService {
         .orderBy(desc(cashSessions.openedAt))
         .limit(1);
 
+      const obligationPresence = await tx
+        .select({ kind: paymentObligations.kind })
+        .from(paymentObligations)
+        .where(eq(paymentObligations.organizationId, tenant.organizationId))
+        .groupBy(paymentObligations.kind);
+
       const obligationRows = await tx
         .select({
           id: paymentObligations.id,
@@ -247,7 +248,12 @@ export class DashboardService {
         .leftJoin(purchases, eq(paymentObligations.purchaseId, purchases.id))
         .leftJoin(paymentAllocations, eq(paymentAllocations.obligationId, paymentObligations.id))
         .leftJoin(payments, eq(paymentAllocations.paymentId, payments.id))
-        .where(eq(paymentObligations.organizationId, tenant.organizationId))
+        .where(
+          and(
+            eq(paymentObligations.organizationId, tenant.organizationId),
+            ne(paymentObligations.status, 'settled'),
+          ),
+        )
         .groupBy(
           paymentObligations.id,
           sales.status,
@@ -258,16 +264,43 @@ export class DashboardService {
           purchases.exchangeRate,
         );
 
-      const confirmedSales = await tx
+      const todayConfirmedSales = await tx
         .select({
           id: sales.id,
+          total: sales.total,
+          currency: sales.currency,
+          exchangeRate: sales.exchangeRate,
+        })
+        .from(sales)
+        .where(
+          and(
+            eq(sales.organizationId, tenant.organizationId),
+            eq(sales.status, 'confirmed'),
+            eq(sales.issueDate, today),
+          ),
+        );
+
+      const [anyConfirmedSale] = await tx
+        .select({ id: sales.id })
+        .from(sales)
+        .where(and(eq(sales.organizationId, tenant.organizationId), eq(sales.status, 'confirmed')))
+        .limit(1);
+
+      const orphanConfirmedSales = await tx
+        .select({
           issueDate: sales.issueDate,
           total: sales.total,
           currency: sales.currency,
           exchangeRate: sales.exchangeRate,
         })
         .from(sales)
-        .where(and(eq(sales.organizationId, tenant.organizationId), eq(sales.status, 'confirmed')));
+        .where(
+          and(
+            eq(sales.organizationId, tenant.organizationId),
+            eq(sales.status, 'confirmed'),
+            sql`NOT EXISTS (SELECT 1 FROM ${paymentObligations} WHERE ${paymentObligations.saleId} = ${sales.id})`,
+          ),
+        );
 
       const ledgerMap = new Map(
         ledgerSums.map((row) => [
@@ -400,12 +433,6 @@ export class DashboardService {
         })),
       };
 
-      const saleIdsWithObligation = new Set(
-        obligationRows
-          .map((row) => row.saleId)
-          .filter((saleId): saleId is string => saleId !== null),
-      );
-
       const activeObligations: ObligationAggregationRow[] = obligationRows
         .filter((row) => row.saleStatus !== 'voided' && row.purchaseStatus !== 'voided')
         .map((row) => ({
@@ -418,20 +445,19 @@ export class DashboardService {
           exchangeRate: row.saleExchangeRate ?? row.purchaseExchangeRate ?? null,
         }));
 
-      for (const sale of confirmedSales) {
-        if (!saleIdsWithObligation.has(sale.id)) {
-          activeObligations.push({
-            kind: 'receivable',
-            dueDate: sale.issueDate,
-            expectedAmount: sale.total,
-            paidAmount: '0.00',
-            status: 'pending',
-            currency: sale.currency,
-            exchangeRate: sale.exchangeRate,
-          });
-        }
+      for (const sale of orphanConfirmedSales) {
+        activeObligations.push({
+          kind: 'receivable',
+          dueDate: sale.issueDate,
+          expectedAmount: sale.total,
+          paidAmount: '0.00',
+          status: 'pending',
+          currency: sale.currency,
+          exchangeRate: sale.exchangeRate,
+        });
       }
 
+      const obligationKindsPresent = new Set(obligationPresence.map((row) => row.kind));
       const receivableSummary = summarizeObligations(
         activeObligations.filter((row) => row.kind === 'receivable'),
         today,
@@ -443,22 +469,26 @@ export class DashboardService {
         tomorrow,
       );
 
+      const hasReceivablesHistory =
+        receivableSummary.hasRecords || obligationKindsPresent.has('receivable');
+      const hasPayablesHistory = payableSummary.hasRecords || obligationKindsPresent.has('payable');
+
       const receivables: DashboardReceivablesCard = {
-        hasRecords: receivableSummary.hasRecords,
-        totalPen: receivableSummary.totalPen,
+        hasRecords: hasReceivablesHistory,
+        totalPen: hasReceivablesHistory ? (receivableSummary.totalPen ?? '0.00') : null,
         pendingCount: receivableSummary.pendingCount,
         overdueCount: receivableSummary.overdueCount,
       };
 
       const payables: DashboardPayablesCard = {
-        hasRecords: payableSummary.hasRecords,
-        totalPen: payableSummary.totalPen,
+        hasRecords: hasPayablesHistory,
+        totalPen: hasPayablesHistory ? (payableSummary.totalPen ?? '0.00') : null,
         pendingCount: payableSummary.pendingCount,
         overdueCount: payableSummary.overdueCount,
         dueTomorrowCount: payableSummary.dueTomorrowCount,
       };
 
-      const todayConfirmedSales = confirmedSales.filter((sale) => sale.issueDate === today);
+      const hasAnyConfirmedSales = anyConfirmedSale !== undefined;
       let salesTotalPen = Money.zero();
       for (const sale of todayConfirmedSales) {
         salesTotalPen = salesTotalPen.add(
@@ -467,8 +497,8 @@ export class DashboardService {
       }
 
       const salesToday: DashboardSalesTodayCard = {
-        hasRecords: confirmedSales.length > 0,
-        totalPen: confirmedSales.length > 0 ? salesTotalPen.toFixed() : null,
+        hasRecords: hasAnyConfirmedSales,
+        totalPen: hasAnyConfirmedSales ? salesTotalPen.toFixed() : null,
         count: todayConfirmedSales.length,
       };
 
