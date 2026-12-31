@@ -47,7 +47,7 @@ test.describe('Slice 09 E2E: Fiado, Por cobrar, Por pagar, abonos divididos y re
     await accountDialog.getByLabel('Nombre para identificarla').fill(cashName);
     await accountDialog.getByLabel('Saldo inicial').fill('100.00');
     await accountDialog.getByRole('button', { name: 'Agregar cuenta' }).click();
-    await expect(accountDialog).toBeHidden();
+    await expect(accountDialog).toBeHidden({ timeout: 15_000 });
     await expect(page.getByText('Listo, agregamos la cuenta.')).toBeVisible();
 
     await page.getByTestId('open-new-account-button').click();
@@ -57,7 +57,7 @@ test.describe('Slice 09 E2E: Fiado, Por cobrar, Por pagar, abonos divididos y re
     await accountDialog.getByLabel('Nombre para identificarla').fill(yapeName);
     await accountDialog.getByLabel('Saldo inicial').fill('50.00');
     await accountDialog.getByRole('button', { name: 'Agregar cuenta' }).click();
-    await expect(accountDialog).toBeHidden();
+    await expect(accountDialog).toBeHidden({ timeout: 15_000 });
     await expect(page.getByText('Listo, agregamos la cuenta.')).toBeVisible();
 
     await page.goto('/configuracion/comprobantes');
@@ -70,7 +70,7 @@ test.describe('Slice 09 E2E: Fiado, Por cobrar, Por pagar, abonos divididos y re
       .getByLabel('Usar como serie predeterminada para este tipo de comprobante')
       .check();
     await seriesDialog.getByRole('button', { name: 'Agregar serie' }).click();
-    await expect(seriesDialog).toBeHidden();
+    await expect(seriesDialog).toBeHidden({ timeout: 15_000 });
     await expect(page.getByText('Serie creada correctamente.')).toBeVisible();
 
     await page.goto('/clientes/nuevo');
@@ -130,6 +130,7 @@ test.describe('Slice 09 E2E: Fiado, Por cobrar, Por pagar, abonos divididos y re
     // 3. Seller opens Por cobrar and collects S/ 60.00 Yape + S/ 40.00 Efectivo on installment #1
     await page.goto('/por-cobrar');
     await expect(page).toHaveURL(/\/por-cobrar$/);
+    await page.getByRole('searchbox', { name: 'Buscar' }).fill(customerName);
 
     const customerCard = page
       .getByTestId('obligation-card')

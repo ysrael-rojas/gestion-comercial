@@ -210,7 +210,10 @@ test.describe('Slice 07 E2E: Registrar una compra y pagarla (desktop y móvil)',
     // 6. Demo 4: Switch to Supplier B and load F001-45 -> allowed without conflict
     await page.getByRole('button', { name: 'Cambiar' }).click();
     await page.locator('#selector-supplier').fill(supBName);
-    await page.getByRole('button', { name: new RegExp(supBName) }).click();
+    await page
+      .getByRole('listbox')
+      .getByRole('button', { name: new RegExp(supBName) })
+      .click();
 
     await expect(page.getByTestId('purchase-duplicate-error')).not.toBeVisible();
     await expect(page.getByTestId('purchase-submit-button')).toBeEnabled();

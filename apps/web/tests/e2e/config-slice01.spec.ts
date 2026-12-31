@@ -94,7 +94,7 @@ test.describe('Slice 01 E2E: Configuración, Comprobantes, Impuestos y Auditorí
 
     // Undo the adjustment entry in Cambios recientes -> restores 00000001
     await page.getByTestId('toggle-recent-changes-button').click();
-    const adjustAuditRow = page.locator('li', { hasText: 'Talonario previo de respaldo' }).first();
+    const adjustAuditRow = page.getByRole('row', { name: /Talonario previo de respaldo/ }).first();
     await expect(adjustAuditRow).toBeVisible();
     await adjustAuditRow.getByRole('button', { name: 'Deshacer' }).click();
     await expect(
